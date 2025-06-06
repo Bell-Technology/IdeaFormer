@@ -1,5 +1,6 @@
 # IdeaFormer
-
+This Project is Forked from orca Slicer (https://github.com/SoftFever/OrcaSlicer).
+More information see our web site : (https://www.ideaformer-3d.com/?_l=zh_CN)
 
 
 ## Getting started
