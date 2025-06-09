@@ -55,6 +55,34 @@ endif ()
 
 project(OrcaSlicer)
 
+
+#这部分逻辑暂时不处理
+# set debug=OFF
+# set debuginfo=OFF
+# if "%1"=="debug" set debug=ON
+# if "%2"=="debug" set debug=ON
+# if "%1"=="debuginfo" set debuginfo=ON
+# if "%2"=="debuginfo" set debuginfo=ON
+# if "%debug%"=="ON" (
+#     set build_type=Debug
+#     set build_dir=build-dbg
+# ) else (
+#     if "%debuginfo%"=="ON" (
+#         set build_type=RelWithDebInfo
+#         set build_dir=build-dbginfo
+#     ) else (
+#         set build_type=Release
+#         set build_dir=build
+#     )
+# )
+
+
+# add cmake_prefix_path to include deps
+set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build/OrcaSlicer_dep/usr/local) 
+
+
+
+
 include("version.inc")
 include(GNUInstallDirs)
 include(CMakeDependentOption)

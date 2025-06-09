@@ -1,8 +1,20 @@
+<!-- <h1> <p "font-size:200px;"><img align="left" src="https://github.com/SoftFever/OrcaSlicer/blob/main/resources/images/OrcaSlicer.ico" width="100">  -->
 
-<h1> <p "font-size:200px;"><img align="left" src="https://github.com/SoftFever/OrcaSlicer/blob/main/resources/images/OrcaSlicer.ico" width="100"> Orca Slicer</p> </h1>
+IdeaFormer -- Professional 3D Printer </p> </h1>
 
 [![Build all](https://github.com/SoftFever/OrcaSlicer/actions/workflows/build_all.yml/badge.svg?branch=main)](https://github.com/SoftFever/OrcaSlicer/actions/workflows/build_all.yml)
-<br>Orca Slicer is an open source slicer for FDM printers. 
+<br>项目ford自 orcaSlicer
+
+# How to Compile
+
+All updated build instructions for Windows, macOS, and Linux are now available on the official [OrcaSlicer Wiki - How to build](https://github.com/SoftFever/OrcaSlicer/wiki/How-to-build) page.
+<br>First use script to install and build deps.
+<br>For example (Windows platform):
+<br>1. Open x64 native Tool Command ,run>  build_release_vs2022.bat deps
+<br>2. Open deps/build/OrcaSlicer_dep/usr/local check whether all deps was built and installed.
+<br>3. Open Ide and compile.
+
+Please refer to the wiki to ensure you're following the latest and most accurate steps for your platform.
 
 ## Follow Us
 Stay connected with us:
@@ -90,11 +102,6 @@ Explore the latest developments in Orca Slicer with our nightly builds. Feedback
  1. If you run into trouble executing it, try this command in the terminal:  
     `chmod +x /path_to_appimage/OrcaSlicer_Linux.AppImage`
  
-# How to Compile
-All updated build instructions for Windows, macOS, and Linux are now available on the official [OrcaSlicer Wiki - How to build](https://github.com/SoftFever/OrcaSlicer/wiki/How-to-build) page.
-
-Please refer to the wiki to ensure you're following the latest and most accurate steps for your platform.
-
 # Note: 
 If you're running Klipper, it's recommended to add the following configuration to your `printer.cfg` file.
 ```
