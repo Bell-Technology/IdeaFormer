@@ -111,7 +111,7 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/osx/Info.plist.in ${CMAKE_CU
 if (WIN32)
     add_library(OrcaSlicer SHARED OrcaSlicer.cpp OrcaSlicer.hpp BaseException.cpp BaseException.h StackWalker.cpp StackWalker.h)
 else ()
-    add_executable(OrcaSlicer OrcaSlicer.cpp OrcaSlicer.hpp)
+    add_executable(IdeaFormer OrcaSlicer.cpp OrcaSlicer.hpp)
 endif ()
 
 if (MINGW)
@@ -168,21 +168,32 @@ if (WIN32)
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -municode")
     endif()
 
-    add_executable(OrcaSlicer_app_gui WIN32 OrcaSlicer_app_msvc.cpp ${CMAKE_CURRENT_BINARY_DIR}/OrcaSlicer.rc)
+    add_executable(ideaFormer_app_gui WIN32 OrcaSlicer_app_msvc.cpp ${CMAKE_CURRENT_BINARY_DIR}/OrcaSlicer.rc)
     # Generate debug symbols even in release mode.
     if(MSVC)
-        target_link_options(OrcaSlicer_app_gui PUBLIC "$<$<CONFIG:RELEASE>:/DEBUG>")
+        target_link_options(ideaFormer_app_gui PUBLIC "$<$<CONFIG:RELEASE>:/DEBUG>")
     endif()
-    target_compile_definitions(OrcaSlicer_app_gui PRIVATE -DSLIC3R_WRAPPER_NOCONSOLE)
-    add_dependencies(OrcaSlicer_app_gui OrcaSlicer)
-    set_target_properties(OrcaSlicer_app_gui PROPERTIES OUTPUT_NAME "orca-slicer")
-    target_link_libraries(OrcaSlicer_app_gui PRIVATE boost_headeronly)
+    target_compile_definitions(ideaFormer_app_gui PRIVATE -DSLIC3R_WRAPPER_NOCONSOLE)
+    add_dependencies(ideaFormer_app_gui OrcaSlicer)
+    set_target_properties(ideaFormer_app_gui PROPERTIES OUTPUT_NAME "ideaformer-slicer")
+    target_link_libraries(ideaFormer_app_gui PRIVATE 
+        OrcaSlicer
+        libslic3r_gui
+        ${wxWidgets_LIBRARIES}
+        boost_headeronly
+        user32.lib
+        Setupapi.lib
+    )
 endif ()
 
 # Link the resources dir to where Slic3r GUI expects it
+# set(output_dlls_Release "${CMAKE_CURRENT_BINARY_DIR}/Release")
+# set(output_dlls_Debug "${CMAKE_CURRENT_BINARY_DIR}/Debug")
+# set(output_dlls_RelWithDebInfo "${CMAKE_CURRENT_BINARY_DIR}/RelWithDebInfo")
 set(output_dlls_Release "")
 set(output_dlls_Debug "")
 set(output_dlls_RelWithDebInfo "")
+
 if (WIN32)
     # This has to be a separate target due to the windows command line lenght limits
     add_custom_target(COPY_DLLS ALL DEPENDS OrcaSlicer)
@@ -271,7 +282,7 @@ message(STATUS "CMAKE_CURRENT_BINARY_DIR: ${CMAKE_CURRENT_BINARY_DIR}")
 if (WIN32)
     install(TARGETS OrcaSlicer RUNTIME DESTINATION ".")
     if (MSVC)
-        install(TARGETS OrcaSlicer_app_gui RUNTIME DESTINATION ".")
+        install(TARGETS ideaFormer_app_gui RUNTIME DESTINATION ".")
     endif ()
     install(FILES ${output_dlls_${build_type}} DESTINATION ".")
 else ()
