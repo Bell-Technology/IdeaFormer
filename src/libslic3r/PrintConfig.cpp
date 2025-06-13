@@ -475,6 +475,14 @@ void PrintConfigDef::init_common_params()
     def->enum_values.push_back("SLA");
     def->set_default_value(new ConfigOptionEnum<PrinterTechnology>(ptFFF));
 
+    def = this->add("gantry_angle", coFloat);
+    def->label = L("Gantry angle");
+    def->tooltip = L("Angle of the printer gantry in degrees (0 for standard printers, 45 for belt printers)");
+    def->sidetext = L("°");
+    def->min = 0;
+    def->max = 90;
+    def->set_default_value(new ConfigOptionFloat(0));
+
     def = this->add("printable_area", coPoints);
     def->label = L("Printable area");
     //BBS

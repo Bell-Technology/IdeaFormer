@@ -33,6 +33,9 @@ void RotoptimizeJob::prepare()
 
     m_default_print_cfg = wxGetApp().preset_bundle->full_config();
 
+    // Get gantry_angle from print config
+    m_gantry_angle = m_default_print_cfg.opt_float("gantry_angle");
+
     const auto &sel = m_plater->get_selection().get_content();
 
     m_selected_object_ids.clear();
@@ -102,6 +105,13 @@ void RotoptimizeJob::finalize(bool canceled, std::exception_ptr &eptr)
             if(rotbb.width() < rotbb.height()) phi += PI / 2;
 
             Vec3d rt = oi->get_rotation(); rt(Z) += phi;
+
+            // Apply gantry angle rotation if it's not zero
+            if (m_gantry_angle != 0.0) {
+                // Convert gantry angle to radians and apply rotation around X axis
+                double gantry_rad = Geometry::deg2rad(m_gantry_angle);
+                rt(X) += gantry_rad;
+            }
 
             oi->set_rotation(rt);
         }

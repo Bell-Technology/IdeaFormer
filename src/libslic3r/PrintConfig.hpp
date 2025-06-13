@@ -780,10 +780,10 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloat,               brim_ears_detection_length))
     ((ConfigOptionFloat,               brim_ears_max_angle))
     ((ConfigOptionFloat,               skirt_start_angle))
-    ((ConfigOptionBool,                bridge_no_support))
-    ((ConfigOptionFloat,               elefant_foot_compensation))
-    ((ConfigOptionInt,                 elefant_foot_compensation_layers))
-    ((ConfigOptionFloat,               max_bridge_length))
+    ((ConfigOptionBool,                bridge_no_support))   // Todo: 45°  桥接不支持
+    ((ConfigOptionFloat,               elefant_foot_compensation))   // Todo: 45°  象鼻补偿
+    ((ConfigOptionInt,                 elefant_foot_compensation_layers))   // Todo: 45°  象脚补偿层数
+    ((ConfigOptionFloat,               max_bridge_length))   // Todo: 45°  最大桥接长度
     ((ConfigOptionFloatOrPercent,      line_width))
     // Force the generation of solid shells between adjacent materials/volumes.
     ((ConfigOptionBool,                interface_shells))
@@ -801,13 +801,13 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionEnum<SlicingMode>,   slicing_mode))
     ((ConfigOptionBool,                enable_support))
     // Automatic supports (generated based on support_threshold_angle).
-    ((ConfigOptionEnum<SupportType>,   support_type))
+    ((ConfigOptionEnum<SupportType>,   support_type))    // Todo: 45°  支持类型
     // Direction of the support pattern (in XY plane).`
-    ((ConfigOptionFloat,               support_angle))
+    ((ConfigOptionFloat,               support_angle))   // Todo: 45°  支持角度
     ((ConfigOptionBool,                support_on_build_plate_only))
     ((ConfigOptionBool,                support_critical_regions_only))
     ((ConfigOptionBool,                support_remove_small_overhang))
-    ((ConfigOptionFloat,               support_top_z_distance))
+    ((ConfigOptionFloat,               support_top_z_distance))  // Todo: 45°  支持顶部距离
     ((ConfigOptionFloat,               support_bottom_z_distance))
     ((ConfigOptionInt,                 enforce_support_layers))
     ((ConfigOptionInt,                 support_filament))
@@ -830,32 +830,32 @@ PRINT_CONFIG_CLASS_DEFINE(
     // BBS
     //((ConfigOptionBool,                independent_support_layer_height))
     // Orca internal thick bridge
-    ((ConfigOptionBool,                thick_bridges))
-    ((ConfigOptionBool,                thick_internal_bridges))
+    ((ConfigOptionBool,                thick_bridges))   // Todo: 45°  厚桥接
+    ((ConfigOptionBool,                thick_internal_bridges))   // Todo: 45°  厚内部桥接
     ((ConfigOptionEnum<InternalBridgeFilter>,  dont_filter_internal_bridges))
     // Orca
     ((ConfigOptionEnum<EnableExtraBridgeLayer>,  enable_extra_bridge_layer))
     ((ConfigOptionPercent,              internal_bridge_density))
     // Overhang angle threshold.
-    ((ConfigOptionInt,                 support_threshold_angle))
+    ((ConfigOptionInt,                 support_threshold_angle))   // Todo: 45°  支持阈值角度
     ((ConfigOptionFloatOrPercent,      support_threshold_overlap))
     ((ConfigOptionFloat,               support_object_xy_distance))
     ((ConfigOptionFloat,               support_object_first_layer_gap))
-    ((ConfigOptionFloat,               xy_hole_compensation))
-    ((ConfigOptionFloat,               xy_contour_compensation))
+    ((ConfigOptionFloat,               xy_hole_compensation))   // Todo: 45°  孔补偿    
+    ((ConfigOptionFloat,               xy_contour_compensation))   // Todo: 45°  轮廓补偿
     ((ConfigOptionBool,                flush_into_objects))
     // BBS
     ((ConfigOptionBool,                flush_into_infill))
     ((ConfigOptionBool,                flush_into_support))
     // BBS
-    ((ConfigOptionFloat,              tree_support_branch_distance))
-    ((ConfigOptionFloat,              tree_support_tip_diameter))
-    ((ConfigOptionFloat,              tree_support_branch_diameter))
-    ((ConfigOptionFloat,              tree_support_branch_angle))
-    ((ConfigOptionFloat,              tree_support_branch_diameter_angle))
-    ((ConfigOptionFloat,              tree_support_angle_slow))
+    ((ConfigOptionFloat,              tree_support_branch_distance))   // Todo: 45°  树支持分支距离
+    ((ConfigOptionFloat,              tree_support_tip_diameter))   // Todo: 45°  树支持尖端直径
+    ((ConfigOptionFloat,              tree_support_branch_diameter))   // Todo: 45°  树支持分支直径
+    ((ConfigOptionFloat,              tree_support_branch_angle))   // Todo: 45°  树支持分支角度
+    ((ConfigOptionFloat,              tree_support_branch_diameter_angle))   // Todo: 45°  树支持分支直径角度
+    ((ConfigOptionFloat,              tree_support_angle_slow))   // Todo: 45°  树支持角度慢
     ((ConfigOptionInt,                tree_support_wall_count))
-    ((ConfigOptionBool,               tree_support_adaptive_layer_height))
+    ((ConfigOptionBool,               tree_support_adaptive_layer_height))   // Todo: 45°  树支持自适应层高
     ((ConfigOptionBool,               tree_support_auto_brim))
     ((ConfigOptionFloat,              tree_support_brim_width))
     ((ConfigOptionBool,               detect_narrow_internal_solid_infill))
@@ -881,21 +881,21 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloat,              min_length_factor))
 
     // Move all acceleration and jerk settings to object
-    ((ConfigOptionFloat,              default_acceleration))
-    ((ConfigOptionFloat,              outer_wall_acceleration))
-    ((ConfigOptionFloat,              inner_wall_acceleration))
+    ((ConfigOptionFloat,              default_acceleration))   // Todo: 45°  默认加速度
+    ((ConfigOptionFloat,              outer_wall_acceleration))   // Todo: 45°  外墙加速度
+    ((ConfigOptionFloat,              inner_wall_acceleration))   // Todo: 45°  内墙加速度
     ((ConfigOptionFloat,              top_surface_acceleration))
-    ((ConfigOptionFloat,              initial_layer_acceleration))
+    ((ConfigOptionFloat,              initial_layer_acceleration))   // Todo: 45°  初始层加速度
     ((ConfigOptionFloatOrPercent,     bridge_acceleration))
     ((ConfigOptionFloat,              travel_acceleration))
     ((ConfigOptionFloatOrPercent,     sparse_infill_acceleration))
     ((ConfigOptionFloatOrPercent,     internal_solid_infill_acceleration))
 
-    ((ConfigOptionFloat,              default_jerk))
-    ((ConfigOptionFloat,              outer_wall_jerk))
-    ((ConfigOptionFloat,              inner_wall_jerk))
-    ((ConfigOptionFloat,              infill_jerk))
-    ((ConfigOptionFloat,              top_surface_jerk))
+    ((ConfigOptionFloat,              default_jerk))   // Todo: 45°  默认加速度
+    ((ConfigOptionFloat,              outer_wall_jerk))   // Todo: 45°  外墙加速度
+    ((ConfigOptionFloat,              inner_wall_jerk))   // Todo: 45°  内墙加速度
+    ((ConfigOptionFloat,              infill_jerk))   // Todo: 45°  填充加速度
+    ((ConfigOptionFloat,              top_surface_jerk))   // Todo: 45°  顶面加速度
     ((ConfigOptionFloat,              initial_layer_jerk))
     ((ConfigOptionFloat,              travel_jerk))
     ((ConfigOptionBool,               precise_z_height))
@@ -911,6 +911,7 @@ PRINT_CONFIG_CLASS_DEFINE(
     // Orca: internal use only
     ((ConfigOptionBool,  calib_flowrate_topinfill_special_order)) // ORCA: special flag for flow rate calibration
 
+    ((ConfigOptionFloat,               gantry_angle))  // Add gantry angle parameter
 
 )
 
@@ -1221,12 +1222,12 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionFloatOrPercent,     max_travel_detour_distance))
     ((ConfigOptionPoints,             printable_area))
     //BBS: add bed_exclude_area
-    ((ConfigOptionPoints,             bed_exclude_area))
+    ((ConfigOptionPoints,             bed_exclude_area))    // Todo: 45°  不可打印区域
     ((ConfigOptionPoints,             head_wrap_detect_zone))
     // BBS
     ((ConfigOptionString,             bed_custom_texture))
     ((ConfigOptionString,             bed_custom_model))
-    ((ConfigOptionEnum<BedType>,      curr_bed_type))
+    ((ConfigOptionEnum<BedType>,      curr_bed_type))   // Todo: 45°  当前床类型
     ((ConfigOptionInts,               cool_plate_temp))
     ((ConfigOptionInts,               textured_cool_plate_temp))
     ((ConfigOptionInts,               supertack_plate_temp))
@@ -1250,12 +1251,12 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionBools,              slow_down_for_layer_cooling))
     ((ConfigOptionInts,               close_fan_the_first_x_layers))
     ((ConfigOptionEnum<DraftShield>,  draft_shield))
-    ((ConfigOptionFloat,              extruder_clearance_height_to_rod))//BBs
-    ((ConfigOptionFloat,              extruder_clearance_height_to_lid))//BBS
-    ((ConfigOptionFloat,              extruder_clearance_radius))
-    ((ConfigOptionFloat,              nozzle_height))
+    ((ConfigOptionFloat,              extruder_clearance_height_to_rod))//BBs        // Todo: 45°  喷头到导轨的距离
+    ((ConfigOptionFloat,              extruder_clearance_height_to_lid))//BBS       // Todo: 45°  喷头到顶板的距离
+    ((ConfigOptionFloat,              extruder_clearance_radius))    // Todo: 45°  喷头到导轨的距离
+    ((ConfigOptionFloat,              nozzle_height))                 // Todo: 45°  喷头高度
     ((ConfigOptionStrings,            extruder_colour))
-    ((ConfigOptionPoints,             extruder_offset))
+    ((ConfigOptionPoints,             extruder_offset))               // Todo: 45°  喷头偏移
     ((ConfigOptionBools,              reduce_fan_stop_start_freq))
     ((ConfigOptionBools,              dont_slow_down_outer_wall))
     ((ConfigOptionFloats,             fan_cooling_layer_time))
@@ -1264,18 +1265,18 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionInts,               during_print_exhaust_fan_speed))
     ((ConfigOptionInts,               complete_print_exhaust_fan_speed))
     ((ConfigOptionFloatOrPercent,     initial_layer_line_width))
-    ((ConfigOptionFloat,              initial_layer_print_height))
-    ((ConfigOptionFloat,              initial_layer_speed))
+    ((ConfigOptionFloat,              initial_layer_print_height))    // Todo: 45°  初始层打印高度
+    ((ConfigOptionFloat,              initial_layer_speed))           // Todo: 45°  初始层速度
 
     //BBS
-    ((ConfigOptionFloat,              initial_layer_infill_speed))
+    ((ConfigOptionFloat,              initial_layer_infill_speed))   // Todo: 45°  初始层填充速度
     ((ConfigOptionInts,               nozzle_temperature_initial_layer))
     ((ConfigOptionInts,               full_fan_speed_layer))
     ((ConfigOptionFloats,               fan_max_speed))
-    ((ConfigOptionFloats,             max_layer_height))
+    ((ConfigOptionFloats,             max_layer_height))    // Todo: 45°  最大层高
     ((ConfigOptionFloats,               fan_min_speed))
-    ((ConfigOptionFloats,             min_layer_height))
-    ((ConfigOptionFloat,              printable_height))
+    ((ConfigOptionFloats,             min_layer_height))    // Todo: 45°  最小层高
+    ((ConfigOptionFloat,              printable_height))    // Todo: 45°  可打印高度
     ((ConfigOptionPoint,              best_object_pos))
     ((ConfigOptionFloats,             slow_down_min_speed))
     ((ConfigOptionFloats,             nozzle_diameter))
@@ -1363,11 +1364,11 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionInts ,               chamber_temperature))
     
     // Orca: support adaptive bed mesh
-    ((ConfigOptionFloat,               preferred_orientation))
-    ((ConfigOptionPoint,               bed_mesh_min))
-    ((ConfigOptionPoint,               bed_mesh_max))
+    ((ConfigOptionFloat,               preferred_orientation))   // Todo: 45°  首选方向 这个是导入进来之后横向的旋转  绕着Z旋转
+    ((ConfigOptionPoint,               bed_mesh_min))   // Todo: 45°  床网格最小点
+    ((ConfigOptionPoint,               bed_mesh_max))   // Todo: 45°  床网格最大点
     ((ConfigOptionPoint,               bed_mesh_probe_distance))
-    ((ConfigOptionFloat,               adaptive_bed_mesh_margin))
+    ((ConfigOptionFloat,               adaptive_bed_mesh_margin))   // Todo: 45°  床网格自适应边距
 
 
 )
@@ -1389,7 +1390,7 @@ PRINT_CONFIG_CLASS_DEFINE(
 PRINT_CONFIG_CLASS_DEFINE(
     SLAPrintObjectConfig,
 
-    ((ConfigOptionFloat, layer_height))
+    ((ConfigOptionFloat, layer_height))  // Todo: 45°  层高
 
     //Number of the layers needed for the exposure time fade [3;20]
     ((ConfigOptionInt,  faded_layers))/*= 10*/
@@ -1551,7 +1552,7 @@ PRINT_CONFIG_CLASS_DEFINE(
     SLAPrinterConfig,
 
     ((ConfigOptionEnum<PrinterTechnology>,    printer_technology))
-    ((ConfigOptionPoints,                     printable_area))
+    ((ConfigOptionPoints,                     printable_area))  // Todo: 45°  可打印区域
     ((ConfigOptionFloat,                      printable_height))
     ((ConfigOptionFloat,                      display_width))
     ((ConfigOptionFloat,                      display_height))
@@ -1565,7 +1566,7 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloat,                      relative_correction_y))
     ((ConfigOptionFloat,                      relative_correction_z))
     ((ConfigOptionFloat,                      absolute_correction))
-    ((ConfigOptionFloat,                      elefant_foot_compensation))
+    ((ConfigOptionFloat,                      elefant_foot_compensation))   // Todo: 45°  象鼻补偿
     ((ConfigOptionFloat,                      elefant_foot_min_width))
     ((ConfigOptionFloat,                      gamma_correction))
     ((ConfigOptionFloat,                      fast_tilt_time))

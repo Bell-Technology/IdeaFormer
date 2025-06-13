@@ -36,6 +36,7 @@ class RotoptimizeJob : public Job
 
     size_t m_method_id = 0;
     float  m_accuracy  = 0.75;
+    float  m_gantry_angle = 0.0;  // Store the gantry angle from print config
 
     DynamicPrintConfig m_default_print_cfg;
 
