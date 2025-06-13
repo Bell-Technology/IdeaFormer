@@ -1372,7 +1372,8 @@ static inline ExPolygons detect_overhangs(
     const PrintConfig       &print_config, 
     const PrintObjectConfig &object_config,
     SupportAnnotations      &annotations, 
-    const double             gap_xy
+    const double             gap_xy,
+    const double             gantry_angle = 0.0  // Add gantry angle parameter
 #ifdef SLIC3R_DEBUG
     , size_t                 iRun
 #endif // SLIC3R_DEBUG
@@ -1389,6 +1390,16 @@ static inline ExPolygons detect_overhangs(
     // +1 makes the threshold inclusive
     double thresh_angle = object_config.support_threshold_angle.value > 0 ? object_config.support_threshold_angle.value + 1 : 0;
     thresh_angle = std::min(thresh_angle, 89.); // BBS should be smaller than 90
+    
+    // Apply belt printer adjustment to support angle
+    if (std::abs(gantry_angle) > EPSILON) {
+        // For belt printer, effective support angle is adjusted
+        // When gantry is angled, effective gravity direction changes
+        double gantry_rad = Geometry::deg2rad(gantry_angle);
+        double effective_angle = thresh_angle - gantry_angle;
+        thresh_angle = std::max(effective_angle, 0.0);
+    }
+    
     const double threshold_rad = Geometry::deg2rad(thresh_angle);
     const coordf_t max_bridge_length = scale_(object_config.max_bridge_length.value);
     const bool bridge_no_support = object_config.bridge_no_support.value;
@@ -2132,7 +2143,7 @@ SupportGeneratorLayersPtr PrintObjectSupportMaterial::top_contact_layers(
                 const Layer& layer = *object.layers()[layer_id];
                 Polygons            lower_layer_polygons = (layer_id == 0) ? Polygons() : to_polygons(object.layers()[layer_id - 1]->lslices);
 
-                overhangs_per_layers[layer_id] = detect_overhangs(layer, layer_id, lower_layer_polygons, *m_print_config, *m_object_config, annotations, m_support_params.gap_xy
+                overhangs_per_layers[layer_id] = detect_overhangs(layer, layer_id, lower_layer_polygons, *m_print_config, *m_object_config, annotations, m_support_params.gap_xy, m_print_config->gantry_angle.value
 #ifdef SLIC3R_DEBUG
                     , iRun
 #endif // SLIC3R_DEBUG

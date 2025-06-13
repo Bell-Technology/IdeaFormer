@@ -947,4 +947,119 @@ int generate_layer_height_texture(
     return ncells;
 }
 
+SlicingParameters object_slicing_parameters(const PrintConfig &print_config, const PrintObjectConfig &object_config, coordf_t object_height, const std::vector<unsigned int> &object_extruders, Vec3d object_shrinkage_compensation, double gantry_angle)
+{
+    coordf_t initial_layer_print_height                      = (print_config.initial_layer_print_height.value <= 0) ? 
+        object_config.layer_height.value : print_config.initial_layer_print_height.value;
+    // If object_config.support_filament == 0 resp. object_config.support_interface_filament == 0,
+    // print_config.nozzle_diameter.get_at(size_t(-1)) returns the 0th nozzle diameter,
+    // which is consistent with the requirement that if support_filament == 0 resp. support_interface_filament == 0,
+    // support will not trigger tool change, but it will use the current nozzle instead.
+    // In that case all the nozzles have to be of the same diameter.
+    coordf_t support_material_extruder_dmr           = print_config.nozzle_diameter.get_at(object_config.support_filament.value - 1);
+    coordf_t support_material_interface_extruder_dmr = print_config.nozzle_diameter.get_at(object_config.support_interface_filament.value - 1);
+    bool     soluble_interface                       = object_config.support_top_z_distance.value == 0.;
+
+    SlicingParameters params;
+    
+    // Apply belt printer layer height adjustment
+    coordf_t effective_layer_height = object_config.layer_height.value;
+    coordf_t effective_initial_layer_height = initial_layer_print_height;
+    
+    if (std::abs(gantry_angle) > EPSILON) {
+        // For belt printer, effective layer height is adjusted by the cosine of gantry angle
+        double gantry_rad = Geometry::deg2rad(gantry_angle);
+        double cos_angle = std::cos(gantry_rad);
+        if (std::abs(cos_angle) > EPSILON) {
+            effective_layer_height = effective_layer_height * cos_angle;
+            effective_initial_layer_height = effective_initial_layer_height * cos_angle;
+        }
+    }
+    
+    params.layer_height = effective_layer_height;
+    params.first_print_layer_height = effective_initial_layer_height;
+    params.first_object_layer_height = effective_initial_layer_height;
+    params.object_print_z_min = 0.;
+    // Orca: XYZ filament compensation
+    params.object_print_z_max = object_height * object_shrinkage_compensation.z();
+    params.object_print_z_uncompensated_max = object_height;
+    params.object_shrinkage_compensation_z = object_shrinkage_compensation.z();
+    params.base_raft_layers = object_config.raft_layers.value;
+    params.soluble_interface = soluble_interface;
+
+    // Miniumum/maximum of the minimum layer height over all extruders.
+    params.min_layer_height = MIN_LAYER_HEIGHT;
+    params.max_layer_height = std::numeric_limits<double>::max();
+    if (object_config.enable_support.value || params.base_raft_layers > 0 || object_config.enforce_support_layers > 0) {
+        // Has some form of support. Add the support layers to the minimum / maximum layer height limits.
+        params.min_layer_height = std::max(
+            min_layer_height_from_nozzle(print_config, object_config.support_filament), 
+            min_layer_height_from_nozzle(print_config, object_config.support_interface_filament));
+        params.max_layer_height = std::min(
+            max_layer_height_from_nozzle(print_config, object_config.support_filament), 
+            max_layer_height_from_nozzle(print_config, object_config.support_interface_filament));
+        params.max_suport_layer_height = params.max_layer_height;
+    }
+    if (object_extruders.empty()) {
+        params.min_layer_height = std::max(params.min_layer_height, min_layer_height_from_nozzle(print_config, 0));
+        params.max_layer_height = std::min(params.max_layer_height, max_layer_height_from_nozzle(print_config, 0));
+    } else {
+        for (unsigned int extruder_id : object_extruders) {
+            params.min_layer_height = std::max(params.min_layer_height, min_layer_height_from_nozzle(print_config, extruder_id));
+            params.max_layer_height = std::min(params.max_layer_height, max_layer_height_from_nozzle(print_config, extruder_id));
+        }
+    }
+    params.min_layer_height = std::min(params.min_layer_height, params.layer_height);
+    params.max_layer_height = std::max(params.max_layer_height, params.layer_height);
+
+    if (! soluble_interface) {
+        params.gap_raft_object    = object_config.raft_contact_distance.value;
+        //BBS
+        params.gap_object_support = object_config.support_bottom_z_distance.value; 
+        params.gap_support_object = object_config.support_top_z_distance.value;
+
+        if (!print_config.independent_support_layer_height) {
+            params.gap_raft_object = std::round(params.gap_raft_object / object_config.layer_height + EPSILON) * object_config.layer_height;
+            params.gap_object_support = std::round(params.gap_object_support / object_config.layer_height + EPSILON) * object_config.layer_height;
+            params.gap_support_object = std::round(params.gap_support_object / object_config.layer_height + EPSILON) * object_config.layer_height;
+        }
+    }
+
+    if (params.base_raft_layers > 0) {
+		params.interface_raft_layers = (params.base_raft_layers + 1) / 2;
+        params.base_raft_layers -= params.interface_raft_layers;
+        // Use as large as possible layer height for the intermediate raft layers.
+        params.base_raft_layer_height       = std::max(params.layer_height, 0.75 * support_material_extruder_dmr);
+        params.interface_raft_layer_height  = std::max(params.layer_height, 0.75 * support_material_interface_extruder_dmr);
+        params.first_object_layer_bridging  = false;
+        params.contact_raft_layer_height    = std::max(params.layer_height, 0.75 * support_material_interface_extruder_dmr);
+        params.first_object_layer_height    = params.layer_height;
+    }
+
+    if (params.has_raft()) {
+        // Raise first object layer Z by the thickness of the raft itself plus the extra distance required by the support material logic.
+        //FIXME The last raft layer is the contact layer, which shall be printed with a bridging flow for ease of separation. Currently it is not the case.
+		if (params.raft_layers() == 1) {
+            // There is only the contact layer.
+            params.contact_raft_layer_height = initial_layer_print_height;
+            params.raft_contact_top_z        = initial_layer_print_height;
+		} else {
+            assert(params.base_raft_layers > 0);
+            assert(params.interface_raft_layers > 0);
+            // Number of the base raft layers is decreased by the first layer.
+            params.raft_base_top_z       = initial_layer_print_height + coordf_t(params.base_raft_layers - 1) * params.base_raft_layer_height;
+            // Number of the interface raft layers is decreased by the contact layer.
+            params.raft_interface_top_z  = params.raft_base_top_z + coordf_t(params.interface_raft_layers - 1) * params.interface_raft_layer_height;
+			params.raft_contact_top_z    = params.raft_interface_top_z + params.contact_raft_layer_height;
+		}
+        coordf_t print_z = params.raft_contact_top_z + params.gap_raft_object;
+        params.object_print_z_min  = print_z;
+        params.object_print_z_max += print_z;
+        params.object_print_z_uncompensated_max += print_z;
+    }
+
+    params.valid = true;
+    return params;
+}
+
 }; // namespace Slic3r

@@ -481,6 +481,7 @@ void PrintConfigDef::init_common_params()
     def->sidetext = L("°");
     def->min = 0;
     def->max = 90;
+    def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloat(0));
 
     def = this->add("printable_area", coPoints);

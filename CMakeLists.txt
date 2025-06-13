@@ -77,17 +77,22 @@ project(OrcaSlicer)
 # )
 
 
-# add cmake_prefix_path to include deps
+# add cmake_prefix_path to include deps and set install prefix based on build type
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     message(STATUS "Debug build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbg/OrcaSlicer_dep/usr/local")
-    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbg/OrcaSlicer_dep/usr/local) 
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbg/OrcaSlicer_dep/usr/local)
+    set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/build-dbg/ideaformer)
 elseif(CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
     message(STATUS "RelWithDebInfo build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbginfo/OrcaSlicer_dep/usr/local")
-    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbginfo/OrcaSlicer_dep/usr/local) 
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbginfo/OrcaSlicer_dep/usr/local)
+    set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/build-dbginfo/ideaformer)
 else()
-    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build/OrcaSlicer_dep/usr/local) 
+    message(STATUS "Release build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build/OrcaSlicer_dep/usr/local")
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build/OrcaSlicer_dep/usr/local)
+    set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/build/ideaformer)
 endif()
-set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_BINARY_DIR}/../build/IdeaFormer)
+
+message(STATUS "CMAKE_INSTALL_PREFIX set to: ${CMAKE_INSTALL_PREFIX}")
 # Todo 这一行是否必要？
 set(CMAKE_CONFIGURATION_TYPES "Release;Debug;RelWithDebInfo")
 
@@ -97,7 +102,18 @@ include(GNUInstallDirs)
 include(CMakeDependentOption)
 
 set(SLIC3R_RESOURCES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources")
+set(SLIC3R_BUILD_RESOURCES_DIR "${CMAKE_CURRENT_BINARY_DIR}/src/resources")
 file(TO_NATIVE_PATH "${SLIC3R_RESOURCES_DIR}" SLIC3R_RESOURCES_DIR_WIN)
+file(TO_NATIVE_PATH "${SLIC3R_BUILD_RESOURCES_DIR}" SLIC3R_BUILD_RESOURCES_DIR_WIN)
+
+# Add custom target to copy resources to build directory during build phase
+add_custom_target(copy_resources_to_build ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${SLIC3R_RESOURCES_DIR}"
+        "${SLIC3R_BUILD_RESOURCES_DIR}"
+    COMMENT "Copying resources to build directory: ${SLIC3R_BUILD_RESOURCES_DIR}"
+    VERBATIM
+)
 
 if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   message(STATUS "No build type selected, default to Release")
@@ -136,6 +152,7 @@ option(SLIC3R_MSVC_COMPILE_PARALLEL "Compile on Visual Studio in parallel" 1)
 option(SLIC3R_MSVC_PDB          "Generate PDB files on MSVC in Release mode" 1)
 option(SLIC3R_PERL_XS           "Compile XS Perl module and enable Perl unit and integration tests" 0)
 option(SLIC3R_ASAN              "Enable ASan on Clang and GCC" 0)
+option(SLIC3R_AUTO_INSTALL      "Automatically install after build completion" 1)
 # If SLIC3R_FHS is 1 -> SLIC3R_DESKTOP_INTEGRATION is always 0, othrewise variable.
 CMAKE_DEPENDENT_OPTION(SLIC3R_DESKTOP_INTEGRATION "Allow perfoming desktop integration during runtime" 1 "NOT SLIC3R_FHS" 0)
 
@@ -853,29 +870,76 @@ endif()
 
 
 # Resources install target, configure fhs.hpp on UNIX
+message(STATUS "CMAKE_INSTALL_PREFIX: ${CMAKE_INSTALL_PREFIX}")
+message(STATUS "SLIC3R_RESOURCES_DIR: ${SLIC3R_RESOURCES_DIR}")
+
 if (WIN32)
-    install(DIRECTORY "${SLIC3R_RESOURCES_DIR}/" DESTINATION "./resources")
+    # Install resources directory from build directory to the root of installation directory
+    install(DIRECTORY "${SLIC3R_BUILD_RESOURCES_DIR}/" 
+            DESTINATION "resources"
+            COMPONENT resources
+            PATTERN ".git" EXCLUDE
+            PATTERN "*.tmp" EXCLUDE)
+    message(STATUS "Resources will be installed from build dir: ${SLIC3R_BUILD_RESOURCES_DIR}")
+    message(STATUS "Resources will be installed to: ${CMAKE_INSTALL_PREFIX}/resources")
+    
+    # Install system runtime libraries
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
     include(InstallRequiredSystemLibraries)
-    install (PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION ".")
+    install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION ".")
+    
 elseif (SLIC3R_FHS)
-    # CMAKE_INSTALL_FULL_DATAROOTDIR: read-only architecture-independent data root (share)
+    # FHS (Filesystem Hierarchy Standard) compliant installation
     set(SLIC3R_FHS_RESOURCES "${CMAKE_INSTALL_FULL_DATAROOTDIR}/OrcaSlicer")
-    install(DIRECTORY ${SLIC3R_RESOURCES_DIR}/ DESTINATION ${SLIC3R_FHS_RESOURCES}
-        PATTERN "*/udev" EXCLUDE
-    )
-    install(FILES src/platform/unix/OrcaSlicer.desktop DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
+    install(DIRECTORY ${SLIC3R_BUILD_RESOURCES_DIR}/ 
+            DESTINATION ${SLIC3R_FHS_RESOURCES}
+            PATTERN "*/udev" EXCLUDE
+            PATTERN ".git" EXCLUDE
+            PATTERN "*.tmp" EXCLUDE)
+    message(STATUS "FHS Resources will be installed from build dir: ${SLIC3R_BUILD_RESOURCES_DIR}")
+    message(STATUS "FHS Resources will be installed to: ${SLIC3R_FHS_RESOURCES}")
+    
+    # Install desktop entry
+    install(FILES src/platform/unix/OrcaSlicer.desktop 
+            DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
+    
+    # Install application icons
     foreach(SIZE 32 128 192)
         install(FILES ${SLIC3R_RESOURCES_DIR}/images/OrcaSlicer_${SIZE}px.png
-            DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/${SIZE}x${SIZE}/apps RENAME OrcaSlicer.png
-        )
+                DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/${SIZE}x${SIZE}/apps 
+                RENAME OrcaSlicer.png)
     endforeach()
+    
 elseif (CMAKE_MACOSX_BUNDLE)
-    # install(DIRECTORY "${SLIC3R_RESOURCES_DIR}/" DESTINATION "${CMAKE_INSTALL_PREFIX}/OrcaSlicer.app/Contents/resources")
+    # macOS Bundle installation
+    install(DIRECTORY "${SLIC3R_BUILD_RESOURCES_DIR}/" 
+            DESTINATION "${CMAKE_INSTALL_PREFIX}/OrcaSlicer.app/Contents/Resources"
+            PATTERN ".git" EXCLUDE
+            PATTERN "*.tmp" EXCLUDE)
+    message(STATUS "macOS Bundle Resources will be installed from build dir: ${SLIC3R_BUILD_RESOURCES_DIR}")
+    message(STATUS "macOS Bundle Resources will be installed to: ${CMAKE_INSTALL_PREFIX}/OrcaSlicer.app/Contents/Resources")
+    
 else ()
-    install(FILES src/platform/unix/OrcaSlicer.desktop DESTINATION ${CMAKE_INSTALL_PREFIX}/resources/applications)
-    install(DIRECTORY "${SLIC3R_RESOURCES_DIR}/" DESTINATION "${CMAKE_INSTALL_PREFIX}/resources")
+    # Generic UNIX installation
+    install(FILES src/platform/unix/OrcaSlicer.desktop 
+            DESTINATION "${CMAKE_INSTALL_PREFIX}/resources/applications")
+    install(DIRECTORY "${SLIC3R_BUILD_RESOURCES_DIR}/" 
+            DESTINATION "${CMAKE_INSTALL_PREFIX}/resources"
+            PATTERN ".git" EXCLUDE
+            PATTERN "*.tmp" EXCLUDE)
+    message(STATUS "Generic UNIX Resources will be installed from build dir: ${SLIC3R_BUILD_RESOURCES_DIR}")
+    message(STATUS "Generic UNIX Resources will be installed to: ${CMAKE_INSTALL_PREFIX}/resources")
 endif ()
+
+# Verify resources directories exist
+if(NOT EXISTS "${SLIC3R_RESOURCES_DIR}")
+    message(WARNING "Source resources directory does not exist: ${SLIC3R_RESOURCES_DIR}")
+else()
+    message(STATUS "Source resources directory found: ${SLIC3R_RESOURCES_DIR}")
+endif()
+
+# Build resources directory will be created by copy_resources_to_build target
+message(STATUS "Build resources directory will be created at: ${SLIC3R_BUILD_RESOURCES_DIR}")
 
 install(FILES ${CMAKE_SOURCE_DIR}/LICENSE.txt DESTINATION ".")
 configure_file(${LIBDIR}/platform/unix/fhs.hpp.in ${LIBDIR_BIN}/platform/unix/fhs.hpp)
@@ -908,3 +972,11 @@ set (CPACK_RESOURCE_FILE_LICENSE ${CMAKE_SOURCE_DIR}/LICENSE.txt) # must also in
 set(CPACK_WIX_UPGRADE_GUID "058245e8-20e0-4a95-9ab7-1acfe17ad511")
 set(CPACK_GENERATOR NSIS)
 include(CPack)
+
+# Auto-install functionality message
+if(SLIC3R_AUTO_INSTALL)
+    message(STATUS "Auto-install is enabled. Post-build installation will be configured in src/CMakeLists.txt")
+    message(STATUS "Installation target directory: ${CMAKE_INSTALL_PREFIX}")
+else()
+    message(STATUS "Auto-install is disabled. Use 'cmake --install .' to install manually after build.")
+endif()

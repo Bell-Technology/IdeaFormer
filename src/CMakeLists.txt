@@ -110,8 +110,10 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/msw/OrcaSlicer.manifest.in $
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/osx/Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/Info.plist @ONLY)
 if (WIN32)
     add_library(OrcaSlicer SHARED OrcaSlicer.cpp OrcaSlicer.hpp BaseException.cpp BaseException.h StackWalker.cpp StackWalker.h)
+    add_dependencies(OrcaSlicer copy_resources_to_build)
 else ()
     add_executable(IdeaFormer OrcaSlicer.cpp OrcaSlicer.hpp)
+    add_dependencies(IdeaFormer copy_resources_to_build)
 endif ()
 
 if (MINGW)
@@ -174,7 +176,7 @@ if (WIN32)
         target_link_options(ideaFormer_app_gui PUBLIC "$<$<CONFIG:RELEASE>:/DEBUG>")
     endif()
     target_compile_definitions(ideaFormer_app_gui PRIVATE -DSLIC3R_WRAPPER_NOCONSOLE)
-    add_dependencies(ideaFormer_app_gui OrcaSlicer)
+    add_dependencies(ideaFormer_app_gui OrcaSlicer copy_resources_to_build)
     set_target_properties(ideaFormer_app_gui PROPERTIES OUTPUT_NAME "ideaformer-slicer")
     target_link_libraries(ideaFormer_app_gui PRIVATE 
         OrcaSlicer
@@ -205,10 +207,10 @@ if (WIN32)
             add_custom_command(TARGET OrcaSlicer POST_BUILD
                 COMMAND if exist "${WIN_CONF_OUTPUT_DIR}" "("
                         if not exist "${WIN_RESOURCES_SYMLINK}" "("
-                            mklink /J "${WIN_RESOURCES_SYMLINK}" "${SLIC3R_RESOURCES_DIR_WIN}"
+                            mklink /J "${WIN_RESOURCES_SYMLINK}" "${SLIC3R_BUILD_RESOURCES_DIR_WIN}"
                         ")"
                     ")"
-                COMMENT "Symlinking the resources directory into the build tree"
+                COMMENT "Symlinking the resources directory from build tree"
                 VERBATIM
             )
         endforeach ()
@@ -223,8 +225,8 @@ if (WIN32)
     else ()
         file(TO_NATIVE_PATH "${CMAKE_CURRENT_BINARY_DIR}/resources" WIN_RESOURCES_SYMLINK)
         add_custom_command(TARGET OrcaSlicer POST_BUILD
-            COMMAND if not exist "${WIN_RESOURCES_SYMLINK}" "(" mklink /J "${WIN_RESOURCES_SYMLINK}" "${SLIC3R_RESOURCES_DIR_WIN}" ")"
-            COMMENT "Symlinking the resources directory into the build tree"
+            COMMAND if not exist "${WIN_RESOURCES_SYMLINK}" "(" mklink /J "${WIN_RESOURCES_SYMLINK}" "${SLIC3R_BUILD_RESOURCES_DIR_WIN}" ")"
+            COMMENT "Symlinking the resources directory from build tree"
             VERBATIM
         )
     endif ()
@@ -261,8 +263,8 @@ else ()
         set(MACOSX_BUNDLE_COPYRIGHT "Copyright(C) 2022-2024 Li Jiang All Rights Reserved")
     endif()
     add_custom_command(TARGET OrcaSlicer POST_BUILD
-        COMMAND ln -sfn "${SLIC3R_RESOURCES_DIR}" "${BIN_RESOURCES_DIR}"
-        COMMENT "Symlinking the resources directory into the build tree"
+        COMMAND ln -sfn "${SLIC3R_BUILD_RESOURCES_DIR}" "${BIN_RESOURCES_DIR}"
+        COMMENT "Symlinking the resources directory from build tree"
         VERBATIM)
 endif ()
 

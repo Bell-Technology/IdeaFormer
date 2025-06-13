@@ -204,6 +204,16 @@ int generate_layer_height_texture(
     const std::vector<coordf_t> &layers,
     void *data, int rows, int cols, bool level_of_detail_2nd_level);
 
+// Belt printer compatible version of SlicingParameters::create_from_config
+// with gantry angle support for layer height adjustment
+SlicingParameters object_slicing_parameters(
+    const PrintConfig               &print_config,
+    const PrintObjectConfig         &object_config,
+    coordf_t                         object_height,
+    const std::vector<unsigned int> &object_extruders,
+    Vec3d                            object_shrinkage_compensation,
+    double                           gantry_angle);
+
 namespace Slicing {
 	// Minimum layer height for the variable layer height algorithm. Nozzle index is 1 based.
 	coordf_t min_layer_height_from_nozzle(const DynamicPrintConfig &print_config, int idx_nozzle);

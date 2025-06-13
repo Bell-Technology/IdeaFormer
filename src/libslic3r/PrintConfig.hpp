@@ -911,8 +911,6 @@ PRINT_CONFIG_CLASS_DEFINE(
     // Orca: internal use only
     ((ConfigOptionBool,  calib_flowrate_topinfill_special_order)) // ORCA: special flag for flow rate calibration
 
-    ((ConfigOptionFloat,               gantry_angle))  // Add gantry angle parameter
-
 )
 
 // This object is mapped to Perl as Slic3r::Config::PrintRegion.
@@ -1220,6 +1218,7 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionInts,               additional_cooling_fan_speed))
     ((ConfigOptionBool,               reduce_crossing_wall))
     ((ConfigOptionFloatOrPercent,     max_travel_detour_distance))
+    ((ConfigOptionFloat,              gantry_angle))        // Belt printer gantry angle in degrees
     ((ConfigOptionPoints,             printable_area))
     //BBS: add bed_exclude_area
     ((ConfigOptionPoints,             bed_exclude_area))    // Todo: 45°  不可打印区域
