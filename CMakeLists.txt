@@ -78,7 +78,15 @@ project(OrcaSlicer)
 
 
 # add cmake_prefix_path to include deps
-set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build/OrcaSlicer_dep/usr/local) 
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    message(STATUS "Debug build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbg/OrcaSlicer_dep/usr/local")
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbg/OrcaSlicer_dep/usr/local) 
+elseif(CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
+    message(STATUS "RelWithDebInfo build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbginfo/OrcaSlicer_dep/usr/local")
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbginfo/OrcaSlicer_dep/usr/local) 
+else()
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build/OrcaSlicer_dep/usr/local) 
+endif()
 set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_BINARY_DIR}/../build/IdeaFormer)
 # Todo 这一行是否必要？
 set(CMAKE_CONFIGURATION_TYPES "Release;Debug;RelWithDebInfo")
