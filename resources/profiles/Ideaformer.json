@@ -1,0 +1,34 @@
+{
+    "name": "Ideaformer",
+    "url": "",
+    "version": "02.03.00.00",
+    "force_update": "0",
+    "description": "Ideaformer configurations",
+    "machine_model_list": [
+        {
+            "name": "Ideaformer IR3V2",
+            "sub_path": "machine/Ideaformer IR3V2.json"
+        }
+    ],
+    "process_list": [
+        {
+            "name": "fdm_process_common",
+            "sub_path": "process/fdm_process_common.json"
+        },
+        {
+            "name": "0.20mm Standard @ideaformer IR3V2",
+            "sub_path": "process/0.20mm Standard @ideaformer IR3V2.json"
+        }
+    ],
+    "filament_list": [],
+    "machine_list": [
+        {
+            "name": "fdm_machine_common",
+            "sub_path": "machine/fdm_machine_common.json"
+        },
+        {
+            "name": "Ideaformer IR3V2 0.4nozzle",
+            "sub_path": "machine/Ideaformer IR3V2 0.4nozzle.json"
+        }
+    ]
+}
