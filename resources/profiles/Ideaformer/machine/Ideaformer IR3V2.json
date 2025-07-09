@@ -5,7 +5,7 @@
     "nozzle_diameter": "0.4",
     "machine_tech": "FFF",
     "family": "Ideaformer",
-    "bed_model": "ideaformer_IR3V2_buildplate_model.stl",
+    "bed_model": "",
     "bed_texture": "ideaformer_IR3V2_buildplate_texture.png",
     "hotend_model": "",
 	"default_materials": "fdm_filament_abs;fdm_filament_pla;fdm_filament_petg;fdm_filament_common"

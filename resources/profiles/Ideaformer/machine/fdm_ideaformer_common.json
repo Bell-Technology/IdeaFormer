@@ -5,6 +5,7 @@
     "instantiation": "false",
     "inherits": "fdm_machine_common",
     "gcode_flavor": "klipper",
+    "gantry_angle": "45",
     "machine_max_acceleration_e": ["5000", "5000"],
     "machine_max_acceleration_extruding": ["20000", "20000"],
     "machine_max_acceleration_retracting": ["5000", "5000"],
@@ -48,8 +49,8 @@
     "wipe": ["1"],
     "default_filament_profile": ["fdm_filament_pla"],
     "default_print_profile": "0.20mm Standard @Ideaformer IR3V2",
-    "bed_exclude_area": ["0x0"],
-    "machine_start_gcode": "M190 S[bed_temperature_initial_layer_single]\nM109 S[nozzle_temperature_initial_layer]\nPRINT_START EXTRUDER=[nozzle_temperature_initial_layer] BED=[bed_temperature_initial_layer_single]\n",
+    "bed_exclude_area": [],
+    "machine_start_gcode": "PRINT_START\nM140 S[bed_temperature_initial_layer_single]\nM104 S{nozzle_temperature_initial_layer[initial_extruder]}\nM109 S{nozzle_temperature_initial_layer[initial_extruder]}\nG92 E0\nG1 Y.1\nG1 E15 F1000\nG1 Z20 E25 F800\nG1 E23\nG28 Y\nG1 E26\nFMS_on\nG1 X250 E50 F2000\nG92 Z0\nG1 Z.4\nG1 X0 E75\nG1 F1000\nG92 E0 Z0",
     "machine_end_gcode": "PRINT_END",
     "layer_change_gcode": ";AFTER_LAYER_CHANGE\n;[layer_z]",
     "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\n;[layer_z]\nG92 E0\n",
@@ -57,5 +58,5 @@
     "scan_first_layer": "0",
     "nozzle_type": "undefine",
     "auxiliary_fan": "0"
-  }
+}
   
