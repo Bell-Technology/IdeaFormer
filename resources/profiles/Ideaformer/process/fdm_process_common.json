@@ -52,7 +52,7 @@
     "initial_layer_line_width": "100%",
     "internal_solid_infill_line_width": "100%",
     "support_line_width": "100%",
-    "wall_loops": "3",
+    "wall_loops": "2",
     "print_settings_id": "",
     "raft_layers": "0",
     "seam_position": "aligned",
