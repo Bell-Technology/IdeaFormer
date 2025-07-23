@@ -14,8 +14,8 @@
     "printable_area": [
         "0x0",
         "250x0",
-        "250x250",
-        "0x250"
+        "250x999",
+        "0x999"
     ],
     "printable_height": "250"
 }
