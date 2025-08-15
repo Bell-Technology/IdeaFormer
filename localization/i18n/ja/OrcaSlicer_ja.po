@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Orca Slicer\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-03-16 22:32+0800\n"
+"POT-Creation-Date: 2025-08-12 00:14+0800\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -13,6 +13,33 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.2.2\n"
+
+msgid "Current AMS humidity"
+msgstr ""
+
+msgid "Drying"
+msgstr ""
+
+msgid "Idle"
+msgstr "待機中"
+
+msgid "Humidity"
+msgstr ""
+
+msgid "Temperature"
+msgstr "温度"
+
+msgid "Left Time"
+msgstr ""
+
+msgid "Serial:"
+msgstr "シリアル番号"
+
+msgid "Version:"
+msgstr "バージョン"
+
+msgid "Latest version"
+msgstr "最新バージョン"
 
 msgid "Support Painting"
 msgstr "サポートペイント"
@@ -157,6 +184,15 @@ msgstr "Alt + Shift + Enter"
 msgid "Toggle Wireframe"
 msgstr "ワイヤフレームの表示/非表示"
 
+msgid "Remap filaments"
+msgstr ""
+
+msgid "Remap"
+msgstr ""
+
+msgid "Cancel"
+msgstr "取消し"
+
 msgid "Shortcut Key "
 msgstr "ショートカット"
 
@@ -179,8 +215,14 @@ msgstr "塗った色を消去"
 msgid "Painted using: Filament %1%"
 msgstr "フィラメント %1%でペイントします"
 
+msgid "Filament remapping finished."
+msgstr ""
+
 msgid "Move"
 msgstr "移動"
+
+msgid "Please select at least one object."
+msgstr "最低１つのオブジェクトを選択してください。"
 
 msgid "Gizmo-Move"
 msgstr "ギズモ-移動"
@@ -212,14 +254,20 @@ msgstr "に"
 msgid "mm"
 msgstr "mm"
 
+msgid "Part selection"
+msgstr ""
+
+msgid "Fixed step drag"
+msgstr ""
+
+msgid "Single sided scaling"
+msgstr ""
+
 msgid "Position"
 msgstr "位置"
 
-#. TRN - Input label. Be short as possible
-#. Angle between Y axis and text line direction.
-#. TRN - Input label. Be short as possible
-msgid "Rotation"
-msgstr "回転"
+msgid "Rotate (relative)"
+msgstr ""
 
 msgid "Scale ratios"
 msgstr "倍率"
@@ -236,9 +284,6 @@ msgstr "移動"
 msgid "Group Operations"
 msgstr "グループ操作"
 
-msgid "Set Position"
-msgstr "位置を設定"
-
 msgid "Set Orientation"
 msgstr "向きを設定"
 
@@ -251,21 +296,27 @@ msgstr "位置をリセット"
 msgid "Reset Rotation"
 msgstr "回転をリセット"
 
-msgid "World coordinates"
-msgstr "空間座標"
-
 msgid "Object coordinates"
 msgstr "オブジェクト座標"
 
-msgid "°"
-msgstr "°"
+msgid "World coordinates"
+msgstr "空間座標"
+
+msgid "Reset current rotation to the value when open the rotation tool."
+msgstr ""
+
+msgid "Rotate (absolute)"
+msgstr ""
+
+msgid "Reset current rotation to real zeros."
+msgstr ""
+
+msgid "Part coordinates"
+msgstr ""
 
 #. TRN - Input label. Be short as possible
 msgid "Size"
 msgstr "サイズ"
-
-msgid "%"
-msgstr "%"
 
 msgid "uniform scale"
 msgstr "スケール"
@@ -329,6 +380,12 @@ msgstr "形状"
 #. TRN - Input label. Be short as possible
 msgid "Depth"
 msgstr ""
+
+#. TRN - Input label. Be short as possible
+#. Angle between Y axis and text line direction.
+#. TRN - Input label. Be short as possible
+msgid "Rotation"
+msgstr "回転"
 
 msgid "Groove"
 msgstr ""
@@ -429,9 +486,6 @@ msgstr "半径に関係する空間の割合"
 
 msgid "Confirm connectors"
 msgstr ""
-
-msgid "Cancel"
-msgstr "取消し"
 
 msgid "Build Volume"
 msgstr "ビルドボリューム"
@@ -584,10 +638,6 @@ msgstr "%d 個の三角形"
 
 msgid "Show wireframe"
 msgstr "ワイヤフレームを表示"
-
-#, boost-format
-msgid "%1%"
-msgstr "%1%"
 
 msgid "Can't apply when processing preview."
 msgstr "プレビュー処理中は適用できません"
@@ -1004,8 +1054,8 @@ msgstr ""
 
 #, boost-format
 msgid ""
-"Can't load exactly same font (\"%1%\"). Application selected a similar "
-"one (\"%2%\"). You have to specify font for enable edit text."
+"Can't load exactly same font (\"%1%\"). Application selected a similar one "
+"(\"%2%\"). You have to specify font for enable edit text."
 msgstr ""
 "全く同じフォント(\"%1%\")を読み込むことができません。アプリケーションは似たよ"
 "うなもの(\"%2%\")を選択しました。編集テキストを有効にするには、フォントを指定"
@@ -1312,9 +1362,6 @@ msgid ""
 "Please confirm explosion ratio = 1, and please select at least one object."
 msgstr ""
 
-msgid "Please select at least one object."
-msgstr "最低１つのオブジェクトを選択してください。"
-
 msgid "Edit to scale"
 msgstr ""
 
@@ -1444,6 +1491,9 @@ msgid ""
 "Configuration file \"%1%\" was loaded, but some values were not recognized."
 msgstr "構成ファイル %1% がロードされましたが、一部の値が認識できませんでした"
 
+msgid "Based on PrusaSlicer and BambuStudio"
+msgstr ""
+
 msgid ""
 "OrcaSlicer will terminate because of running out of memory. It may be a bug. "
 "It will be appreciated if you report the issue to our team."
@@ -1487,6 +1537,10 @@ msgid ""
 msgstr ""
 
 msgid "WebView2 Runtime"
+msgstr ""
+
+#, c-format, boost-format
+msgid "Resources path does not exist or is not a directory: %s"
 msgstr ""
 
 #, c-format, boost-format
@@ -1567,7 +1621,7 @@ msgstr "プロジェクトを開く"
 
 msgid ""
 "The version of Orca Slicer is too low and needs to be updated to the latest "
-"version before it can be used normally"
+"version before it can be used normally."
 msgstr ""
 "現在のOrca Slicerはバージョンが古いため使用できません、アップデートしてくださ"
 "い。"
@@ -1666,11 +1720,17 @@ msgstr "トップソリッド層"
 msgid "Top Minimum Shell Thickness"
 msgstr "トップ面最小厚み"
 
+msgid "Top Surface Density"
+msgstr ""
+
 msgid "Bottom Solid Layers"
 msgstr "底面ソリッド層"
 
 msgid "Bottom Minimum Shell Thickness"
 msgstr "底面最小厚さ"
+
+msgid "Bottom Surface Density"
+msgstr ""
 
 msgid "Ironing"
 msgstr "アイロン"
@@ -1757,6 +1817,9 @@ msgid "Torus"
 msgstr "Torus"
 
 msgid "Orca Cube"
+msgstr ""
+
+msgid "Orca Tolerance Test"
 msgstr ""
 
 msgid "3DBenchy"
@@ -2059,8 +2122,8 @@ msgid "%1$d non-manifold edge"
 msgid_plural "%1$d non-manifold edges"
 msgstr[0] "%1$dの非多様体エッジがあります"
 
-msgid "Right click the icon to fix model object"
-msgstr "右クリックしオブジェクトを修復します"
+msgid "Click the icon to repair model object"
+msgstr ""
 
 msgid "Right button click the icon to drop the object settings"
 msgstr "右クリックしオブジェクト設定を開きます"
@@ -2107,6 +2170,9 @@ msgid ""
 "objects."
 msgstr "オブジェクト設定で、各オブジェクトの造形設定を指定できます。"
 
+msgid "Remove paint-on fuzzy skin"
+msgstr ""
+
 msgid "Delete connector from object which is a part of cut"
 msgstr ""
 
@@ -2135,8 +2201,8 @@ msgstr "全てのコネクターを削除"
 msgid "Deleting the last solid part is not allowed."
 msgstr "最後のソリッドパーツは削除できません。"
 
-msgid "The target object contains only one part and cannot be split."
-msgstr "オブジェクトは一つだけのパーツが入っており、分割できません。"
+msgid "The target object contains only one part and can not be split."
+msgstr ""
 
 msgid "Assembly"
 msgstr "アセンブリ"
@@ -2264,6 +2330,9 @@ msgid "Auto Brim"
 msgstr "オートブリム"
 
 msgid "Mouse ear"
+msgstr ""
+
+msgid "Painted"
 msgstr ""
 
 msgid "Outer brim only"
@@ -2417,15 +2486,6 @@ msgstr "プリンターとOrcaのネットワーク接続を確認してくだ�
 
 msgid "Connecting..."
 msgstr "接続中…"
-
-msgid "?"
-msgstr "?"
-
-msgid "/"
-msgstr "/"
-
-msgid "Empty"
-msgstr "空"
 
 msgid "AMS"
 msgstr "AMS"
@@ -2671,6 +2731,10 @@ msgstr "送信しました、%s秒後デバイスページへ移動します"
 msgid "Successfully sent. Will automatically jump to the next page in %ss"
 msgstr ""
 
+#, c-format, boost-format
+msgid "Access code:%s IP address:%s"
+msgstr ""
+
 msgid "An SD card needs to be inserted before printing via LAN."
 msgstr "SDカードが必要です"
 
@@ -2872,14 +2936,8 @@ msgstr "ベッド温度"
 msgid "Max volumetric speed"
 msgstr "最大体積速度"
 
-msgid "℃"
-msgstr ""
-
 msgid "Bed temperature"
 msgstr "ベッド温度"
-
-msgid "mm³"
-msgstr "mm³"
 
 msgid "Start calibration"
 msgstr "開始"
@@ -2924,6 +2982,12 @@ msgstr "手順"
 msgid "AMS Slots"
 msgstr "AMSスロット"
 
+msgid "Left Ams"
+msgstr ""
+
+msgid "Right Ams"
+msgstr ""
+
 msgid ""
 "Note: Only the AMS slots loaded with the same material type can be selected."
 msgstr "注: 同じ素材がロードされた AMS スロットのみが選択できます。"
@@ -2939,9 +3003,6 @@ msgstr "AMSを無効"
 
 msgid "Print with the filament mounted on the back of chassis"
 msgstr "外部スプールホルダーのフィラメントで造形します"
-
-msgid "Current AMS humidity"
-msgstr ""
 
 msgid ""
 "Please change the desiccant when it is too wet. The indicator may not "
@@ -3279,9 +3340,6 @@ msgstr ""
 msgid "Add"
 msgstr "追加"
 
-msgid "Idle"
-msgstr "待機中"
-
 msgid "Printing"
 msgstr "造形中"
 
@@ -3504,8 +3562,8 @@ msgid "Bed Shape"
 msgstr "ベッド形状"
 
 msgid ""
-"The recommended minimum temperature is less than 190°C or the "
-"recommended maximum temperature is greater than 300°C.\n"
+"The recommended minimum temperature is less than 190°C or the recommended "
+"maximum temperature is greater than 300°C.\n"
 msgstr ""
 
 msgid ""
@@ -3634,6 +3692,23 @@ msgstr ""
 msgid ""
 "seam_slope_start_height need to be smaller than layer_height.\n"
 "Reset to 0."
+msgstr ""
+
+msgid ""
+"lock depth should smaller than skin depth.\n"
+"Reset to 50% of skin depth"
+msgstr ""
+
+msgid ""
+"Both [Extrusion] and [Combined] modes of Fuzzy Skin require the Arachne Wall "
+"Generator to be enabled."
+msgstr ""
+
+msgid ""
+"Change these settings automatically?\n"
+"Yes - Enable Arachne Wall Generator\n"
+"No  - Disable Arachne Wall Generator and set [Displacement] mode of the "
+"Fuzzy Skin"
 msgstr ""
 
 msgid ""
@@ -3942,9 +4017,15 @@ msgstr "入力値が範囲を超えています"
 msgid "Some extension in the input is invalid"
 msgstr "入力の一部の拡張子が無効"
 
+msgid "This parameter expects a valid template."
+msgstr ""
+
 #, boost-format
 msgid "Invalid format. Expected vector format: \"%1%\""
 msgstr "無効なフォーマット、%1%であるはずです。"
+
+msgid "Pick"
+msgstr ""
 
 msgid "Layer Height"
 msgstr "積層ピッチ"
@@ -3954,9 +4035,6 @@ msgstr "押出線幅"
 
 msgid "Fan Speed"
 msgstr "ファン回転速度"
-
-msgid "Temperature"
-msgstr "温度"
 
 msgid "Flow"
 msgstr "流量"
@@ -4033,17 +4111,11 @@ msgstr "以上"
 msgid "from"
 msgstr ""
 
-msgid "Color Scheme"
-msgstr "配色スキーム"
-
 msgid "Time"
 msgstr "時間"
 
-msgid "Percent"
-msgstr "％"
-
-msgid "Used filament"
-msgstr "フィラメント使用量"
+msgid "Usage"
+msgstr ""
 
 msgid "Layer Height (mm)"
 msgstr "積層ピッチ(mm)"
@@ -4183,6 +4255,18 @@ msgstr "編集領域を拡大/縮小"
 msgid "Sequence"
 msgstr "順番"
 
+msgid "object selection"
+msgstr ""
+
+msgid "part selectiont"
+msgstr ""
+
+msgid "number keys"
+msgstr ""
+
+msgid "number keys can quickly change the color of objects"
+msgstr ""
+
 msgid "Mirror Object"
 msgstr "オブジェクトを反転"
 
@@ -4255,10 +4339,22 @@ msgstr "組立て"
 msgid "Select Plate"
 msgstr "プレートを選択"
 
+msgid "Slice all"
+msgstr "スライス (全プレート)"
+
+msgid "Failed"
+msgstr "失敗"
+
+msgid "All Plates"
+msgstr ""
+
+msgid "Stats"
+msgstr ""
+
 msgid "Assembly Return"
 msgstr "戻る"
 
-msgid "return"
+msgid "Return"
 msgstr "戻る"
 
 msgid "Paint Toolbar"
@@ -4272,6 +4368,12 @@ msgstr "断面"
 
 msgid "Assemble Control"
 msgstr "組立て"
+
+msgid "part selection"
+msgstr ""
+
+msgid "Selection Mode"
+msgstr ""
 
 msgid "Total Volume:"
 msgstr "消費量"
@@ -4376,12 +4478,6 @@ msgstr ""
 msgid "Show \"Live Video\" guide page."
 msgstr "「ライブビュー」ガイドを表示"
 
-msgid "720p"
-msgstr "720p"
-
-msgid "1080p"
-msgstr "1080p"
-
 msgid "Connect Printer (LAN)"
 msgstr "プリンターとの接続（LAN）"
 
@@ -4435,9 +4531,6 @@ msgstr "スライス"
 
 msgid "Print plate"
 msgstr "造形開始"
-
-msgid "Slice all"
-msgstr "スライス (全プレート)"
 
 msgid "Export G-code file"
 msgstr "G-codeをエクスポート"
@@ -4681,19 +4774,19 @@ msgstr ""
 
 msgid ""
 "Automatically switch between orthographic and perspective when changing from "
-"top/bottom/side views"
+"top/bottom/side views."
 msgstr ""
 
 msgid "Show &G-code Window"
 msgstr ""
 
-msgid "Show G-code window in Preview scene"
+msgid "Show G-code window in Preview scene."
 msgstr ""
 
 msgid "Show 3D Navigator"
 msgstr ""
 
-msgid "Show 3D navigator in Prepare and Preview scene"
+msgid "Show 3D navigator in Prepare and Preview scene."
 msgstr ""
 
 msgid "Reset Window Layout"
@@ -4705,19 +4798,19 @@ msgstr ""
 msgid "Show &Labels"
 msgstr "ラベルを表示"
 
-msgid "Show object labels in 3D scene"
+msgid "Show object labels in 3D scene."
 msgstr "3Dシーンにラベルを表示"
 
 msgid "Show &Overhang"
 msgstr ""
 
-msgid "Show object overhang highlight in 3D scene"
+msgid "Show object overhang highlight in 3D scene."
 msgstr ""
 
 msgid "Show Selected Outline (beta)"
 msgstr ""
 
-msgid "Show outline around selected object in 3D scene"
+msgid "Show outline around selected object in 3D scene."
 msgstr ""
 
 msgid "Preferences"
@@ -4762,25 +4855,34 @@ msgstr ""
 msgid "Retraction test"
 msgstr ""
 
-msgid "Orca Tolerance Test"
-msgstr ""
-
 msgid "Max flowrate"
 msgstr ""
 
-msgid "VFA"
+msgid "Junction Deviation"
 msgstr ""
 
-msgid "More..."
+msgid "Junction Deviation calibration"
+msgstr ""
+
+msgid "Cornering"
+msgstr ""
+
+msgid "Input Shaping Frequency"
+msgstr ""
+
+msgid "Input Shaping Damping/zeta factor"
+msgstr ""
+
+msgid "Input Shaping"
+msgstr ""
+
+msgid "VFA"
 msgstr ""
 
 msgid "Tutorial"
 msgstr ""
 
 msgid "Calibration help"
-msgstr ""
-
-msgid "More calibrations"
 msgstr ""
 
 msgid "&Open G-code"
@@ -5029,6 +5131,11 @@ msgstr ""
 msgid "No printers."
 msgstr "プリンタなし"
 
+msgid ""
+"Please check the network and try again, You can restart or update the "
+"printer if the issue persists."
+msgstr ""
+
 msgid "Loading file list..."
 msgstr "ファイルリストを読込み中"
 
@@ -5173,9 +5280,6 @@ msgstr ""
 msgid "Printing Progress"
 msgstr "進捗"
 
-msgid "0"
-msgstr "0"
-
 msgid "Layer: N/A"
 msgstr ""
 
@@ -5201,8 +5305,8 @@ msgstr ""
 msgid "Camera"
 msgstr "カメラ"
 
-msgid "SD Card"
-msgstr "SDカード"
+msgid "Storage"
+msgstr ""
 
 msgid "Camera Setting"
 msgstr "カメラ設定"
@@ -5219,9 +5323,6 @@ msgstr ""
 msgid "Print Options"
 msgstr "造型オプション"
 
-msgid "100%"
-msgstr "100％"
-
 msgid "Lamp"
 msgstr "照明"
 
@@ -5237,11 +5338,11 @@ msgstr "ベッド"
 msgid "Debug Info"
 msgstr "デバッグ情報"
 
-msgid "No SD Card"
-msgstr "SDカードなし"
+msgid "No Storage"
+msgstr ""
 
-msgid "SD Card Abnormal"
-msgstr "SDカードに異常があります。"
+msgid "Storage Abnormal"
+msgstr ""
 
 msgid "Cancel print"
 msgstr "造形を取消し"
@@ -5277,7 +5378,7 @@ msgstr "アンロード"
 msgid "Still load"
 msgstr "ロード"
 
-msgid "Please select an AMS slot before calibration"
+msgid "Please select an AMS slot before calibration."
 msgstr "キャリブレーション前に、AMSスロットを選択してください"
 
 msgid ""
@@ -5537,7 +5638,12 @@ msgstr[0] "%1$dのオブジェクトは色が付いています"
 
 #, c-format, boost-format
 msgid "%1$d object was loaded as a part of cut object."
-msgid_plural "%1$d objects were loaded as parts of cut object"
+msgid_plural "%1$d objects were loaded as parts of cut object."
+msgstr[0] ""
+
+#, c-format, boost-format
+msgid "%1$d object was loaded with fuzzy skin painting."
+msgid_plural "%1$d objects were loaded with fuzzy skin painting."
 msgstr[0] ""
 
 msgid "ERROR"
@@ -5593,6 +5699,9 @@ msgid "Color painting"
 msgstr "色塗り"
 
 msgid "Cut connectors"
+msgstr ""
+
+msgid "Paint-on fuzzy skin"
 msgstr ""
 
 msgid "Layers"
@@ -5663,14 +5772,14 @@ msgstr ""
 msgid "Check if the nozzle is clumping by filament or other foreign objects."
 msgstr ""
 
-msgid "Nozzle Type"
-msgstr "ノズルタイプ"
+msgid "Hardened Steel"
+msgstr ""
 
 msgid "Stainless Steel"
 msgstr ""
 
-msgid "Hardened Steel"
-msgstr ""
+msgid "Nozzle Type"
+msgstr "ノズルタイプ"
 
 #, c-format, boost-format
 msgid "%.1f"
@@ -5817,13 +5926,13 @@ msgstr "変更を\"%1%\"に保存しますか？"
 
 #, c-format, boost-format
 msgid ""
-"Successfully unmounted. The device %s (%s) can now be safely removed from the "
-"computer."
+"Successfully unmounted. The device %s (%s) can now be safely removed from "
+"the computer."
 msgstr "デバイス %s(%s)をお取出しできます"
 
 #, c-format, boost-format
-msgid "Ejecting of device %s(%s) has failed."
-msgstr "デバイス %s(%s) の取出しが失敗しました"
+msgid "Ejecting of device %s (%s) has failed."
+msgstr ""
 
 msgid "Previous unsaved project detected, do you want to restore it?"
 msgstr "過去に保存されていない項目が検出されました。復元しますか？"
@@ -6125,14 +6234,8 @@ msgid ""
 "No accelerations provided for calibration. Use default acceleration value "
 msgstr ""
 
-msgid "mm/s²"
-msgstr "mm/s²"
-
 msgid "No speeds provided for calibration. Use default optimal speed "
 msgstr ""
-
-msgid "mm/s"
-msgstr "mm/s"
 
 msgid "Import SLA archive"
 msgstr "SLAアーカイブをインポート"
@@ -6172,10 +6275,6 @@ msgstr "プロジェクトとして開く"
 
 msgid "Import geometry only"
 msgstr "ジオメトリのみをインポート"
-
-msgid ""
-"This option can be changed later in preferences, under 'Load Behaviour'."
-msgstr ""
 
 msgid "Only one G-code file can be opened at the same time."
 msgstr "G-codeファイルは一度一つしか開きません"
@@ -6289,8 +6388,11 @@ msgstr ""
 msgid "Optimize Rotation"
 msgstr "回転の最適化"
 
-msgid "Invalid number"
-msgstr "無効な数字"
+msgid ""
+"An object is laid over the boundary of plate or exceeds the height limit.\n"
+"Please solve the problem by moving it totally on or off the plate, and "
+"confirming that the height is within the build volume."
+msgstr ""
 
 msgid "Plate Settings"
 msgstr ""
@@ -6425,6 +6527,13 @@ msgstr ""
 msgid "Enable network plugin"
 msgstr ""
 
+msgid "Use legacy network plugin (Takes effect after restarting Orca)"
+msgstr ""
+
+msgid ""
+"Disable to use latest network plugin that supports new BambuLab firmwares."
+msgstr ""
+
 msgid "Check for stable updates only"
 msgstr ""
 
@@ -6489,10 +6598,25 @@ msgstr ""
 "チェックすると、フリーカメラが使用されます。 そうでない場合は、拘束カメラを使"
 "用します。"
 
-msgid "Reverse mouse zoom"
+msgid "Swap pan and rotate mouse buttons"
+msgstr "パンと回転のマウスボタンを入れ替える"
+
+msgid ""
+"If enabled, swaps the left and right mouse buttons pan and rotate functions."
 msgstr ""
+"有効にすると、マウスの左ボタンと右ボタンのパン機能と回転機能が入れ替わりま"
+"す。"
+
+msgid "Reverse mouse zoom"
+msgstr "マウスの逆ズーム"
 
 msgid "If enabled, reverses the direction of zoom with mouse wheel."
+msgstr "有効にすると、マウス ホイールによるズームの方向が反転します。"
+
+msgid "Orbit speed multiplier"
+msgstr ""
+
+msgid "Multiplies the orbit speed for finer or coarser camera movement."
 msgstr ""
 
 msgid "Show splash screen"
@@ -6526,6 +6650,13 @@ msgstr ""
 msgid ""
 "If enabled, Orca will remember and switch filament/process configuration for "
 "each printer automatically."
+msgstr ""
+
+msgid "Show the step mesh parameter setting dialog."
+msgstr ""
+
+msgid ""
+"If enabled,a parameter settings dialog will appear during STEP file import."
 msgstr ""
 
 msgid "Multi-device Management (Take effect after restarting Orca Slicer)."
@@ -6774,6 +6905,9 @@ msgstr ""
 msgid "Create printer"
 msgstr ""
 
+msgid "Empty"
+msgstr "空"
+
 msgid "The selected preset is null!"
 msgstr ""
 
@@ -6846,8 +6980,8 @@ msgstr "注意: 準備するには数分かかる場合があります、暫く�
 msgid "Publish"
 msgstr "公開する"
 
-msgid "Publish was canceled"
-msgstr "公開は取り消しました"
+msgid "Publish was cancelled"
+msgstr ""
 
 msgid "Slicing Plate 1"
 msgstr "プレート1をスライス"
@@ -6919,33 +7053,6 @@ msgstr "\"%1%\"に切り替え"
 
 msgid "Task canceled"
 msgstr "タスクを取消しました"
-
-msgid "(LAN)"
-msgstr "(LAN)"
-
-msgid "Search"
-msgstr ""
-
-msgid "My Device"
-msgstr "私のデバイス"
-
-msgid "Other Device"
-msgstr "その他のデバイス"
-
-msgid "Online"
-msgstr "オンライン"
-
-msgid "Input access code"
-msgstr "アクセスコードを入力"
-
-msgid "Can't find my devices?"
-msgstr "デバイスが見つからない？"
-
-msgid "Log out successful."
-msgstr "サインアウトしました"
-
-msgid "Busy"
-msgstr "ビジー状態"
 
 msgid "Bambu Cool Plate"
 msgstr "Bambu 常温プレート"
@@ -7093,11 +7200,11 @@ msgstr ""
 "する場合は、「確認」を押してください。"
 
 #, c-format, boost-format
-msgid "nozzle in preset: %s %s"
+msgid "nozzle in preset: %.1f %s"
 msgstr ""
 
 #, c-format, boost-format
-msgid "nozzle memorized: %.2f %s"
+msgid "nozzle memorized: %.1f %s"
 msgstr ""
 
 msgid ""
@@ -7123,6 +7230,9 @@ msgid ""
 "Connecting to the printer. Unable to cancel during the connection process."
 msgstr ""
 
+msgid "Input access code"
+msgstr "アクセスコードを入力"
+
 msgid ""
 "Caution to use! Flow calibration on Textured PEI Plate may fail due to the "
 "scattered surface."
@@ -7130,15 +7240,6 @@ msgstr ""
 
 msgid "Automatic flow calibration using Micro Lidar"
 msgstr ""
-
-msgid "Modifying the device name"
-msgstr "デバイス名を変更"
-
-msgid "Bind with Pin Code"
-msgstr ""
-
-msgid "Bind with Access Code"
-msgstr "アクセスコードと紐付け"
 
 msgid "Send to Printer SD card"
 msgstr "プリンターのSDカードに送信"
@@ -7191,6 +7292,9 @@ msgstr ""
 
 msgid "Unknown Failure"
 msgstr "不明な失敗"
+
+msgid "Bind with Pin Code"
+msgstr ""
 
 msgid ""
 "Please Find the Pin Code in Account page on printer screen,\n"
@@ -7255,11 +7359,11 @@ msgid ""
 "successes and failures of the vast number of prints by our users. We are "
 "training %s to be smarter by feeding them the real-world data. If you are "
 "willing, this service will access information from your error logs and usage "
-"logs, which may include information described in Privacy Policy. We will "
-"not collect any Personal Data by which an individual can be identified "
-"directly or indirectly, including without limitation names, addresses, "
-"payment information, or phone numbers. By enabling this service, you agree "
-"to these terms and the statement about Privacy Policy."
+"logs, which may include information described in Privacy Policy. We will not "
+"collect any Personal Data by which an individual can be identified directly "
+"or indirectly, including without limitation names, addresses, payment "
+"information, or phone numbers. By enabling this service, you agree to these "
+"terms and the statement about Privacy Policy."
 msgstr ""
 
 msgid "Statement on User Experience Improvement Plan"
@@ -7279,6 +7383,9 @@ msgstr "サインインしてください"
 
 msgid "There was a problem connecting to the printer. Please try again."
 msgstr "プリンターと接続できませんでした。もう一度試してください。"
+
+msgid "Log out successful."
+msgstr "サインアウトしました"
 
 msgid "Failed to log out."
 msgstr "サインアウトできませんでした"
@@ -7305,6 +7412,11 @@ msgstr ""
 "ワーを有効にしますか？"
 
 msgid ""
+"Enabling both precise Z height and the prime tower may cause the size of "
+"prime tower to increase. Do you still want to enable?"
+msgstr ""
+
+msgid ""
 "A prime tower is required for smooth timelapse. There may be flaws on the "
 "model without prime tower. Do you want to enable prime tower?"
 msgstr ""
@@ -7317,7 +7429,7 @@ msgstr ""
 msgid ""
 "When using support material for the support interface, we recommend the "
 "following settings:\n"
-"0 top z distance, 0 interface spacing, interlaced rectilinear pattern and "
+"0 top Z distance, 0 interface spacing, interlaced rectilinear pattern and "
 "disable independent support layer height"
 msgstr ""
 
@@ -7361,8 +7473,8 @@ msgstr ""
 msgid ""
 "Experimental feature: Retracting and cutting off the filament at a greater "
 "distance during filament changes to minimize flush. Although it can notably "
-"reduce flush, it may also elevate the risk of nozzle clogs or other "
-"printing complications."
+"reduce flush, it may also elevate the risk of nozzle clogs or other printing "
+"complications."
 msgstr ""
 
 msgid ""
@@ -7521,6 +7633,9 @@ msgstr "ラフト"
 msgid "Support filament"
 msgstr "サポート用フィラメント"
 
+msgid "Support ironing"
+msgstr ""
+
 msgid "Tree supports"
 msgstr ""
 
@@ -7604,7 +7719,7 @@ msgid "Cool Plate (SuperTack)"
 msgstr ""
 
 msgid ""
-"Bed temperature when the Cool Plate Supertack is installed. A value of 0 "
+"Bed temperature when the Cool Plate SuperTack is installed. A value of 0 "
 "means the filament does not support printing on the Cool Plate SuperTack."
 msgstr ""
 
@@ -7713,8 +7828,8 @@ msgstr "ワイプタワーのパラメータ"
 msgid "Tool change parameters with single extruder MM printers"
 msgstr "単一エクストルーダーMMプリンターのツールチェンジパラメーター"
 
-msgid "Ramming settings"
-msgstr "ラミング設定"
+msgid "Set"
+msgstr "設定"
 
 msgid "Tool change parameters with multi extruder MM printers"
 msgstr "マルチエクストルーダーMMプリンターのツールチェンジパラメータ"
@@ -7722,8 +7837,11 @@ msgstr "マルチエクストルーダーMMプリンターのツールチェン�
 msgid "Dependencies"
 msgstr "依存関係"
 
-msgid "Profile dependencies"
-msgstr "プロファイルの依存関係"
+msgid "Compatible printers"
+msgstr ""
+
+msgid "Compatible process profiles"
+msgstr "互換性のあるプロセスプロファイル"
 
 msgid "Printable space"
 msgstr "造形可能領域"
@@ -7790,6 +7908,12 @@ msgstr "移動能力"
 msgid "Normal"
 msgstr "普通"
 
+msgid "Resonance Avoidance"
+msgstr ""
+
+msgid "Resonance Avoidance Speed"
+msgstr ""
+
 msgid "Speed limitation"
 msgstr "速度制限"
 
@@ -7823,6 +7947,10 @@ msgstr "ワイプタワー"
 
 msgid "Single extruder multi-material parameters"
 msgstr "単一エクストルーダーのマルチマテリアルパラメーター"
+
+#, c-format, boost-format
+msgid "Extruder %d"
+msgstr ""
 
 msgid ""
 "This is a single extruder multi-material printer, diameters of all extruders "
@@ -7873,7 +8001,7 @@ msgid_plural "Following presets will be deleted too."
 msgstr[0] "以下のプリセットも削除されます: "
 
 msgid ""
-"Are you sure to delete the selected preset?\n"
+"Are you sure to delete the selected preset? \n"
 "If the preset corresponds to a filament currently in use on your printer, "
 "please reset the filament information for that slot."
 msgstr ""
@@ -7884,9 +8012,6 @@ msgstr "選択したプリセットを %1% しますか?"
 
 msgid "All"
 msgstr "すべて"
-
-msgid "Set"
-msgstr "設定"
 
 msgid "Click to reset current value and attach to the global value."
 msgstr "現在値をデフォルト値に戻します"
@@ -8061,6 +8186,9 @@ msgstr "作成者"
 msgid "Model Name"
 msgstr "モデル名"
 
+msgid "Description:"
+msgstr "詳細:"
+
 #, c-format, boost-format
 msgid "%s Update"
 msgstr "%s 更新"
@@ -8073,9 +8201,6 @@ msgstr "構成の更新"
 
 msgid "A new configuration package is available. Do you want to install it?"
 msgstr "新しい構成パッケージが利用できます。インストールしますか？"
-
-msgid "Description:"
-msgstr "詳細:"
 
 msgid "Configuration incompatible"
 msgstr "構成ファイルは互換性がありません"
@@ -8094,9 +8219,6 @@ msgstr ""
 #, c-format, boost-format
 msgid "Exit %s"
 msgstr "%s を終了"
-
-msgid "the Configuration package is incompatible with the current APP."
-msgstr "構成パッケージは、このバージョンのOrca Slicerに適用できません"
 
 msgid "Configuration updates"
 msgstr "構成の更新"
@@ -8181,20 +8303,18 @@ msgstr ""
 "これはエキスパートレベルの設定です。不適切な調整は、ジャムや、ドライブギアが"
 "フィラメントを削ったりする可能性があります。"
 
-msgid "Total ramming time"
-msgstr "トータルラミング時間"
+#, boost-format
+msgid "For constant flow rate, hold %1% while dragging."
+msgstr "流量を一定にするには、%1% を押したままドラッグします。"
 
-msgid "s"
-msgstr "s"
+msgid "Total ramming"
+msgstr ""
 
-msgid "Total rammed volume"
-msgstr "合計ラミング容積"
+msgid "Volume"
+msgstr ""
 
-msgid "Ramming line width"
-msgstr "ラミング線幅"
-
-msgid "Ramming line spacing"
-msgstr "ラミング線間距離"
+msgid "Ramming line"
+msgstr ""
 
 msgid "Auto-Calc"
 msgstr "自動計算"
@@ -8325,16 +8445,16 @@ msgstr "ズーム"
 msgid "Shift+A"
 msgstr "Shift+A"
 
-msgid "Shift+R"
-msgstr "Shift+R"
-
 msgid ""
-"Auto orients selected objects or all objects. If there are selected "
-"objects, it just orients the selected ones. Otherwise, it will orient "
-"all objects in the current project."
-msgstr "選択したオブジェクトまたはプロジェクト"
-"内のすべてのオブジェクトの方向を自動的"
+"Auto orients selected objects or all objects. If there are selected objects, "
+"it just orients the selected ones. Otherwise, it will orient all objects in "
+"the current project."
+msgstr ""
+"選択したオブジェクトまたはプロジェクト内のすべてのオブジェクトの方向を自動的"
 "に設定します。"
+
+msgid "Shift+Q"
+msgstr ""
 
 msgid "Auto orients all objects on the active plate."
 msgstr "現在のプレート上のすべてのオブジェクトの方向を自動的に設定します。"
@@ -8438,20 +8558,23 @@ msgstr "すべてのオブジェクトを選択"
 msgid "Gizmo move"
 msgstr "移動"
 
-msgid "Gizmo scale"
-msgstr "スケール"
-
 msgid "Gizmo rotate"
 msgstr "回転"
 
-msgid "Gizmo cut"
-msgstr "カット"
+msgid "Gizmo scale"
+msgstr "スケール"
 
 msgid "Gizmo place face on bed"
 msgstr "底面選択"
 
+msgid "Gizmo cut"
+msgstr "カット"
+
 msgid "Gizmo mesh boolean"
 msgstr "メッシュブール"
+
+msgid "Gizmo FDM paint-on fuzzy skin"
+msgstr ""
 
 msgid "Gizmo SLA support points"
 msgstr "SLAサポートポイント"
@@ -8584,9 +8707,6 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-msgid "resume"
-msgstr ""
-
 msgid "Resume Printing"
 msgstr ""
 
@@ -8687,23 +8807,26 @@ msgid ""
 "please move to step 3 for troubleshooting network issues"
 msgstr ""
 
+msgid "Air Pump"
+msgstr ""
+
+msgid "Laser 10w"
+msgstr ""
+
+msgid "Laser 40w"
+msgstr ""
+
+msgid "Cutting Module"
+msgstr ""
+
 msgid "Model:"
 msgstr "モデル"
-
-msgid "Serial:"
-msgstr "シリアル番号"
-
-msgid "Version:"
-msgstr "バージョン"
 
 msgid "Update firmware"
 msgstr "ファームウェアを更新"
 
 msgid "Beta version"
 msgstr "Beta version"
-
-msgid "Latest version"
-msgstr "最新バージョン"
 
 msgid "Updating"
 msgstr "更新中"
@@ -9016,7 +9139,7 @@ msgstr "除外領域 に近すぎるので、衝突の可能性があります�
 msgid ""
 "Cannot print multiple filaments which have large difference of temperature "
 "together. Otherwise, the extruder and nozzle may be blocked or damaged "
-"during printing"
+"during printing."
 msgstr ""
 "温度差が大きいフィラメントを一緒に造形することができません。ノズル詰まりや損"
 "傷する可能性があります"
@@ -9103,26 +9226,27 @@ msgid ""
 "requires that all objects have the same layer height."
 msgstr "[アダプティブ積層ピッチ]を使用する時に、プライムタワーを利用できません"
 
-msgid "The prime tower requires \"support gap\" to be multiple of layer height"
+msgid ""
+"The prime tower requires \"support gap\" to be multiple of layer height."
 msgstr ""
 "プライムタワーを使用するにはサポートとのギャップを積層ピッチの整数倍である必"
 "要があります"
 
-msgid "The prime tower requires that all objects have the same layer heights"
+msgid "The prime tower requires that all objects have the same layer heights."
 msgstr ""
 "プライムタワーを使用するには、全てのオブジェクトが同じ積層ピッチを使う必要が"
 "あります"
 
 msgid ""
 "The prime tower requires that all objects are printed over the same number "
-"of raft layers"
+"of raft layers."
 msgstr ""
 "プライムタワーを使用するには、全てのオブジェクトが同じラフト層数を使う必要が"
 "あります"
 
 msgid ""
 "The prime tower is only supported for multiple objects if they are printed "
-"with the same support_top_z_distance"
+"with the same support_top_z_distance."
 msgstr ""
 
 msgid ""
@@ -9134,7 +9258,7 @@ msgstr ""
 
 msgid ""
 "The prime tower is only supported if all objects have the same variable "
-"layer height"
+"layer height."
 msgstr ""
 "プライムタワーを使用するには、全てのオブジェクトが同じ積層ピッチを持つ必要が"
 "あります"
@@ -9189,7 +9313,7 @@ msgstr ""
 "サポート増強器を有効しましたが、サポート自体は有効されていません。有効にして"
 "ください。"
 
-msgid "Layer height cannot exceed nozzle diameter"
+msgid "Layer height cannot exceed nozzle diameter."
 msgstr "積層ピッチはノズルの直径を超える為設定できません"
 
 msgid ""
@@ -9230,6 +9354,15 @@ msgid ""
 "printer's capabilities.\n"
 "You can adjust the maximum jerk setting in your printer's configuration to "
 "get higher speeds."
+msgstr ""
+
+msgid ""
+"Junction deviation setting exceeds the printer's maximum value "
+"(machine_max_junction_deviation).\n"
+"Orca will automatically cap the junction deviation to ensure it doesn't "
+"surpass the printer's capabilities.\n"
+"You can adjust the machine_max_junction_deviation value in your printer's "
+"configuration to get higher limits."
 msgstr ""
 
 msgid ""
@@ -9294,8 +9427,8 @@ msgid "Elephant foot compensation"
 msgstr "コーナーはみ出し補正"
 
 msgid ""
-"Shrink the initial layer on build plate to compensate for elephant foot "
-"effect"
+"Shrinks the initial layer on build plate to compensate for elephant foot "
+"effect."
 msgstr "1層目を縮小して、コーナーのはみ出しを軽減します。"
 
 msgid "Elephant foot compensation layers"
@@ -9313,20 +9446,20 @@ msgstr "積層"
 
 msgid ""
 "Slicing height for each layer. Smaller layer height means more accurate and "
-"more printing time"
+"more printing time."
 msgstr ""
 "積層の高さです。小さい値では仕上がりがと良くなりますが、造形時間が伸びます。"
 
 msgid "Printable height"
 msgstr "造形可能高さ"
 
-msgid "Maximum printable height which is limited by mechanism of printer"
+msgid "Maximum printable height which is limited by mechanism of printer."
 msgstr "造形可能の最大高さです。"
 
 msgid "Preferred orientation"
 msgstr ""
 
-msgid "Automatically orient stls on the Z-axis upon initial import"
+msgid "Automatically orient stls on the Z-axis upon initial import."
 msgstr ""
 
 msgid "Printer preset names"
@@ -9335,7 +9468,7 @@ msgstr "プリセット名"
 msgid "Use 3rd-party print host"
 msgstr ""
 
-msgid "Allow controlling BambuLab's printer through 3rd party print hosts"
+msgid "Allow controlling BambuLab's printer through 3rd party print hosts."
 msgstr ""
 
 msgid "Hostname, IP or URL"
@@ -9355,7 +9488,7 @@ msgid "Device UI"
 msgstr ""
 
 msgid ""
-"Specify the URL of your device user interface if it's not same as print_host"
+"Specify the URL of your device user interface if it's not same as print_host."
 msgstr ""
 
 msgid "API Key / Password"
@@ -9366,7 +9499,7 @@ msgid ""
 "contain the API Key or the password required for authentication."
 msgstr "APIキーとパスワードを入力してください。"
 
-msgid "Name of the printer"
+msgid "Name of the printer."
 msgstr "プリンター名"
 
 msgid "HTTPS CA File"
@@ -9393,7 +9526,7 @@ msgid ""
 "certificates if connection fails."
 msgstr "HTTPS証書の失効チェックを省略します。"
 
-msgid "Names of presets related to the physical printer"
+msgid "Names of presets related to the physical printer."
 msgstr "プリンターに関連するプリセット名"
 
 msgid "Authorization Type"
@@ -9432,13 +9565,15 @@ msgstr "他の層"
 
 msgid ""
 "Bed temperature for layers except the initial one. A value of 0 means the "
+"filament does not support printing on the Cool Plate SuperTack."
+msgstr ""
+
+msgid ""
+"Bed temperature for layers except the initial one. A value of 0 means the "
 "filament does not support printing on the Cool Plate."
 msgstr ""
 "ベッドの温度です（1層目以外）。値が0の場合、フィラメントが常温プレートで使用"
 "できないという意味です。"
-
-msgid "°C"
-msgstr "°C"
 
 msgid ""
 "Bed temperature for layers except the initial one. A value of 0 means the "
@@ -9510,13 +9645,20 @@ msgstr ""
 "1層目のベッド温度。値が0の場合は、フィラメントがPEIプレートをサポートしない意"
 "味です。"
 
-msgid "Bed types supported by the printer"
+msgid "Bed types supported by the printer."
 msgstr "適応ベッド種類"
 
 msgid "Smooth Cool Plate"
 msgstr ""
 
 msgid "Smooth High Temp Plate"
+msgstr ""
+
+msgid "Default bed type"
+msgstr ""
+
+msgid ""
+"Default bed type for the printer (supports both numeric and string format)."
 msgstr ""
 
 msgid "First layer print sequence"
@@ -9531,7 +9673,7 @@ msgstr ""
 msgid "Other layers filament sequence"
 msgstr ""
 
-msgid "This G-code is inserted at every layer change before lifting z"
+msgid "This G-code is inserted at every layer change before the Z lift."
 msgstr "積層が変わる直前に実行するG-codeです。"
 
 msgid "Bottom shell layers"
@@ -9540,7 +9682,7 @@ msgstr "底面層数"
 msgid ""
 "This is the number of solid layers of bottom shell, including the bottom "
 "surface layer. When the thickness calculated by this value is thinner than "
-"bottom shell thickness, the bottom shell layers will be increased"
+"bottom shell thickness, the bottom shell layers will be increased."
 msgstr ""
 "底面に使用するソリッド層数です。この値が底面の厚みより小さい場合、層数を増や"
 "して厚みに合わせます。"
@@ -9553,7 +9695,7 @@ msgid ""
 "calculated by bottom shell layers is thinner than this value. This can avoid "
 "having too thin shell when layer height is small. 0 means that this setting "
 "is disabled and thickness of bottom shell is absolutely determined by bottom "
-"shell layers"
+"shell layers."
 msgstr ""
 "底面の厚さです、底面層数で決まった厚みがこの値より小さい場合、層数を増やしま"
 "す。この値が0にする場合、この設定が無効となり、設定した層数で造形します。"
@@ -9571,8 +9713,8 @@ msgid ""
 "for maximum strength\n"
 "2. Top and Bottom surfaces: Applies gap fill to top and bottom surfaces "
 "only, balancing print speed, reducing potential over extrusion in the solid "
-"infill and making sure the top and bottom surfaces have no pin hole gaps\n"
-"3. Nowhere: Disables gap fill for all solid infill areas.\n"
+"infill and making sure the top and bottom surfaces have no pinhole gaps\n"
+"3. Nowhere: Disables gap fill for all solid infill areas\n"
 "\n"
 "Note that if using the classic perimeter generator, gap fill may also be "
 "generated between perimeters, if a full width line cannot fit between them. "
@@ -9586,7 +9728,7 @@ msgid ""
 "to the model's strength. For models where excessive gap fill is generated "
 "between perimeters, a better option would be to switch to the arachne wall "
 "generator and use this option to control whether the cosmetic top and bottom "
-"surface gap fill is generated"
+"surface gap fill is generated."
 msgstr ""
 
 msgid "Everywhere"
@@ -9744,8 +9886,8 @@ msgid "Only one wall on top surfaces"
 msgstr "トップ面に1層"
 
 msgid ""
-"Use only one wall on flat top surface, to give more space to the top infill "
-"pattern"
+"Use only one wall on flat top surfaces, to give more space to the top infill "
+"pattern."
 msgstr "トップ面に1層だけ造形します、インフィルを多い空間を与えます。"
 
 msgid "One wall threshold"
@@ -9768,7 +9910,7 @@ msgstr ""
 
 msgid ""
 "Use only one wall on first layer, to give more space to the bottom infill "
-"pattern"
+"pattern."
 msgstr ""
 
 msgid "Extra perimeters on overhangs"
@@ -9818,9 +9960,9 @@ msgstr ""
 msgid ""
 "This option creates bridges for counterbore holes, allowing them to be "
 "printed without support. Available modes include:\n"
-"1. None: No bridge is created.\n"
-"2. Partially Bridged: Only a part of the unsupported area will be bridged.\n"
-"3. Sacrificial Layer: A full sacrificial bridge layer is created."
+"1. None: No bridge is created\n"
+"2. Partially Bridged: Only a part of the unsupported area will be bridged\n"
+"3. Sacrificial Layer: A full sacrificial bridge layer is created"
 msgstr ""
 
 msgid "Partially bridged"
@@ -9844,16 +9986,10 @@ msgid ""
 "reversal happens on every even layers regardless."
 msgstr ""
 
-msgid "Classic mode"
-msgstr ""
-
-msgid "Enable this option to use classic mode"
-msgstr ""
-
 msgid "Slow down for overhang"
 msgstr "オーバーハング減速"
 
-msgid "Enable this option to slow printing down for different overhang degree"
+msgid "Enable this option to slow printing down for different overhang degree."
 msgstr ""
 "オーバーハングを造形時に速度を下げます。各角度のオーバーハングに対して、下記"
 "の減速パラメータを設定してください。"
@@ -9864,11 +10000,11 @@ msgstr ""
 #, no-c-format, no-boost-format
 msgid ""
 "Enable this option to slow down printing in areas where perimeters may have "
-"curled upwards.For example, additional slowdown will be applied when "
+"curled upwards. For example, additional slowdown will be applied when "
 "printing overhangs on sharp corners like the front of the Benchy hull, "
 "reducing curling which compounds over multiple layers.\n"
 "\n"
-" It is generally recommended to have this option switched on unless your "
+"It is generally recommended to have this option switched on unless your "
 "printer cooling is powerful enough or the print speed slow enough that "
 "perimeter curling does not happen. If printing with a high external "
 "perimeter speed, this parameter may introduce slight artifacts when slowing "
@@ -9908,7 +10044,7 @@ msgstr ""
 msgid "Brim width"
 msgstr "ブリム幅"
 
-msgid "Distance from model to the outermost brim line"
+msgid "Distance from model to the outermost brim line."
 msgstr "一番外側のブリム線がモデルと距離です。"
 
 msgid "Brim type"
@@ -9919,15 +10055,12 @@ msgid ""
 "models. Auto means the brim width is analyzed and calculated automatically."
 msgstr ""
 
-msgid "Painted"
-msgstr ""
-
 msgid "Brim-object gap"
 msgstr "ブリムとオブジェクトの間隔"
 
 msgid ""
 "A gap between innermost brim line and object can make brim be removed more "
-"easily"
+"easily."
 msgstr ""
 "ブリムを取り外しやすくする為、一番内側のブリムラインをモデルと少し距離を設け"
 "ます。"
@@ -9952,18 +10085,18 @@ msgstr ""
 
 msgid ""
 "The geometry will be decimated before detecting sharp angles. This parameter "
-"indicates the minimum length of the deviation for the decimation.\n"
-"0 to deactivate"
+"indicates the minimum length of the deviation for the decimation. \n"
+"0 to deactivate."
 msgstr ""
 
-msgid "Compatible machine"
-msgstr "対応機種"
+msgid "Select printers"
+msgstr ""
 
 msgid "upward compatible machine"
 msgstr "互換性のあるデバイス"
 
-msgid "Compatible machine condition"
-msgstr "対応機種条件"
+msgid "Condition"
+msgstr ""
 
 msgid ""
 "A boolean expression using the configuration values of an active printer "
@@ -9974,11 +10107,8 @@ msgstr ""
 "の場合、このプロファイルはアクティブなプリンタープロファイルと互換性があると"
 "見なされます。"
 
-msgid "Compatible process profiles"
-msgstr "互換性のあるプロセスプロファイル"
-
-msgid "Compatible process profiles condition"
-msgstr "互換性のあるプロセスプロファイル条件"
+msgid "Select profiles"
+msgstr ""
 
 msgid ""
 "A boolean expression using the configuration values of an active print "
@@ -9989,7 +10119,7 @@ msgstr ""
 "の場合、このプロファイルはアクティブなプリントプロファイルと互換性があるとみ"
 "なされます。"
 
-msgid "Print sequence, layer by layer or object by object"
+msgid "Print sequence, layer by layer or object by object."
 msgstr "造形の順番を設定します、積層順かオブジェクト順にしてください"
 
 msgid "By layer"
@@ -10001,7 +10131,7 @@ msgstr "オブジェクト順"
 msgid "Intra-layer order"
 msgstr ""
 
-msgid "Print order within a single layer"
+msgid "Print order within a single layer."
 msgstr ""
 
 msgid "As object list"
@@ -10014,7 +10144,7 @@ msgid ""
 "Enable this option to slow printing speed down to make the final layer time "
 "not shorter than the layer time threshold in \"Max fan speed threshold\", so "
 "that layer can be cooled for longer time. This can improve the cooling "
-"quality for needle and small details"
+"quality for needle and small details."
 msgstr ""
 "この設定を有効にする場合、最終層の造形で速度を下げます。よって、最終層の冷却"
 "時間を延長されますので、細部の品質を改善に繋がります。"
@@ -10024,19 +10154,19 @@ msgstr "通常造形"
 
 msgid ""
 "The default acceleration of both normal printing and travel except initial "
-"layer"
+"layer."
 msgstr "造形と移動時のデフォルト加速度です。"
 
 msgid "Default filament profile"
 msgstr "デフォルト フィラメント プロファイル"
 
-msgid "Default filament profile when switch to this machine profile"
+msgid "Default filament profile when switching to this machine profile."
 msgstr "デバイスを切替える時のデフォルト フィラメント プロファイル"
 
 msgid "Default process profile"
 msgstr "デフォルト プロセスプロファイル"
 
-msgid "Default process profile when switch to this machine profile"
+msgid "Default process profile when switching to this machine profile."
 msgstr "デバイスを切替える時のデフォルト プロセス プロファイル"
 
 msgid "Activate air filtration"
@@ -10053,7 +10183,7 @@ msgid ""
 "filament custom G-code."
 msgstr ""
 
-msgid "Speed of exhaust fan after printing completes"
+msgid "Speed of exhaust fan after printing completes."
 msgstr ""
 
 msgid "No cooling for the first"
@@ -10114,20 +10244,20 @@ msgid ""
 "\n"
 "Options:\n"
 "1. Disabled - does not generate second bridge layers. This is the default "
-"and is set for compatibility purposes.\n"
+"and is set for compatibility purposes\n"
 "2. External bridge only - generates second bridge layers for external-facing "
 "bridges only. Please note that small bridges that are shorter or narrower "
 "than the set number of perimeters will be skipped as they would not benefit "
 "from a second bridge layer. If generated, the second bridge layer will be "
 "extruded parallel to the first bridge layer to reinforce the bridge "
-"strength.\n"
+"strength\n"
 "3. Internal bridge only - generates second bridge layers for internal "
 "bridges over sparse infill only. Please note that the internal bridges count "
 "towards the top shell layer count of your model. The second internal bridge "
 "layer will be extruded as close to perpendicular to the first as possible. "
 "If multiple regions in the same island, with varying bridge angles are "
 "present, the last region of that island will be selected as the angle "
-"reference.\n"
+"reference\n"
 "4. Apply to all - generates second bridge layers for both internal and "
 "external-facing bridges\n"
 msgstr ""
@@ -10150,31 +10280,25 @@ msgstr ""
 msgid ""
 "This option can help reduce pillowing on top surfaces in heavily slanted or "
 "curved models.\n"
-"\n"
 "By default, small internal bridges are filtered out and the internal solid "
 "infill is printed directly over the sparse infill. This works well in most "
 "cases, speeding up printing without too much compromise on top surface "
 "quality.\n"
-"\n"
 "However, in heavily slanted or curved models, especially where too low a "
 "sparse infill density is used, this may result in curling of the unsupported "
 "solid infill, causing pillowing.\n"
-"\n"
 "Enabling limited filtering or no filtering will print internal bridge layer "
 "over slightly unsupported internal solid infill. The options below control "
 "the sensitivity of the filtering, i.e. they control where internal bridges "
-"are created.\n"
-"\n"
+"are created:\n"
 "1. Filter - enables this option. This is the default behavior and works well "
-"in most cases.\n"
-"\n"
+"in most cases\n"
 "2. Limited filtering - creates internal bridges on heavily slanted surfaces "
 "while avoiding unnecessary bridges. This works well for most difficult "
-"models.\n"
-"\n"
+"models\n"
 "3. No filtering - creates internal bridges on every potential internal "
 "overhang. This option is useful for heavily slanted top surface models; "
-"however, in most cases, it creates too many unnecessary bridges."
+"however, in most cases, it creates too many unnecessary bridges"
 msgstr ""
 
 msgid "Filter"
@@ -10208,8 +10332,8 @@ msgid "Between Object G-code"
 msgstr ""
 
 msgid ""
-"Insert G-code between objects. This parameter will only come into effect when "
-"you print your models object by object."
+"Insert G-code between objects. This parameter will only come into effect "
+"when you print your models object by object."
 msgstr ""
 
 msgid "End G-code when finishing the printing of this filament."
@@ -10238,14 +10362,8 @@ msgstr ""
 msgid "Top surface pattern"
 msgstr "トップ面パターン"
 
-msgid "Line pattern of top surface infill"
+msgid "Line pattern of top surface infill."
 msgstr "トップ面のインフィルのパターンです。"
-
-msgid "Concentric"
-msgstr "同心"
-
-msgid "Rectilinear"
-msgstr "直線"
 
 msgid "Monotonic"
 msgstr "単調"
@@ -10253,8 +10371,14 @@ msgstr "単調"
 msgid "Monotonic line"
 msgstr "単調線"
 
+msgid "Rectilinear"
+msgstr "直線"
+
 msgid "Aligned Rectilinear"
 msgstr "整列直線"
+
+msgid "Concentric"
+msgstr "同心"
 
 msgid "Hilbert Curve"
 msgstr "ヒルベルト曲線"
@@ -10268,7 +10392,7 @@ msgstr "オクタグラムスパイラル"
 msgid "Bottom surface pattern"
 msgstr "底面パターン"
 
-msgid "Line pattern of bottom surface infill, not bridge infill"
+msgid "Line pattern of bottom surface infill, not bridge infill."
 msgstr "底面のインフィル パターンです、ブリッジインフィルが含まれていません。"
 
 msgid "Internal solid infill pattern"
@@ -10304,7 +10428,7 @@ msgid "Small perimeters threshold"
 msgstr ""
 
 msgid ""
-"This sets the threshold for small perimeter length. Default threshold is 0mm"
+"This sets the threshold for small perimeter length. Default threshold is 0mm."
 msgstr ""
 
 msgid "Walls printing order"
@@ -10457,7 +10581,7 @@ msgstr ""
 msgid "Extruder Color"
 msgstr "押出機の色"
 
-msgid "Only used as a visual help on UI"
+msgid "Only used as a visual help on UI."
 msgstr "ビジュアル情報として使用される"
 
 msgid "Extruder offset"
@@ -10542,8 +10666,8 @@ msgid ""
 "external perimeters, the speed of the internal perimeters and the fastest "
 "feature print speed in your profile (usually its the sparse or solid "
 "infill). Then run them for the same speeds for the slowest and fastest print "
-"accelerations,and no faster than the recommended maximum acceleration as "
-"given by the Klipper input shaper.\n"
+"accelerations, and no faster than the recommended maximum acceleration as "
+"given by the Klipper input shaper\n"
 "2. Take note of the optimal PA value for each volumetric flow speed and "
 "acceleration. You can find the flow number by selecting flow from the color "
 "scheme drop down and move the horizontal slider over the PA pattern lines. "
@@ -10551,10 +10675,9 @@ msgid ""
 "should be decreasing the higher the volumetric flow is. If it is not, "
 "confirm that your extruder is functioning correctly. The slower and with "
 "less acceleration you print, the larger the range of acceptable PA values. "
-"If no difference is visible, use the PA value from the faster test.\n"
+"If no difference is visible, use the PA value from the faster test\n"
 "3. Enter the triplets of PA values, Flow and Accelerations in the text box "
-"here and save your filament profile\n"
-"\n"
+"here and save your filament profile"
 msgstr ""
 
 msgid "Enable adaptive pressure advance for overhangs (beta)"
@@ -10573,10 +10696,10 @@ msgstr ""
 msgid ""
 "Pressure advance value for bridges. Set to 0 to disable.\n"
 "\n"
-"A lower PA value when printing bridges helps reduce the appearance of "
-"slight under extrusion immediately after bridges. This is caused by the "
-"pressure drop in the nozzle when printing in the air and a lower PA helps "
-"counteract this."
+"A lower PA value when printing bridges helps reduce the appearance of slight "
+"under extrusion immediately after bridges. This is caused by the pressure "
+"drop in the nozzle when printing in the air and a lower PA helps counteract "
+"this."
 msgstr ""
 
 msgid ""
@@ -10602,13 +10725,11 @@ msgid ""
 "If enabled, this setting will ensure external perimeters are not slowed down "
 "to meet the minimum layer time. This is particularly helpful in the below "
 "scenarios:\n"
-"\n"
-" 1. To avoid changes in shine when printing glossy filaments \n"
+"1. To avoid changes in shine when printing glossy filaments\n"
 "2. To avoid changes in external wall speed which may create slight wall "
-"artifacts that appear like z banding \n"
+"artifacts that appear like Z banding\n"
 "3. To avoid printing at speeds which cause VFAs (fine artifacts) on the "
-"external walls\n"
-"\n"
+"external walls"
 msgstr ""
 
 msgid "Layer time"
@@ -10617,14 +10738,16 @@ msgstr "積層時間"
 msgid ""
 "Part cooling fan will be enabled for layers of which estimated time is "
 "shorter than this value. Fan speed is interpolated between the minimum and "
-"maximum fan speeds according to layer printing time"
+"maximum fan speeds according to layer printing time."
 msgstr "パーツ冷却ファンは、積層造形時間がこの値より短い時に作動します。"
 
 msgid "Default color"
 msgstr "デフォルト色"
 
-msgid "Default filament color"
-msgstr "フィラメントのデフォルト色"
+msgid ""
+"Default filament color\n"
+"Right click to reset value to system default."
+msgstr ""
 
 msgid "Filament notes"
 msgstr ""
@@ -10645,13 +10768,10 @@ msgstr ""
 msgid ""
 "This setting stands for how much volume of filament can be melted and "
 "extruded per second. Printing speed is limited by max volumetric speed, in "
-"case of too high and unreasonable speed setting. Can't be zero"
+"case of too high and unreasonable speed setting. Can't be zero."
 msgstr ""
 "この設定は、単位時間で押出できるフィラメントの体積を示します。造形速度はこの"
 "パラメータにも制限されています。0に設定できません。"
-
-msgid "mm³/s"
-msgstr "mm³/s"
 
 msgid "Filament load time"
 msgstr "フィラメントロード時間"
@@ -10659,7 +10779,7 @@ msgstr "フィラメントロード時間"
 msgid ""
 "Time to load new filament when switch filament. It's usually applicable for "
 "single-extruder multi-material machines. For tool changers or multi-tool "
-"machines, it's typically 0. For statistics only"
+"machines, it's typically 0. For statistics only."
 msgstr ""
 
 msgid "Filament unload time"
@@ -10668,7 +10788,7 @@ msgstr "フィラメントアンロード時間"
 msgid ""
 "Time to unload old filament when switch filament. It's usually applicable "
 "for single-extruder multi-material machines. For tool changers or multi-tool "
-"machines, it's typically 0. For statistics only"
+"machines, it's typically 0. For statistics only."
 msgstr ""
 
 msgid "Tool change time"
@@ -10677,7 +10797,7 @@ msgstr ""
 msgid ""
 "Time taken to switch tools. It's usually applicable for tool changers or "
 "multi-tool machines. For single-extruder multi-material machines, it's "
-"typically 0. For statistics only"
+"typically 0. For statistics only."
 msgstr ""
 
 msgid ""
@@ -10859,27 +10979,24 @@ msgstr "ツールチェンジ前のフィラメントのラミングに使うフ
 msgid "Density"
 msgstr "密度"
 
-msgid "Filament density. For statistics only"
+msgid "Filament density. For statistics only."
 msgstr "フィラメント密度"
 
-msgid "g/cm³"
-msgstr "g/cm³"
-
-msgid "The material type of filament"
+msgid "The material type of filament."
 msgstr "フィラメント素材タイプ"
 
 msgid "Soluble material"
 msgstr "可溶性材料"
 
 msgid ""
-"Soluble material is commonly used to print support and support interface"
+"Soluble material is commonly used to print supports and support interfaces."
 msgstr "可溶性材料は、サポート又はサポート接触面の造形によく使われます"
 
 msgid "Support material"
 msgstr "サポート材料"
 
 msgid ""
-"Support material is commonly used to print support and support interface"
+"Support material is commonly used to print supports and support interfaces."
 msgstr "サポート素材は、サポート又はサポート接触面の造形によく使われます。"
 
 msgid "Softening temperature"
@@ -10894,7 +11011,7 @@ msgstr ""
 msgid "Price"
 msgstr "価格"
 
-msgid "Filament price. For statistics only"
+msgid "Filament price. For statistics only."
 msgstr "フィラメント単価"
 
 msgid "money/kg"
@@ -10903,7 +11020,7 @@ msgstr "USD/kg"
 msgid "Vendor"
 msgstr ""
 
-msgid "Vendor of filament. For show only"
+msgid "Vendor of filament. For show only."
 msgstr ""
 
 msgid "(Undefined)"
@@ -10914,7 +11031,7 @@ msgstr ""
 
 msgid ""
 "Angle for sparse infill pattern, which controls the start or main direction "
-"of line"
+"of line."
 msgstr "スパース インフィル パターンの角度です"
 
 msgid "Solid infill direction"
@@ -10922,13 +11039,7 @@ msgstr ""
 
 msgid ""
 "Angle for solid infill pattern, which controls the start or main direction "
-"of line"
-msgstr ""
-
-msgid "Rotate solid infill direction"
-msgstr ""
-
-msgid "Rotate the solid infill direction by 90° for each layer."
+"of line."
 msgstr ""
 
 msgid "Sparse infill density"
@@ -10937,41 +11048,57 @@ msgstr "充填密度"
 #, no-c-format, no-boost-format
 msgid ""
 "Density of internal sparse infill, 100% turns all sparse infill into solid "
-"infill and internal solid infill pattern will be used"
+"infill and internal solid infill pattern will be used."
+msgstr ""
+
+msgid "Align infill direction to model"
+msgstr ""
+
+msgid ""
+"Aligns infill and surface fill directions to follow the model's orientation "
+"on the build plate. When enabled, fill directions rotate with the model to "
+"maintain optimal strength characteristics."
+msgstr ""
+
+msgid "Fill Multiline"
+msgstr ""
+
+msgid ""
+"Using multiple lines for the infill pattern, if supported by infill pattern."
 msgstr ""
 
 msgid "Sparse infill pattern"
 msgstr "充填パターン"
 
-msgid "Line pattern for internal sparse infill"
+msgid "Line pattern for internal sparse infill."
 msgstr "スパース インフィルのパターンです。"
 
-msgid "Grid"
-msgstr "グリッド"
+msgid "Zig Zag"
+msgstr ""
 
-msgid "2D Lattice"
+msgid "Cross Zag"
+msgstr ""
+
+msgid "Locked Zag"
 msgstr ""
 
 msgid "Line"
 msgstr "直線"
 
-msgid "Cubic"
-msgstr "キュービック"
+msgid "Grid"
+msgstr "グリッド"
 
 msgid "Tri-hexagon"
 msgstr "六角形"
 
-msgid "Gyroid"
-msgstr "ジャイロイド"
-
-msgid "Honeycomb"
-msgstr "ハニカム"
+msgid "Cubic"
+msgstr "キュービック"
 
 msgid "Adaptive Cubic"
 msgstr "アダプティブ キュービック"
 
-msgid "3D Honeycomb"
-msgstr "3D ハニカム"
+msgid "Quarter Cubic"
+msgstr ""
 
 msgid "Support Cubic"
 msgstr "キュービックサポート"
@@ -10979,11 +11106,29 @@ msgstr "キュービックサポート"
 msgid "Lightning"
 msgstr "ライトニング"
 
+msgid "Honeycomb"
+msgstr "ハニカム"
+
+msgid "3D Honeycomb"
+msgstr "3D ハニカム"
+
+msgid "2D Honeycomb"
+msgstr ""
+
+msgid "2D Lattice"
+msgstr ""
+
 msgid "Cross Hatch"
 msgstr "Cross Hatch"
 
-msgid "Quarter Cubic"
+msgid "TPMS-D"
 msgstr ""
+
+msgid "TPMS-FK"
+msgstr ""
+
+msgid "Gyroid"
+msgstr "ジャイロイド"
 
 msgid "Lattice angle 1"
 msgstr ""
@@ -10999,6 +11144,13 @@ msgstr ""
 msgid ""
 "The angle of the second set of 2D lattice elements in the Z direction. Zero "
 "is vertical."
+msgstr ""
+
+msgid "Infill overhang angle"
+msgstr ""
+
+msgid ""
+"The angle of the infill angled lines. 60° will result in a pure honeycomb."
 msgstr ""
 
 msgid "Sparse infill anchor length"
@@ -11042,23 +11194,23 @@ msgstr ""
 msgid "0 (Simple connect)"
 msgstr ""
 
-msgid "Acceleration of outer walls"
+msgid "Acceleration of outer walls."
 msgstr ""
 
-msgid "Acceleration of inner walls"
+msgid "Acceleration of inner walls."
 msgstr ""
 
-msgid "Acceleration of travel moves"
+msgid "Acceleration of travel moves."
 msgstr ""
 
 msgid ""
 "Acceleration of top surface infill. Using a lower value may improve top "
-"surface quality"
+"surface quality."
 msgstr ""
 "トップ面のインフィル加速度です。遅くすると表面の仕上がりが向上させることがで"
 "きます"
 
-msgid "Acceleration of outer wall. Using a lower value can improve quality"
+msgid "Acceleration of outer wall. Using a lower value can improve quality."
 msgstr "外壁の加速度：低い値では品質を向上させることができます。"
 
 msgid ""
@@ -11089,7 +11241,7 @@ msgstr ""
 msgid "Enable accel_to_decel"
 msgstr ""
 
-msgid "Klipper's max_accel_to_decel will be adjusted automatically"
+msgid "Klipper's max_accel_to_decel will be adjusted automatically."
 msgstr ""
 
 msgid "accel_to_decel"
@@ -11097,25 +11249,32 @@ msgstr "accel_to_decel"
 
 #, c-format, boost-format
 msgid ""
-"Klipper's max_accel_to_decel will be adjusted to this %% of acceleration"
+"Klipper's max_accel_to_decel will be adjusted to this %% of acceleration."
 msgstr ""
 
-msgid "Jerk of outer walls"
+msgid "Default jerk."
 msgstr ""
 
-msgid "Jerk of inner walls"
+msgid ""
+"Marlin Firmware Junction Deviation (replaces the traditional XY Jerk setting)"
 msgstr ""
 
-msgid "Jerk for top surface"
+msgid "Jerk of outer walls."
 msgstr ""
 
-msgid "Jerk for infill"
+msgid "Jerk of inner walls."
 msgstr ""
 
-msgid "Jerk for initial layer"
+msgid "Jerk for top surface."
 msgstr ""
 
-msgid "Jerk for travel"
+msgid "Jerk for infill."
+msgstr ""
+
+msgid "Jerk for initial layer."
+msgstr ""
+
+msgid "Jerk for travel."
 msgstr ""
 
 msgid ""
@@ -11128,22 +11287,22 @@ msgstr "1層目の高さ"
 
 msgid ""
 "Height of initial layer. Making initial layer height to be thick slightly "
-"can improve build plate adhesion"
+"can improve build plate adhesion."
 msgstr "1層目の高さです。高さを大きくすればプレートとの接着性が良くなります。"
 
-msgid "Speed of initial layer except the solid infill part"
+msgid "Speed of initial layer except the solid infill part."
 msgstr "1層目を造形時に、ソリッド インフィル以外の部分の造形速度です。"
 
 msgid "Initial layer infill"
 msgstr "1層目インフィル"
 
-msgid "Speed of solid infill part of initial layer"
+msgid "Speed of solid infill part of initial layer."
 msgstr "1層目のソリッド インフィルの造形速度です。"
 
 msgid "Initial layer travel speed"
 msgstr ""
 
-msgid "Travel speed of initial layer"
+msgid "Travel speed of initial layer."
 msgstr ""
 
 msgid "Number of slow layers"
@@ -11157,7 +11316,7 @@ msgstr ""
 msgid "Initial layer nozzle temperature"
 msgstr "1層目のノズル温度"
 
-msgid "Nozzle temperature for printing initial layer when using this filament"
+msgid "Nozzle temperature for printing initial layer when using this filament."
 msgstr "1層目でのノズル温度"
 
 msgid "Full fan speed at layer"
@@ -11198,9 +11357,19 @@ msgid ""
 "surface for a prolonged period of time."
 msgstr ""
 
+msgid "Ironing fan speed"
+msgstr ""
+
+msgid ""
+"This part cooling fan speed is applied when ironing. Setting this parameter "
+"to a lower than regular speed reduces possible nozzle clogging due to the "
+"low volumetric flow rate, making the interface smoother.\n"
+"Set to -1 to disable it."
+msgstr ""
+
 msgid ""
 "Randomly jitter while printing the wall, so that the surface has a rough "
-"look. This setting controls the fuzzy position"
+"look. This setting controls the fuzzy position."
 msgstr ""
 "この設定により、壁面を造形時にノズルがランダムで軽微な振動を加えます。これに"
 "より、表面にザラザラ感が出来上がります。"
@@ -11219,7 +11388,7 @@ msgstr "厚さ"
 
 msgid ""
 "The width within which to jitter. It's advised to be below outer wall line "
-"width"
+"width."
 msgstr "ジッターの幅：外壁の線幅より小さくするのをお勧めします。"
 
 msgid "Fuzzy skin point distance"
@@ -11227,20 +11396,56 @@ msgstr "ポイント距離"
 
 msgid ""
 "The average distance between the random points introduced on each line "
-"segment"
+"segment."
 msgstr "ポイント間の平均距離"
 
 msgid "Apply fuzzy skin to first layer"
 msgstr ""
 
-msgid "Whether to apply fuzzy skin on the first layer"
+msgid "Whether to apply fuzzy skin on the first layer."
+msgstr ""
+
+msgid "Fuzzy skin generator mode"
+msgstr ""
+
+#, c-format, boost-format
+msgid ""
+"Fuzzy skin generation mode. Works only with Arachne!\n"
+"Displacement: Сlassic mode when the pattern is formed by shifting the nozzle "
+"sideways from the original path.\n"
+"Extrusion: The mode when the pattern formed by the amount of extruded "
+"plastic. This is the fast and straight algorithm without unnecessary nozzle "
+"shake that gives a smooth pattern. But it is more useful for forming loose "
+"walls in the entire they array.\n"
+"Combined: Joint mode [Displacement] + [Extrusion]. The appearance of the "
+"walls is similar to [Displacement] Mode, but it leaves no pores between the "
+"perimeters.\n"
+"\n"
+"Attention! The [Extrusion] and [Combined] modes works only the "
+"fuzzy_skin_thickness parameter not more than the thickness of printed "
+"loop.At the same time, the width of the extrusion for a particular layer "
+"should also not be below a certain level. It is usually equal 15-25%% of a "
+"layer height. Therefore, the maximum fuzzy skin thickness with a perimeter "
+"width of 0.4 mm and a layer height of 0.2 mm will be 0.4-(0.2*0.25)=±0.35mm! "
+"If you enter a higher parameter than this, the error Flow::spacing() will "
+"displayed, and the model will not be sliced. You can choose this number "
+"until this error is repeated."
+msgstr ""
+
+msgid "Displacement"
+msgstr ""
+
+msgid "Extrusion"
+msgstr ""
+
+msgid "Combined"
 msgstr ""
 
 msgid "Fuzzy skin noise type"
 msgstr ""
 
 msgid ""
-"Noise type to use for fuzzy skin generation.\n"
+"Noise type to use for fuzzy skin generation:\n"
 "Classic: Classic uniform random noise.\n"
 "Perlin: Perlin noise, which gives a more consistent texture.\n"
 "Billow: Similar to perlin noise, but clumpier.\n"
@@ -11303,7 +11508,7 @@ msgstr ""
 
 msgid ""
 "Speed of gap infill. Gap usually has irregular line width and should be "
-"printed more slowly"
+"printed more slowly."
 msgstr ""
 "ギャップを充填時の速度です。ギャップの幅が不規則なので、遅くするのが推奨で"
 "す。"
@@ -11343,7 +11548,7 @@ msgstr "1層目を検査"
 
 msgid ""
 "Enable this to enable the camera on printer to check the quality of first "
-"layer"
+"layer."
 msgstr "カメラで1層目検査を有効にします"
 
 msgid "Nozzle type"
@@ -11351,7 +11556,7 @@ msgstr "ノズルタイプ"
 
 msgid ""
 "The metallic material of nozzle. This determines the abrasive resistance of "
-"nozzle, and what kind of filament can be printed"
+"nozzle, and what kind of filament can be printed."
 msgstr ""
 "ノズル材料：これにより、ノズルの耐摩耗性と使用できるフィラメントが決まりま"
 "す。"
@@ -11382,7 +11587,7 @@ msgstr "HRC"
 msgid "Printer structure"
 msgstr ""
 
-msgid "The physical arrangement and components of a printing device"
+msgid "The physical arrangement and components of a printing device."
 msgstr ""
 
 msgid "CoreXY"
@@ -11415,8 +11620,8 @@ msgid ""
 "unsupported).\n"
 "It won't move fan commands from custom G-code (they act as a sort of "
 "'barrier').\n"
-"It won't move fan commands into the start G-code if the 'only custom start "
-"G-code' is activated.\n"
+"It won't move fan commands into the start G-code if the 'only custom start G-"
+"code' is activated.\n"
 "Use 0 to deactivate."
 msgstr ""
 
@@ -11440,7 +11645,7 @@ msgstr ""
 msgid "Time cost"
 msgstr ""
 
-msgid "The printer cost per hour"
+msgid "The printer cost per hour."
 msgstr ""
 
 msgid "money/h"
@@ -11474,13 +11679,13 @@ msgstr ""
 msgid "Pellet Modded Printer"
 msgstr ""
 
-msgid "Enable this option if your printer uses pellets instead of filaments"
+msgid "Enable this option if your printer uses pellets instead of filaments."
 msgstr ""
 
 msgid "Support multi bed types"
 msgstr ""
 
-msgid "Enable this option if you want to use multiple bed types"
+msgid "Enable this option if you want to use multiple bed types."
 msgstr ""
 
 msgid "Label objects"
@@ -11526,6 +11731,96 @@ msgstr ""
 "複数層のスパース インフィルをまとめて造形し、時間短縮に効きます。壁面はこの設"
 "定に影響されません"
 
+msgid "Infill shift step"
+msgstr ""
+
+msgid ""
+"This parameter adds a slight displacement to each layer of infill to create "
+"a cross texture."
+msgstr ""
+
+msgid "Sparse infill rotatation template"
+msgstr ""
+
+msgid ""
+"This parameter adds a rotation of sparse infill direction to each layer "
+"according to the specified template. The template is a comma-separated list "
+"of angles in degrees, e.g. '0,90'. The first angle is applied to the first "
+"layer, the second angle to the second layer, and so on. If there are more "
+"layers than angles, the angles will be repeated. Note that not all sparse "
+"infill patterns support rotation."
+msgstr ""
+
+msgid "°"
+msgstr "°"
+
+msgid "Solid infill rotatation template"
+msgstr ""
+
+msgid ""
+"This parameter adds a rotation of solid infill direction to each layer "
+"according to the specified template. The template is a comma-separated list "
+"of angles in degrees, e.g. '0,90'. The first angle is applied to the first "
+"layer, the second angle to the second layer, and so on. If there are more "
+"layers than angles, the angles will be repeated. Note that not all solid "
+"infill patterns support rotation."
+msgstr ""
+
+msgid "Skeleton infill density"
+msgstr ""
+
+msgid ""
+"The remaining part of the model contour after removing a certain depth from "
+"the surface is called the skeleton. This parameter is used to adjust the "
+"density of this section.When two regions have the same sparse infill "
+"settings but different skeleton densities, their skeleton areas will develop "
+"overlapping sections.default is as same as infill density."
+msgstr ""
+
+msgid "Skin infill density"
+msgstr ""
+
+msgid ""
+"The portion of the model's outer surface within a certain depth range is "
+"called the skin. This parameter is used to adjust the density of this "
+"section.When two regions have the same sparse infill settings but different "
+"skin densities, This area will not be split into two separate "
+"regions.default is as same as infill density."
+msgstr ""
+
+msgid "Skin infill depth"
+msgstr ""
+
+msgid "The parameter sets the depth of skin."
+msgstr ""
+
+msgid "Infill lock depth"
+msgstr ""
+
+msgid "The parameter sets the overlapping depth between the interior and skin."
+msgstr ""
+
+msgid "Skin line width"
+msgstr ""
+
+msgid "Adjust the line width of the selected skin paths."
+msgstr ""
+
+msgid "Skeleton line width"
+msgstr ""
+
+msgid "Adjust the line width of the selected skeleton paths."
+msgstr ""
+
+msgid "Symmetric infill y axis"
+msgstr ""
+
+msgid ""
+"If the model has two parts that are symmetric about the y-axis, and you want "
+"these parts to have symmetric textures, please click this option on one of "
+"the parts."
+msgstr ""
+
 msgid "Infill combination - Max layer height"
 msgstr ""
 
@@ -11570,16 +11865,16 @@ msgid ""
 "bonding and to minimize the appearance of pinholes where the top infill "
 "meets the walls. A value of 25-30% is a good starting point, minimizing the "
 "appearance of pinholes. The percentage value is relative to line width of "
-"sparse infill"
+"sparse infill."
 msgstr ""
 
-msgid "Speed of internal sparse infill"
+msgid "Speed of internal sparse infill."
 msgstr "スパース インフィルの造形速度です。"
 
 msgid "Inherits profile"
 msgstr "プロファイルを継承"
 
-msgid "Name of parent profile"
+msgid "Name of parent profile."
 msgstr ""
 
 msgid "Interface shells"
@@ -11588,7 +11883,7 @@ msgstr ""
 msgid ""
 "Force the generation of solid shells between adjacent materials/volumes. "
 "Useful for multi-extruder prints with translucent materials or manual "
-"soluble support material"
+"soluble support material."
 msgstr ""
 
 msgid "Maximum width of a segmented region"
@@ -11690,7 +11985,7 @@ msgstr "全てのソリッド積層"
 msgid "Ironing Pattern"
 msgstr ""
 
-msgid "The pattern that will be used when ironing"
+msgid "The pattern that will be used when ironing."
 msgstr ""
 
 msgid "Ironing flow"
@@ -11698,13 +11993,13 @@ msgstr "アイロン時の流量比率"
 
 msgid ""
 "The amount of material to extrude during ironing. Relative to flow of normal "
-"layer height. Too high value results in overextrusion on the surface"
+"layer height. Too high value results in overextrusion on the surface."
 msgstr "アイロン時の押出量です。通常流量の比率で決まります。"
 
 msgid "Ironing line spacing"
 msgstr "アイロン時にライン間隔"
 
-msgid "The distance between the lines of ironing"
+msgid "The distance between the lines of ironing."
 msgstr "アイロン時の線間隔です。"
 
 msgid "Ironing inset"
@@ -11712,14 +12007,14 @@ msgstr ""
 
 msgid ""
 "The distance to keep from the edges. A value of 0 sets this to half of the "
-"nozzle diameter"
+"nozzle diameter."
 msgstr ""
 
 msgid "Ironing speed"
 msgstr "アイロン時の移動速度"
 
 msgid "Print speed of ironing lines"
-msgstr "アイロン時の造形速度です。"
+msgstr ""
 
 msgid "Ironing angle"
 msgstr ""
@@ -11737,7 +12032,7 @@ msgstr "サイレントモード"
 
 msgid ""
 "Whether the machine supports silent mode in which machine use lower "
-"acceleration to print"
+"acceleration to print."
 msgstr "サイレントモード有無"
 
 msgid "Emit limits to G-code"
@@ -11758,13 +12053,13 @@ msgstr ""
 "このG-codeは造形を一時停止用です。ユーザがこれをG-codeに入れて造形を一時停止"
 "できます。"
 
-msgid "This G-code will be used as a custom code"
+msgid "This G-code will be used as a custom code."
 msgstr "このG-codeがカスタム用です。"
 
 msgid "Small area flow compensation (beta)"
 msgstr ""
 
-msgid "Enable flow compensation for small infill areas"
+msgid "Enable flow compensation for small infill areas."
 msgstr ""
 
 msgid "Flow Compensation Model"
@@ -11773,8 +12068,8 @@ msgstr ""
 msgid ""
 "Flow Compensation Model, used to adjust the flow for small infill areas. The "
 "model is expressed as a comma separated pair of values for extrusion length "
-"and flow correction factors, one per line, in the following format: "
-"\"1.234,5.678\""
+"and flow correction factor. Each pair is on a separate line, followed by a "
+"semicolon, in the following format: \"1.234, 5.678;\""
 msgstr ""
 
 msgid "Maximum speed X"
@@ -11849,6 +12144,14 @@ msgstr "最大振動 Z"
 msgid "Maximum jerk of the E axis"
 msgstr "最大振動 E"
 
+msgid "Maximum Junction Deviation"
+msgstr ""
+
+msgid ""
+"Maximum junction deviation (M205 J, only apply if  JD > 0 for Marlin "
+"Firmware)"
+msgstr ""
+
 msgid "Minimum speed for extruding"
 msgstr "押出最低速度"
 
@@ -11876,7 +12179,28 @@ msgstr "リトラクション最大加速度 (M204 R)"
 msgid "Maximum acceleration for travel"
 msgstr "移動最大加速度"
 
-msgid "Maximum acceleration for travel (M204 T), it only applies to Marlin 2"
+msgid "Maximum acceleration for travel (M204 T), it only applies to Marlin 2."
+msgstr ""
+
+msgid "Resonance avoidance"
+msgstr ""
+
+msgid ""
+"By reducing the speed of the outer wall to avoid the resonance zone of the "
+"printer, ringing on the surface of the model are avoided.\n"
+"Please turn this option off when testing ringing."
+msgstr ""
+
+msgid "Min"
+msgstr "最小"
+
+msgid "Minimum speed of resonance avoidance."
+msgstr ""
+
+msgid "Max"
+msgstr "最大"
+
+msgid "Maximum speed of resonance avoidance."
 msgstr ""
 
 msgid ""
@@ -11884,15 +12208,10 @@ msgid ""
 "is the maximum speed for the part cooling fan."
 msgstr "自動冷却時に、パーツ冷却ファンの最大回転速度。"
 
-msgid "Max"
-msgstr "最大"
-
 msgid ""
 "The highest printable layer height for the extruder. Used to limit the "
-"maximum layer height when adaptive layer height is enabled."
+"maximum layer height when enable adaptive layer height."
 msgstr ""
-"最大積層ピッチ：この値は「アダプティブ積層ピッチ」が有効時に積層ピッチの最大"
-"値です"
 
 msgid "Extrusion rate smoothing"
 msgstr ""
@@ -11903,7 +12222,7 @@ msgid ""
 "extrusion to a lower flow (lower speed/smaller width) extrusion and vice "
 "versa.\n"
 "\n"
-"It defines the maximum rate by which the extruded volumetric flow in mm3/sec "
+"It defines the maximum rate by which the extruded volumetric flow in mm³/s "
 "can change over time. Higher values mean higher extrusion rate changes are "
 "allowed, resulting in faster speed transitions.\n"
 "\n"
@@ -11913,21 +12232,18 @@ msgid ""
 "Voron) this value is usually not needed. However it can provide some "
 "marginal benefit in certain cases where feature speeds vary greatly. For "
 "example, when there are aggressive slowdowns due to overhangs. In these "
-"cases a high value of around 300-350mm3/s2 is recommended as this allows for "
-"just enough smoothing to assist pressure advance achieve a smoother flow "
+"cases a high value of around 300-350 mm³/s² is recommended as this allows "
+"for just enough smoothing to assist pressure advance achieve a smoother flow "
 "transition.\n"
 "\n"
 "For slower printers without pressure advance, the value should be set much "
-"lower. A value of 10-15mm3/s2 is a good starting point for direct drive "
-"extruders and 5-10mm3/s2 for Bowden style.\n"
+"lower. A value of 10-15 mm³/s² is a good starting point for direct drive "
+"extruders and 5-10 mm³/s² for Bowden style.\n"
 "\n"
 "This feature is known as Pressure Equalizer in Prusa slicer.\n"
 "\n"
 "Note: this parameter disables arc fitting."
 msgstr ""
-
-msgid "mm³/s²"
-msgstr "mm³/s²"
 
 msgid "Smoothing segment length"
 msgstr ""
@@ -11953,7 +12269,7 @@ msgid ""
 "not be visible to the user."
 msgstr ""
 
-msgid "Minimum speed for part cooling fan"
+msgid "Minimum speed for part cooling fan."
 msgstr "パーツ冷却ファンの最低回転数"
 
 msgid ""
@@ -11964,15 +12280,10 @@ msgid ""
 "command: M106 P2 S(0-255)"
 msgstr ""
 
-msgid "Min"
-msgstr "最小"
-
 msgid ""
 "The lowest printable layer height for the extruder. Used to limit the "
-"minimum layer height when adaptive layer height is enabled."
+"minimum layer height when enable adaptive layer height."
 msgstr ""
-"最小積層ピッチ：この値は「アダプティブ積層ピッチ」が有効時に積層ピッチの最小"
-"値です"
 
 msgid "Min print speed"
 msgstr "最小造形速度"
@@ -12007,7 +12318,7 @@ msgstr "ホストタイプを入力してください。"
 msgid "Nozzle volume"
 msgstr "内腔容積"
 
-msgid "Volume of nozzle between the cutter and the end of nozzle"
+msgid "Volume of nozzle between the cutter and the end of nozzle."
 msgstr "ノズル先端とフィラメントカッターの間の体積"
 
 msgid "Cooling tube position"
@@ -12071,7 +12382,7 @@ msgstr "ｲﾝﾌｨﾙのﾘﾄﾗｸｼｮﾝ低減"
 msgid ""
 "Don't retract when the travel is in infill area absolutely. That means the "
 "oozing can't been seen. This can reduce times of retraction for complex "
-"model and save printing time, but make slicing and G-code generating slower"
+"model and save printing time, but make slicing and G-code generating slower."
 msgstr ""
 "インフィル領域内の移動はリトラクションしません。造形時間を節約できます。"
 
@@ -12111,9 +12422,6 @@ msgid ""
 "conical material. A value of 0 will fill all the holes in the model base."
 msgstr ""
 
-msgid "mm²"
-msgstr "mm²"
-
 msgid "Detect overhang wall"
 msgstr "オーバーハングを検出"
 
@@ -12133,10 +12441,10 @@ msgid ""
 "nozzle diameter."
 msgstr ""
 
-msgid "Speed of inner wall"
+msgid "Speed of inner wall."
 msgstr "内壁の造形速度です。"
 
-msgid "Number of walls of every layer"
+msgid "Number of walls of every layer."
 msgstr "壁面の層数です。"
 
 msgid "Alternate extra wall"
@@ -12179,7 +12487,7 @@ msgstr "プリンターバリエーション"
 msgid "Raft contact Z distance"
 msgstr "ラフト接触面Z間隔"
 
-msgid "Z gap between object and raft. Ignored for soluble interface"
+msgid "Z gap between object and raft. Ignored for soluble interface."
 msgstr ""
 "ラフトとオブジェクトのZ方向の間隔。可溶性材料を使用する場合この設定が無効で"
 "す。"
@@ -12187,19 +12495,19 @@ msgstr ""
 msgid "Raft expansion"
 msgstr "ラフト拡張"
 
-msgid "Expand all raft layers in XY plane"
+msgid "Expand all raft layers in XY plane."
 msgstr "この設定により、ラフトのXYサイズを拡大します。"
 
 msgid "Initial layer density"
 msgstr "1層目の密度"
 
-msgid "Density of the first raft or support layer"
+msgid "Density of the first raft or support layer."
 msgstr "ラフト或はサポートの1層目の密度です。"
 
 msgid "Initial layer expansion"
 msgstr "1層目拡張"
 
-msgid "Expand the first raft or support layer to improve bed plate adhesion"
+msgid "Expand the first raft or support layer to improve bed plate adhesion."
 msgstr ""
 "この設定により、ラフト或はサポートの1層目を拡大します。ベッドとの接着性が良く"
 "なります。"
@@ -12227,40 +12535,30 @@ msgstr "移動距離閾値"
 
 msgid ""
 "Only trigger retraction when the travel distance is longer than this "
-"threshold"
+"threshold."
 msgstr "移動距離が閾値以上の場合のみ、リトラクションを作動します。"
 
 msgid "Retract amount before wipe"
 msgstr "拭き上げ前のリトラクション量"
 
 msgid ""
-"The length of fast retraction before wipe, relative to retraction length"
+"The length of fast retraction before wipe, relative to retraction length."
 msgstr ""
 "拭き上げ前のリトラクション量です、通常のリトラクション量の比率で指定します。"
 
 msgid "Retract when change layer"
 msgstr "積層変更時のリトラクション"
 
-msgid "Force a retraction when changes layer"
+msgid "Force a retraction when changes layer."
 msgstr "この設定により、積層を変更時にリトラクションを実行します。"
-
-msgid "Retract on top layer"
-msgstr ""
-
-msgid ""
-"Force a retraction on top layer. Disabling could prevent clog on very slow "
-"patterns with small movements, like Hilbert curve"
-msgstr ""
 
 msgid "Retraction Length"
 msgstr "リトラクション長さ"
 
 msgid ""
 "Some amount of material in extruder is pulled back to avoid ooze during long "
-"travel. Set zero to disable retraction"
+"travel. Set zero to disable retraction."
 msgstr ""
-"ノズルが長い距離で移動する時に、リトラクションの量です。値が0の場合、リトラク"
-"ションが無効になります。"
 
 msgid "Long retraction when cut (beta)"
 msgstr ""
@@ -12308,6 +12606,9 @@ msgid ""
 msgstr ""
 
 msgid "Z-hop type"
+msgstr ""
+
+msgid "Type of Z-hop."
 msgstr ""
 
 msgid "Slope"
@@ -12380,18 +12681,16 @@ msgstr ""
 msgid "Retraction Speed"
 msgstr "リトラクション速度"
 
-msgid "Speed of retractions"
-msgstr "リトラクションの速度です。"
+msgid "Speed for retracting filament from the nozzle."
+msgstr ""
 
 msgid "De-retraction Speed"
 msgstr "復帰速度"
 
 msgid ""
-"Speed for reloading filament into extruder. Zero means same speed with "
-"retraction"
+"Speed for reloading filament into the nozzle. Zero means same speed of "
+"retraction."
 msgstr ""
-"リトラクション後フィラメントをロードする時の速度です、値が0の場合、リトラク"
-"ションの速度と同じくなります。"
 
 msgid "Use firmware retraction"
 msgstr ""
@@ -12417,7 +12716,7 @@ msgstr ""
 msgid "Seam position"
 msgstr "継ぎ目位置"
 
-msgid "The start position to print each part of outer wall"
+msgid "The start position to print each part of outer wall."
 msgstr "各パーツに対して、外壁を造形時の開始位置です。"
 
 msgid "Nearest"
@@ -12425,6 +12724,9 @@ msgstr "最寄り"
 
 msgid "Aligned"
 msgstr "整列"
+
+msgid "Aligned back"
+msgstr ""
 
 msgid "Back"
 msgstr "背面"
@@ -12494,13 +12796,13 @@ msgstr ""
 
 msgid ""
 "This option sets the printing speed for scarf joints. It is recommended to "
-"print scarf joints at a slow speed (less than 100 mm/s). It's also "
-"advisable to enable 'Extrusion rate smoothing' if the set speed varies "
-"significantly from the speed of the outer or inner walls. If the speed "
-"specified here is higher than the speed of the outer or inner walls, the "
-"printer will default to the slower of the two speeds. When specified as a "
-"percentage (e.g., 80%), the speed is calculated based on the respective "
-"outer or inner wall speed. The default value is set to 100%."
+"print scarf joints at a slow speed (less than 100 mm/s). It's also advisable "
+"to enable 'Extrusion rate smoothing' if the set speed varies significantly "
+"from the speed of the outer or inner walls. If the speed specified here is "
+"higher than the speed of the outer or inner walls, the printer will default "
+"to the slower of the two speeds. When specified as a percentage (e.g., 80%), "
+"the speed is calculated based on the respective outer or inner wall speed. "
+"The default value is set to 100%."
 msgstr ""
 
 msgid "Scarf joint flow ratio"
@@ -12548,9 +12850,10 @@ msgid "Role base wipe speed"
 msgstr ""
 
 msgid ""
-"The wipe speed is determined by the speed of the current extrusion role. e.g. "
-"if a wipe action is executed immediately following an outer wall extrusion, "
-"the speed of the outer wall extrusion will be utilized for the wipe action."
+"The wipe speed is determined by the speed of the current extrusion role. "
+"e.g. if a wipe action is executed immediately following an outer wall "
+"extrusion, the speed of the outer wall extrusion will be utilized for the "
+"wipe action."
 msgstr ""
 
 msgid "Wipe on loops"
@@ -12603,16 +12906,16 @@ msgstr ""
 msgid "Skirt height"
 msgstr ""
 
-msgid "How many layers of skirt. Usually only one layer"
+msgid "How many layers of skirt. Usually only one layer."
 msgstr ""
 
-msgid "Single loop draft shield"
+msgid "Single loop after first layer"
 msgstr ""
 
 msgid ""
-"Limits the draft shield loops to one wall after the first layer. This is "
-"useful, on occasion, to conserve filament but may cause the draft shield to "
-"warp / crack."
+"Limits the skirt/draft shield loops to one wall after the first layer. This "
+"is useful, on occasion, to conserve filament but may cause the draft shield/"
+"skirt to warp / crack."
 msgstr ""
 
 msgid "Draft shield"
@@ -12641,16 +12944,13 @@ msgid ""
 "skirt."
 msgstr ""
 
-msgid "Combined"
-msgstr ""
-
 msgid "Per object"
 msgstr ""
 
 msgid "Skirt loops"
 msgstr "スカートのループ数"
 
-msgid "Number of loops for the skirt. Zero means disabling skirt"
+msgid "Number of loops for the skirt. Zero means disabling skirt."
 msgstr "スカートのループ数です、値が0の場合、スカートが無効になります。"
 
 msgid "Skirt speed"
@@ -12684,7 +12984,7 @@ msgstr "スパース インフィルの下閾値"
 
 msgid ""
 "Sparse infill area which is smaller than threshold value is replaced by "
-"internal solid infill"
+"internal solid infill."
 msgstr ""
 "スパース インフィルの面積がこの値以下の場合、ソリッド インフィルに変換されま"
 "す"
@@ -12700,13 +13000,13 @@ msgid ""
 "computed over the nozzle diameter."
 msgstr ""
 
-msgid "Speed of internal solid infill, not the top and bottom surface"
+msgid "Speed of internal solid infill, not the top and bottom surface."
 msgstr "ソリッド インフィルの造形速度です。"
 
 msgid ""
 "Spiralize smooths out the z moves of the outer contour. And turns a solid "
 "model into a single walled print with solid bottom layers. The final "
-"generated model has no seam"
+"generated model has no seam."
 msgstr ""
 "スパイラルモードでは、輪郭面を一筆書きで造形します。Z方向の移動に段差がないの"
 "で、シームはありません。"
@@ -12716,7 +13016,7 @@ msgstr ""
 
 msgid ""
 "Smooth Spiral smooths out X and Y moves as well, resulting in no visible "
-"seam at all, even in the XY directions on walls that are not vertical"
+"seam at all, even in the XY directions on walls that are not vertical."
 msgstr ""
 
 msgid "Max XY Smoothing"
@@ -12725,7 +13025,7 @@ msgstr ""
 #, no-c-format, no-boost-format
 msgid ""
 "Maximum distance to move points in XY to try to achieve a smooth spiral. If "
-"expressed as a %, it will be computed over nozzle diameter"
+"expressed as a %, it will be computed over nozzle diameter."
 msgstr ""
 
 msgid "Spiral starting flow ratio"
@@ -12773,8 +13073,8 @@ msgstr "軟化温度"
 #. TRN PrintSettings : "Ooze prevention" > "Temperature variation"
 msgid ""
 "Temperature difference to be applied when an extruder is not active. The "
-"value is not used when 'idle_temperature' in filament settings is set to "
-"non-zero value."
+"value is not used when 'idle_temperature' in filament settings is set to non-"
+"zero value."
 msgstr ""
 
 msgid "Preheat time"
@@ -12791,8 +13091,8 @@ msgid "Preheat steps"
 msgstr ""
 
 msgid ""
-"Insert multiple preheat commands (e.g. M104.1). Only useful for Prusa XL. For "
-"other printers, please set it to 1."
+"Insert multiple preheat commands (e.g. M104.1). Only useful for Prusa XL. "
+"For other printers, please set it to 1."
 msgstr ""
 
 msgid "Start G-code"
@@ -12807,7 +13107,7 @@ msgstr "このフィラメントを使用開始時のG-code"
 msgid "Single Extruder Multi Material"
 msgstr "シングルエクストルーダー・マルチマテリアル"
 
-msgid "Use single nozzle to print multi filament"
+msgid "Use single nozzle to print multi filament."
 msgstr ""
 
 msgid "Manual Filament Change"
@@ -12824,10 +13124,13 @@ msgstr ""
 msgid "Purge in prime tower"
 msgstr ""
 
-msgid "Purge remaining filament into prime tower"
+msgid "Purge remaining filament into prime tower."
 msgstr ""
 
 msgid "Enable filament ramming"
+msgstr ""
+
+msgid "Enable filament ramming."
 msgstr ""
 
 msgid "No sparse layers (beta)"
@@ -12922,7 +13225,7 @@ msgstr "ツリー (手動)"
 msgid "Support/object xy distance"
 msgstr "水平間隔"
 
-msgid "XY separation between an object and its support"
+msgid "XY separation between an object and its support."
 msgstr "オブジェクトとサポートのXY距離です。"
 
 msgid "Support/object first layer gap"
@@ -12940,7 +13243,7 @@ msgstr "この設定でサポートのパターンを回転させます。"
 msgid "On build plate only"
 msgstr "ビルドプレートのみ"
 
-msgid "Don't create support on model surface, only on build plate"
+msgid "Don't create support on model surface, only on build plate."
 msgstr "この設定により、プレートから生成するサポートのみを造形します。"
 
 msgid "Support critical regions only"
@@ -12960,13 +13263,13 @@ msgstr ""
 msgid "Top Z distance"
 msgstr "トップ面とのZ間隔"
 
-msgid "The z gap between the top support interface and object"
+msgid "The Z gap between the top support interface and object."
 msgstr "サポート接触面とオブジェクトのZ方向の間隔"
 
 msgid "Bottom Z distance"
 msgstr "底面とのZ間隔"
 
-msgid "The z gap between the bottom support interface and object"
+msgid "The Z gap between the bottom support interface and object."
 msgstr "サポート底面とオブジェクトのZ方向間隔"
 
 msgid "Support/raft base"
@@ -12974,7 +13277,7 @@ msgstr ""
 
 msgid ""
 "Filament to print support base and raft. \"Default\" means no specific "
-"filament for support and current filament is used"
+"filament for support and current filament is used."
 msgstr ""
 "サポートとラフトを造形用のフィラメント。「デフォルト」では当時のフィラメント"
 "を使用する意味です。"
@@ -13005,7 +13308,7 @@ msgstr ""
 
 msgid ""
 "Filament to print support interface. \"Default\" means no specific filament "
-"for support interface and current filament is used"
+"for support interface and current filament is used."
 msgstr ""
 "サポートの接触面用のフィラメントです。「デフォルト」では指定しなく、当時の"
 "フィラメントを使用する意味です。"
@@ -13013,13 +13316,13 @@ msgstr ""
 msgid "Top interface layers"
 msgstr "トップ接触面の層数"
 
-msgid "Number of top interface layers"
+msgid "Number of top interface layers."
 msgstr "トップ接触面の層数"
 
 msgid "Bottom interface layers"
 msgstr "底部接触面層数"
 
-msgid "Number of bottom interface layers"
+msgid "Number of bottom interface layers."
 msgstr ""
 
 msgid "Same as top"
@@ -13028,22 +13331,24 @@ msgstr ""
 msgid "Top interface spacing"
 msgstr "トップ接触面間隔"
 
-msgid "Spacing of interface lines. Zero means solid interface"
-msgstr "接触面を造形時に線の距離です。0はソリッド接触面です。"
+msgid ""
+"Spacing of interface lines. Zero means solid interface.\n"
+"Force using solid interface when support ironing is enabled."
+msgstr ""
 
 msgid "Bottom interface spacing"
 msgstr "底部接触面間隔"
 
-msgid "Spacing of bottom interface lines. Zero means solid interface"
+msgid "Spacing of bottom interface lines. Zero means solid interface."
 msgstr "底部接触面を造形時に線の距離です。0はソリッド接触面です。"
 
-msgid "Speed of support interface"
+msgid "Speed of support interface."
 msgstr "サポート接触面の造形速度です。"
 
 msgid "Base pattern"
 msgstr "基本パターン"
 
-msgid "Line pattern of support"
+msgid "Line pattern of support."
 msgstr "サポートのサターンです。"
 
 msgid "Rectilinear grid"
@@ -13058,7 +13363,7 @@ msgstr "接触面パターン"
 msgid ""
 "Line pattern of support interface. Default pattern for non-soluble support "
 "interface is Rectilinear, while default pattern for soluble support "
-"interface is Concentric"
+"interface is Concentric."
 msgstr ""
 "サポート接触面のパターンです。非可溶性材を使用する場合はRectilinear、可溶性材"
 "を使用する場合同心です。"
@@ -13069,16 +13374,16 @@ msgstr ""
 msgid "Base pattern spacing"
 msgstr "基本パターン間隔"
 
-msgid "Spacing between support lines"
+msgid "Spacing between support lines."
 msgstr "サポートの線の間隔です"
 
 msgid "Normal Support expansion"
 msgstr "通常サポート拡大"
 
-msgid "Expand (+) or shrink (-) the horizontal span of normal support"
+msgid "Expand (+) or shrink (-) the horizontal span of normal support."
 msgstr "+/-でサポートの水平サイズを調整します"
 
-msgid "Speed of support"
+msgid "Speed of support."
 msgstr "サポートの造形速度です。"
 
 msgid ""
@@ -13185,8 +13490,8 @@ msgid "Adaptive layer height"
 msgstr "アダプティブ積層ピッチ"
 
 msgid ""
-"Enabling this option means the height of tree support layer except the "
-"first will be automatically calculated "
+"Enabling this option means the height of tree support layer except the first "
+"will be automatically calculated."
 msgstr ""
 
 msgid "Auto brim width"
@@ -13194,13 +13499,13 @@ msgstr "オートブリム幅"
 
 msgid ""
 "Enabling this option means the width of the brim for tree support will be "
-"automatically calculated"
+"automatically calculated."
 msgstr ""
 
 msgid "Tree support brim width"
 msgstr "ツリーサポートブリム幅"
 
-msgid "Distance from tree branch to the outermost brim line"
+msgid "Distance from tree branch to the outermost brim line."
 msgstr ""
 
 msgid "Tip Diameter"
@@ -13244,9 +13549,34 @@ msgstr "ツリーサポートインフィル使用"
 
 msgid ""
 "This setting specifies whether to add infill inside large hollows of tree "
-"support"
+"support."
 msgstr ""
 "この設定により、大きいツリーサポートを造形する時に、インフィルを追加します。"
+
+msgid "Ironing Support Interface"
+msgstr ""
+
+msgid ""
+"Ironing is using small flow to print on same height of support interface "
+"again to make it more smooth. This setting controls whether support "
+"interface being ironed. When enabled, support interface will be extruded as "
+"solid too."
+msgstr ""
+
+msgid "Support Ironing Pattern"
+msgstr ""
+
+msgid "Support Ironing flow"
+msgstr ""
+
+msgid ""
+"The amount of material to extrude during ironing. Relative to flow of normal "
+"support interface layer height. Too high value results in overextrusion on "
+"the surface."
+msgstr ""
+
+msgid "Support Ironing line spacing"
+msgstr ""
 
 msgid "Activate temperature control"
 msgstr ""
@@ -13287,7 +13617,7 @@ msgid ""
 "heater is installed."
 msgstr ""
 
-msgid "Nozzle temperature for layers after the initial one"
+msgid "Nozzle temperature for layers after the initial one."
 msgstr "1層目後のノズル温度"
 
 msgid "Detect thin wall"
@@ -13295,7 +13625,7 @@ msgstr "薄い壁を検出"
 
 msgid ""
 "Detect thin wall which can't contain two line width. And use single line to "
-"print. Maybe printed not very well, because it's not closed loop"
+"print. Maybe printed not very well, because it's not closed loop."
 msgstr ""
 "2ラインの入らない薄い壁面を検出し、1ラインで造形します。仕上がりが悪くなり可"
 "能性があります。"
@@ -13313,7 +13643,7 @@ msgid ""
 "the nozzle diameter."
 msgstr ""
 
-msgid "Speed of top surface infill which is solid"
+msgid "Speed of top surface infill which is solid."
 msgstr "トップ面のインフィルの造形速度です。"
 
 msgid "Top shell layers"
@@ -13322,7 +13652,7 @@ msgstr "トップ面層数"
 msgid ""
 "This is the number of solid layers of top shell, including the top surface "
 "layer. When the thickness calculated by this value is thinner than top shell "
-"thickness, the top shell layers will be increased"
+"thickness, the top shell layers will be increased."
 msgstr ""
 "トップ面に使用するソリッド層数です。この値がトップ面の厚みより小さい場合、層"
 "数を増やして厚みに合わせます。"
@@ -13338,13 +13668,33 @@ msgid ""
 "calculated by top shell layers is thinner than this value. This can avoid "
 "having too thin shell when layer height is small. 0 means that this setting "
 "is disabled and thickness of top shell is absolutely determined by top shell "
-"layers"
+"layers."
 msgstr ""
 "トップ面の厚さです、トップ面層数で決まった厚みがこの値より小さい場合、層数を"
 "増やします。この値が0にする場合、この設定が無効となり、設定した層数で造形しま"
 "す。"
 
-msgid "Speed of travel which is faster and without extrusion"
+msgid "Top surface density"
+msgstr ""
+
+msgid ""
+"Density of top surface layer. A value of 100% creates a fully solid, smooth "
+"top layer. Reducing this value results in a textured top surface, according "
+"to the chosen top surface pattern. A value of 0% will result in only the "
+"walls on the top layer being created. Intended for aesthetic or functional "
+"purposes, not to fix issues such as over-extrusion."
+msgstr ""
+
+msgid "Bottom surface density"
+msgstr ""
+
+msgid ""
+"Density of the bottom surface layer. Intended for aesthetic or functional "
+"purposes, not to fix issues such as over-extrusion.\n"
+"WARNING: Lowering this value may negatively affect bed adhesion."
+msgstr ""
+
+msgid "Speed of travel which is faster and without extrusion."
 msgstr "移動完了時の速度です。"
 
 msgid "Wipe while retracting"
@@ -13362,8 +13712,7 @@ msgid "Wipe Distance"
 msgstr "拭き上げ距離"
 
 msgid ""
-"Describe how long the nozzle will move along the last path when "
-"retracting.\n"
+"Describe how long the nozzle will move along the last path when retracting.\n"
 "\n"
 "Depending on how long the wipe operation lasts, how fast and long the "
 "extruder/filament retraction settings are, a retraction move may be needed "
@@ -13399,7 +13748,7 @@ msgstr "プライム量"
 msgid "The volume of material to prime extruder on tower."
 msgstr "フィラメントのフラッシュ量です。"
 
-msgid "Width of prime tower"
+msgid "Width of the prime tower."
 msgstr "プライムタワーの幅です。"
 
 msgid "Wipe tower rotation angle"
@@ -13407,6 +13756,9 @@ msgstr "ワイプタワーの回転角"
 
 msgid "Wipe tower rotation angle with respect to x-axis."
 msgstr "x軸に対するワイプタワーの回転角度。"
+
+msgid "Width of the brim."
+msgstr ""
 
 msgid "Stabilization cone apex angle"
 msgstr "スタビライザーコーンの頂角"
@@ -13435,12 +13787,42 @@ msgid ""
 "the force with which the nozzle collides with any blobs that may have formed "
 "on the wipe tower.\n"
 "\n"
-"Before increasing this parameter beyond the default of 90mm/sec, make sure "
+"Before increasing this parameter beyond the default of 90 mm/s, make sure "
 "your printer can reliably bridge at the increased speeds and that ooze when "
 "tool changing is well controlled.\n"
 "\n"
 "For the wipe tower external perimeters the internal perimeter speed is used "
 "regardless of this setting."
+msgstr ""
+
+msgid "Wall type"
+msgstr ""
+
+msgid ""
+"Wipe tower outer wall type.\n"
+"1. Rectangle: The default wall type, a rectangle with fixed width and "
+"height.\n"
+"2. Cone: A cone with a fillet at the bottom to help stabilize the wipe "
+"tower.\n"
+"3. Rib: Adds four ribs to the tower wall for enhanced stability."
+msgstr ""
+
+msgid "Extra rib length"
+msgstr ""
+
+msgid ""
+"Positive values can increase the size of the rib wall, while negative values "
+"can reduce the size.However, the size of the rib wall can not be smaller "
+"than that determined by the cleaning volume."
+msgstr ""
+
+msgid "Rib width"
+msgstr ""
+
+msgid "Fillet wall"
+msgstr ""
+
+msgid "The wall of prime tower will fillet."
 msgstr ""
 
 msgid ""
@@ -13590,7 +13972,7 @@ msgstr "Gコードサムネイルのフォーマット"
 
 msgid ""
 "Format of G-code thumbnails: PNG for best quality, JPG for smallest size, "
-"QOI for low memory firmware"
+"QOI for low memory firmware."
 msgstr ""
 "Gコードサムネイルのフォーマット。PNGは最高の品質、JPGは最小のサイズ、QOIは低"
 "メモリのファームウェアのため"
@@ -13608,7 +13990,7 @@ msgstr ""
 msgid ""
 "Classic wall generator produces walls with constant extrusion width and for "
 "very thin areas is used gap-fill. Arachne engine produces walls with "
-"variable extrusion width"
+"variable extrusion width."
 msgstr ""
 "クラシックでは従来通りの壁面を生成しますが、Arachneでは押出線幅が可変になりま"
 "す。"
@@ -13622,7 +14004,7 @@ msgstr "壁面遷移長さ"
 msgid ""
 "When transitioning between different numbers of walls as the part becomes "
 "thinner, a certain amount of space is allotted to split or join the wall "
-"segments. It's expressed as a percentage over nozzle diameter"
+"segments. It's expressed as a percentage over nozzle diameter."
 msgstr ""
 
 msgid "Wall transitioning filter margin"
@@ -13635,7 +14017,7 @@ msgid ""
 "margin reduces the number of transitions, which reduces the number of "
 "extrusion starts/stops and travel time. However, large extrusion width "
 "variation can lead to under- or overextrusion problems. It's expressed as a "
-"percentage over nozzle diameter"
+"percentage over nozzle diameter."
 msgstr ""
 
 msgid "Wall transitioning threshold angle"
@@ -13646,7 +14028,7 @@ msgid ""
 "shape with an angle greater than this setting will not have transitions and "
 "no walls will be printed in the center to fill the remaining space. Reducing "
 "this setting reduces the number and length of these center walls, but may "
-"leave gaps or overextrude"
+"leave gaps or overextrude."
 msgstr ""
 
 msgid "Wall distribution count"
@@ -13654,19 +14036,18 @@ msgstr "壁面分布カウント"
 
 msgid ""
 "The number of walls, counted from the center, over which the variation needs "
-"to be spread. Lower values mean that the outer walls don't change in width"
+"to be spread. Lower values mean that the outer walls don't change in width."
 msgstr "壁の層数"
 
 msgid "Minimum feature size"
 msgstr "最小サイズ"
 
-#, fuzzy
 msgid ""
 "Minimum thickness of thin features. Model features that are thinner than "
-"this value will not be printed, while features thicker than this value will "
-"be widened to the minimum wall width. It's expressed as a percentage over "
-"nozzle diameter."
-msgstr "小部分の厚さ下限。モデルに厚さがこの値以下になる部分を造形しません。"
+"this value will not be printed, while features thicker than than this value "
+"will be widened to the minimum wall width. It's expressed as a percentage "
+"over nozzle diameter."
+msgstr ""
 
 msgid "Minimum wall length"
 msgstr ""
@@ -13698,7 +14079,7 @@ msgid ""
 "Width of the wall that will replace thin features (according to the Minimum "
 "feature size) of the model. If the Minimum wall width is thinner than the "
 "thickness of the feature, the wall will become as thick as the feature "
-"itself. It's expressed as a percentage over nozzle diameter"
+"itself. It's expressed as a percentage over nozzle diameter."
 msgstr ""
 
 msgid "Detect narrow internal solid infill"
@@ -13740,7 +14121,7 @@ msgstr "スライスデータをエクスポート"
 msgid "Load slicing data"
 msgstr "スライスデータを読込み"
 
-msgid "Load cached slicing data from directory"
+msgid "Load cached slicing data from directory."
 msgstr "スライスデータを読込み"
 
 msgid "Export STL"
@@ -13752,7 +14133,7 @@ msgstr ""
 msgid "Export multiple STLs"
 msgstr ""
 
-msgid "Export the objects as multiple STLs to directory"
+msgid "Export the objects as multiple STLs to directory."
 msgstr ""
 
 msgid "Slice"
@@ -13775,13 +14156,13 @@ msgstr ""
 
 msgid ""
 "check whether current machine downward compatible with the machines in the "
-"list"
+"list."
 msgstr ""
 
 msgid "Load default filaments"
 msgstr ""
 
-msgid "Load first filament as default for those not loaded"
+msgid "Load first filament as default for those not loaded."
 msgstr ""
 
 msgid "Minimum save"
@@ -13848,7 +14229,8 @@ msgid "Ensure on bed"
 msgstr "ベッド上で確認"
 
 msgid ""
-"Lift the object above the bed when it is partially below. Disabled by default"
+"Lift the object above the bed when it is partially below. Disabled by "
+"default."
 msgstr ""
 
 msgid ""
@@ -13861,7 +14243,7 @@ msgstr ""
 msgid "Convert Unit"
 msgstr "単位変換"
 
-msgid "Convert the units of model"
+msgid "Convert the units of model."
 msgstr "モデルの単位を変換"
 
 msgid "Orient Options"
@@ -13873,57 +14255,66 @@ msgstr ""
 msgid "Rotation angle around the Z axis in degrees."
 msgstr "Z軸周りの回転角度(度)。"
 
+msgid "Rotate around X"
+msgstr ""
+
+msgid "Rotation angle around the X axis in degrees."
+msgstr ""
+
 msgid "Rotate around Y"
 msgstr "Y軸周りの回転"
 
 msgid "Rotation angle around the Y axis in degrees."
 msgstr "Y軸を中心とした回転角（度単位）。"
 
-msgid "Scale the model by a float factor"
+msgid "Scale the model by a float factor."
 msgstr "指定した比率で伸縮する"
 
 msgid "Load General Settings"
 msgstr "一般設定を読込む"
 
-msgid "Load process/machine settings from the specified file"
+msgid "Load process/machine settings from the specified file."
 msgstr "指定ファイルから設定値を読込む"
 
 msgid "Load Filament Settings"
 msgstr "フィラメント設定を読込む"
 
-msgid "Load filament settings from the specified file list"
+msgid "Load filament settings from the specified file list."
 msgstr "指定したファイルリストからフィラメント設定を読込む"
 
 msgid "Skip Objects"
 msgstr "オブジェクトスキップ"
 
-msgid "Skip some objects in this print"
+msgid "Skip some objects in this print."
 msgstr ""
 
 msgid "Clone Objects"
 msgstr ""
 
-msgid "Clone objects in the load list"
+msgid "Clone objects in the load list."
 msgstr ""
 
-msgid "load uptodate process/machine settings when using uptodate"
-msgstr ""
-
-msgid ""
-"load uptodate process/machine settings from the specified file when using "
-"uptodate"
-msgstr ""
-
-msgid "load uptodate filament settings when using uptodate"
+msgid "Load uptodate process/machine settings when using uptodate"
 msgstr ""
 
 msgid ""
-"load uptodate filament settings from the specified file when using uptodate"
+"Load uptodate process/machine settings from the specified file when using "
+"uptodate."
+msgstr ""
+
+msgid "Load uptodate filament settings when using uptodate"
 msgstr ""
 
 msgid ""
-"if enabled, check whether current machine downward compatible with the "
-"machines in the list"
+"Load uptodate filament settings from the specified file when using uptodate."
+msgstr ""
+
+msgid "Downward machines check"
+msgstr ""
+
+msgid ""
+"If enabled, check whether current machine downward compatible with the "
+"machines in the list."
 msgstr ""
 
 msgid "downward machines settings"
@@ -13935,7 +14326,7 @@ msgstr ""
 msgid "Load assemble list"
 msgstr ""
 
-msgid "Load assemble object list from config file"
+msgid "Load assemble object list from config file."
 msgstr ""
 
 msgid "Data directory"
@@ -13968,7 +14359,7 @@ msgstr ""
 msgid "Enable timelapse for print"
 msgstr ""
 
-msgid "If enabled, this slicing will be considered using timelapse"
+msgid "If enabled, this slicing will be considered using timelapse."
 msgstr ""
 
 msgid "Load custom G-code"
@@ -13980,7 +14371,7 @@ msgstr ""
 msgid "Load filament ids"
 msgstr ""
 
-msgid "Load filament ids for each object"
+msgid "Load filament IDs for each object."
 msgstr ""
 
 msgid "Allow multiple colors on one plate"
@@ -14034,6 +14425,9 @@ msgid "metadata value list added into 3mf"
 msgstr ""
 
 msgid "Allow 3mf with newer version to be sliced"
+msgstr ""
+
+msgid "Allow 3mf with newer version to be sliced."
 msgstr ""
 
 msgid "Current Z-hop"
@@ -14375,17 +14769,26 @@ msgid ""
 "XY Size compensation cannot be combined with color-painting."
 msgstr ""
 
+msgid ""
+"An object has enabled XY Size compensation which will not be used because it "
+"is also fuzzy skin painted.\n"
+"XY Size compensation cannot be combined with fuzzy skin painting."
+msgstr ""
+
+msgid "Object name"
+msgstr ""
+
 msgid "Support: generate contact points"
 msgstr "サポート: 接触点を生成"
-
-msgid ""
-"Unknown file format. Input file must have .stl, .obj, .amf(.xml) extension."
-msgstr ""
 
 msgid "Loading of a model file failed."
 msgstr ""
 
 msgid "The supplied file couldn't be read because it's empty"
+msgstr ""
+
+msgid ""
+"Unknown file format. Input file must have .stl, .obj, .amf(.xml) extension."
 msgstr ""
 
 msgid "Unknown file format. Input file must have .3mf or .zip.amf extension."
@@ -14472,13 +14875,22 @@ msgstr ""
 msgid "Max Volumetric Speed"
 msgstr ""
 
+msgid "(LAN)"
+msgstr "(LAN)"
+
+msgid "Online"
+msgstr "オンライン"
+
+msgid "Busy"
+msgstr "ビジー状態"
+
 #, c-format, boost-format
 msgid ""
 "Please input valid values:\n"
 "Start value: >= %.1f\n"
 "End value: <= %.1f\n"
 "End value: > Start value\n"
-"Value step: >= %.3f)"
+"Value step: >= %.3f"
 msgstr ""
 
 msgid "The name cannot be empty."
@@ -14527,7 +14939,7 @@ msgstr ""
 msgid "The failed test result has been dropped."
 msgstr ""
 
-msgid "Flow Dynamics Calibration result has been saved to the printer"
+msgid "Flow Dynamics Calibration result has been saved to the printer."
 msgstr ""
 
 #, c-format, boost-format
@@ -14549,10 +14961,10 @@ msgstr ""
 msgid "Please select at least one filament for calibration"
 msgstr ""
 
-msgid "Flow rate calibration result has been saved to preset"
+msgid "Flow rate calibration result has been saved to preset."
 msgstr ""
 
-msgid "Max volumetric speed calibration result has been saved to preset"
+msgid "Max volumetric speed calibration result has been saved to preset."
 msgstr ""
 
 msgid "When do you need Flow Dynamics Calibration"
@@ -14616,12 +15028,12 @@ msgid ""
 "After using Flow Dynamics Calibration, there might still be some extrusion "
 "issues, such as:\n"
 "1. Over-Extrusion: Excess material on your printed object, forming blobs or "
-"zits, or the layers seem thicker than expected and not uniform.\n"
+"zits, or the layers seem thicker than expected and not uniform\n"
 "2. Under-Extrusion: Very thin layers, weak infill strength, or gaps in the "
-"top layer of the model, even when printing slowly.\n"
-"3. Poor Surface Quality: The surface of your prints seems rough or uneven.\n"
+"top layer of the model, even when printing slowly\n"
+"3. Poor Surface Quality: The surface of your prints seems rough or uneven\n"
 "4. Weak Structural Integrity: Prints break easily or don't seem as sturdy as "
-"they should be."
+"they should be"
 msgstr ""
 
 msgid ""
@@ -14686,9 +15098,6 @@ msgid ""
 "the Name"
 msgstr ""
 
-msgid "Failed"
-msgstr "失敗"
-
 msgid "Please enter the name you want to save to printer."
 msgstr ""
 
@@ -14749,9 +15158,6 @@ msgstr ""
 msgid "flow ratio : %s "
 msgstr ""
 
-msgid "Please choose a block with smoothest top surface"
-msgstr ""
-
 msgid "Please choose a block with smoothest top surface."
 msgstr ""
 
@@ -14807,6 +15213,12 @@ msgid "%s is not compatible with %s"
 msgstr ""
 
 msgid "TPU is not supported for Flow Dynamics Auto-Calibration."
+msgstr ""
+
+msgid ""
+"Cannot print multiple filaments which have large difference of temperature "
+"together. Otherwise, the extruder and nozzle may be blocked or damaged "
+"during printing"
 msgstr ""
 
 msgid "Connecting to printer"
@@ -14899,14 +15311,14 @@ msgstr ""
 msgid "PA Calibration"
 msgstr "PAキャリブレーション"
 
+msgid "Extruder type"
+msgstr "押出機タイプ"
+
 msgid "DDE"
 msgstr "ダイレクトドライブ"
 
 msgid "Bowden"
 msgstr "ボーデン"
-
-msgid "Extruder type"
-msgstr "押出機タイプ"
 
 msgid "PA Tower"
 msgstr ""
@@ -14945,10 +15357,13 @@ msgid ""
 "Please input valid values:\n"
 "Start PA: >= 0.0\n"
 "End PA: > Start PA\n"
-"PA step: >= 0.001)"
+"PA step: >= 0.001"
 msgstr ""
 
 msgid "Temperature calibration"
+msgstr ""
+
+msgid "Filament type"
 msgstr ""
 
 msgid "PLA"
@@ -14972,9 +15387,6 @@ msgstr "PA-CF"
 msgid "PET-CF"
 msgstr "PET-CF"
 
-msgid "Filament type"
-msgstr ""
-
 msgid "Start temp: "
 msgstr ""
 
@@ -14988,7 +15400,7 @@ msgid ""
 "Please input valid values:\n"
 "Start temp: <= 350\n"
 "End temp: >= 170\n"
-"Start temp > End temp + 5)"
+"Start temp > End temp + 5"
 msgstr ""
 
 msgid "Max volumetric speed test"
@@ -15000,14 +15412,11 @@ msgstr ""
 msgid "End volumetric speed: "
 msgstr ""
 
-msgid "step: "
-msgstr ""
-
 msgid ""
 "Please input valid values:\n"
-"start > 0 \n"
+"start > 0\n"
 "step >= 0\n"
-"end > start + step)"
+"end > start + step"
 msgstr ""
 
 msgid "VFA test"
@@ -15021,9 +15430,9 @@ msgstr ""
 
 msgid ""
 "Please input valid values:\n"
-"start > 10 \n"
+"start > 10\n"
 "step >= 0\n"
-"end > start + step)"
+"end > start + step"
 msgstr ""
 
 msgid "Start retraction length: "
@@ -15032,8 +15441,83 @@ msgstr ""
 msgid "End retraction length: "
 msgstr ""
 
-msgid "mm/mm"
-msgstr "mm/mm"
+msgid "Input shaping Frequency test"
+msgstr ""
+
+msgid "Test model"
+msgstr ""
+
+msgid "Ringing Tower"
+msgstr ""
+
+msgid "Fast Tower"
+msgstr ""
+
+msgid "Start / End"
+msgstr ""
+
+msgid "Frequency settings"
+msgstr ""
+
+msgid "Damp: "
+msgstr ""
+
+msgid ""
+"Recommended: Set Damp to 0.\n"
+"This will use the printer's default or the last saved value."
+msgstr ""
+
+msgid ""
+"Please input valid values:\n"
+"(0 < FreqStart < FreqEnd < 500)"
+msgstr ""
+
+msgid "Please input a valid damping factor (0 < Damping/zeta factor <= 1)"
+msgstr ""
+
+msgid "Input shaping Damp test"
+msgstr ""
+
+msgid "Frequency"
+msgstr ""
+
+msgid "Damp"
+msgstr ""
+
+msgid "Note: Use previously calculated frequencies."
+msgstr ""
+
+msgid ""
+"Please input valid values:\n"
+"(0 < Freq < 500)"
+msgstr ""
+
+msgid ""
+"Please input a valid damping factor (0 <= DampingStart < DampingEnd <= 1)"
+msgstr ""
+
+msgid "Junction Deviation test"
+msgstr ""
+
+msgid "Start junction deviation: "
+msgstr ""
+
+msgid "End junction deviation: "
+msgstr ""
+
+msgid "Junction Deviation settings"
+msgstr ""
+
+msgid "Note: Lower values = sharper corners but slower speeds"
+msgstr ""
+
+msgid ""
+"Please input valid values:\n"
+"(0 <= Junction Deviation < 1)"
+msgstr ""
+
+msgid "NOTE: High values may cause Layer shift"
+msgstr ""
 
 msgid "Send G-code to printer host"
 msgstr "プリンターサーバーにGコードを送信"
@@ -15088,7 +15572,7 @@ msgstr ""
 msgid "Uploading"
 msgstr "アップロード中"
 
-msgid "Cancelling"
+msgid "Canceling"
 msgstr "キャンセル中"
 
 msgid "Error uploading to print host"
@@ -15331,13 +15815,7 @@ msgstr ""
 msgid "Hot Bed STL"
 msgstr ""
 
-msgid "Load stl"
-msgstr ""
-
 msgid "Hot Bed SVG"
-msgstr ""
-
-msgid "Load svg"
 msgstr ""
 
 msgid "Max Print Height"
@@ -15372,9 +15850,6 @@ msgid "Deselect All"
 msgstr ""
 
 msgid "Process Preset Template"
-msgstr ""
-
-msgid "Back Page 1"
 msgstr ""
 
 msgid ""
@@ -15514,6 +15989,13 @@ msgid ""
 "creation."
 msgstr ""
 
+#, c-format, boost-format
+msgid ""
+"The file: %s \n"
+"may have been opened by another program. \n"
+"Please close it and try again."
+msgstr ""
+
 msgid ""
 "Printer and all the filament&&process presets that belongs to the printer.\n"
 "Can be shared with others."
@@ -15579,6 +16061,12 @@ msgstr[0] ""
 msgid "Delete Preset"
 msgstr ""
 
+msgid ""
+"Are you sure to delete the selected preset?\n"
+"If the preset corresponds to a filament currently in use on your printer, "
+"please reset the filament information for that slot."
+msgstr ""
+
 msgid "Are you sure to delete the selected preset?"
 msgstr ""
 
@@ -15587,9 +16075,6 @@ msgstr ""
 
 msgid "+ Add Preset"
 msgstr ""
-
-msgid "Delete Filament"
-msgstr "フィラメントを削除"
 
 msgid ""
 "All the filament presets belong to this filament would be deleted.\n"
@@ -15627,8 +16112,11 @@ msgstr ""
 msgid "Daily Tips"
 msgstr "今日のヒント"
 
+msgid "BigTraffic"
+msgstr ""
+
 #, c-format, boost-format
-msgid "nozzle memorized: %.1f %s"
+msgid "nozzle in preset: %s %s"
 msgstr ""
 
 msgid ""
@@ -15668,9 +16156,6 @@ msgstr "成功!"
 
 msgid "Are you sure to log out?"
 msgstr "本当にログアウトしますか？"
-
-msgid "Refresh Printers"
-msgstr ""
 
 msgid "View print host webui in Device tab"
 msgstr ""
@@ -15857,7 +16342,7 @@ msgstr ""
 msgid ""
 "Compared with the default profile of a 0.2 mm nozzle, it has a smaller layer "
 "height. This results in almost invisible layer lines and higher print "
-"quality but shorter print time."
+"quality but longer print time."
 msgstr ""
 
 msgid ""
@@ -15869,8 +16354,8 @@ msgstr ""
 
 msgid ""
 "Compared with the default profile of a 0.2 mm nozzle, it has a smaller layer "
-"height. This results in minimal layer lines and higher print quality, but "
-"shorter print time."
+"height. This results in minimal layer lines and higher print quality but "
+"longer print time."
 msgstr ""
 
 msgid ""
@@ -15971,22 +16456,19 @@ msgstr ""
 
 msgid ""
 "It has a very big layer height. This results in very apparent layer lines, "
-"low print quality and general print time."
+"low print quality and shorter print time."
 msgstr ""
 
 msgid ""
 "Compared with the default profile of a 0.8 mm nozzle, it has a bigger layer "
 "height. This results in very apparent layer lines and much lower print "
-"quality but shorter print time in some cases."
+"quality, but shorter print time in some cases."
 msgstr ""
-"0.8mmノズルのデフォルト・プロファイルと比較すると、レイヤーの高さが大きくなっ"
-"ています。その結果、レイヤーラインが非常に目立ち、印刷品質が大幅に低下します"
-"が、場合によっては印刷時間が短縮されます。"
 
 msgid ""
 "Compared with the default profile of a 0.8 mm nozzle, it has a much bigger "
 "layer height. This results in extremely apparent layer lines and much lower "
-"print quality but much shorter print time in some cases."
+"print quality, but much shorter print time in some cases."
 msgstr ""
 
 msgid ""
@@ -15998,7 +16480,7 @@ msgstr ""
 msgid ""
 "Compared with the default profile of a 0.8 mm nozzle, it has a smaller layer "
 "height. This results in less but still apparent layer lines and slightly "
-"higher print quality, but longer print time in some cases."
+"higher print quality but longer print time in some cases."
 msgstr ""
 
 msgid "Connected to Obico successfully!"
@@ -16022,10 +16504,10 @@ msgstr ""
 msgid "SimplyPrint account not linked. Go to Connect options to set it up."
 msgstr ""
 
-msgid "Connection to Flashforge is working correctly."
+msgid "Serial connection to Flashforge is working correctly."
 msgstr ""
 
-msgid "Could not connect to Flashforge"
+msgid "Could not connect to Flashforge via serial"
 msgstr ""
 
 msgid "The provided state is not correct."
@@ -16037,7 +16519,7 @@ msgstr ""
 msgid "Something unexpected happened when trying to log in, please try again."
 msgstr ""
 
-msgid "User canceled."
+msgid "User cancelled."
 msgstr ""
 
 msgid "Head diameter"
@@ -16064,6 +16546,9 @@ msgstr "ブリムを追加"
 msgid "Delete a brim ear"
 msgstr "ブリムを削除"
 
+msgid "Adjust head diameter"
+msgstr ""
+
 msgid "Adjust section view"
 msgstr "断面を調整"
 
@@ -16073,8 +16558,8 @@ msgid ""
 msgstr ""
 "警告: ブリムタイプが「ペイント」に設定されていないため、効果を持ちません。"
 
-msgid "Set the brim type to \"painted\""
-msgstr "ブリムタイプを「ペイント」に設定"
+msgid "Set the brim type of this object to \"painted\""
+msgstr ""
 
 msgid " invalid brim ears"
 msgstr "不適切なブリム"
@@ -16149,7 +16634,7 @@ msgstr ""
 msgid ""
 "How to use keyboard shortcuts\n"
 "Did you know that Orca Slicer offers a wide range of keyboard shortcuts and "
-"3D scene operations."
+"3D scene operations?"
 msgstr ""
 
 #: resources/data/hints.ini: [hint:Reverse on odd]
@@ -16187,7 +16672,7 @@ msgstr ""
 #: resources/data/hints.ini: [hint:Auto-Arrange]
 msgid ""
 "Auto-Arrange\n"
-"Did you know that you can auto-arrange all objects in your project?"
+"Did you know that you can auto-arrange all the objects in your project?"
 msgstr ""
 "自動レイアウト\n"
 "自動レイアウトでプレートを最大限利用できます。"
@@ -16196,7 +16681,7 @@ msgstr ""
 msgid ""
 "Auto-Orient\n"
 "Did you know that you can rotate objects to an optimal orientation for "
-"printing by a simple click?"
+"printing with a simple click?"
 msgstr ""
 "自動向き調整\n"
 "自動向き調整で最適な向きをワンクリックで実現できます。"
@@ -16353,7 +16838,7 @@ msgstr ""
 msgid ""
 "Set parameters for multiple objects\n"
 "Did you know that you can set slicing parameters for all selected objects at "
-"one time?"
+"once?"
 msgstr ""
 "オブジェクトのパラメータを設定\n"
 "複数のオブジェクトを一回で設定できます"
@@ -16369,8 +16854,8 @@ msgstr ""
 #: resources/data/hints.ini: [hint:Flush into support/objects/infill]
 msgid ""
 "Flush into support/objects/infill\n"
-"Did you know that you can save the wasted filament by flushing them into "
-"support/objects/infill during filament change?"
+"Did you know that you can save wasted filament by flushing it into support/"
+"objects/infill during filament change?"
 msgstr ""
 "サポート/オブジェクト/インフィルにフラッシュ\n"
 "サポート、オブジェクトやインフィルどちらにもフラッシュでき、廃料の節約や、造"
@@ -16385,13 +16870,14 @@ msgstr ""
 "強度の向上\n"
 "壁面層数やインフィルの充填密度を増やして造形強度を向上できます。"
 
-#: resources/data/hints.ini: [hint:When need to print with the printer door
-#: opened]
+#: resources/data/hints.ini: [hint:When do you need to print with the printer
+#: door opened]
+#, fuzzy
 msgid ""
-"When need to print with the printer door opened\n"
+"When do you need to print with the printer door opened?\n"
 "Did you know that opening the printer door can reduce the probability of "
 "extruder/hotend clogging when printing lower temperature filament with a "
-"higher enclosure temperature. More info about this in the Wiki."
+"higher enclosure temperature? More info about this in the Wiki."
 msgstr ""
 "プリンターのドアを開けたまま印刷する必要があるのはどんなときですか？\n"
 "エンクロージャーの温度が高い状態で低温のフィラメントをプリントする場合、プリ"
@@ -16403,11 +16889,215 @@ msgid ""
 "Avoid warping\n"
 "Did you know that when printing materials that are prone to warping such as "
 "ABS, appropriately increasing the heatbed temperature can reduce the "
-"probability of warping."
+"probability of warping?"
 msgstr ""
 "反りを避ける\n"
 "ABSのような反りやすい素材を印刷する場合、ヒートベッドの温度を適切に上げること"
 "で、反りが発生する確率を下げることができることをご存知ですか？"
+
+#~ msgid "Set Position"
+#~ msgstr "位置を設定"
+
+#~ msgid "%"
+#~ msgstr "%"
+
+#, boost-format
+#~ msgid "%1%"
+#~ msgstr "%1%"
+
+#~ msgid "Right click the icon to fix model object"
+#~ msgstr "右クリックしオブジェクトを修復します"
+
+#~ msgid "The target object contains only one part and cannot be split."
+#~ msgstr "オブジェクトは一つだけのパーツが入っており、分割できません。"
+
+#~ msgid "?"
+#~ msgstr "?"
+
+#~ msgid "/"
+#~ msgstr "/"
+
+#~ msgid "mm³"
+#~ msgstr "mm³"
+
+#~ msgid "Color Scheme"
+#~ msgstr "配色スキーム"
+
+#~ msgid "Percent"
+#~ msgstr "％"
+
+#~ msgid "Used filament"
+#~ msgstr "フィラメント使用量"
+
+#~ msgid "720p"
+#~ msgstr "720p"
+
+#~ msgid "1080p"
+#~ msgstr "1080p"
+
+#~ msgid "0"
+#~ msgstr "0"
+
+#~ msgid "SD Card"
+#~ msgstr "SDカード"
+
+#~ msgid "100%"
+#~ msgstr "100％"
+
+#~ msgid "No SD Card"
+#~ msgstr "SDカードなし"
+
+#~ msgid "SD Card Abnormal"
+#~ msgstr "SDカードに異常があります。"
+
+#, c-format, boost-format
+#~ msgid "Ejecting of device %s(%s) has failed."
+#~ msgstr "デバイス %s(%s) の取出しが失敗しました"
+
+#~ msgid "mm/s²"
+#~ msgstr "mm/s²"
+
+#~ msgid "mm/s"
+#~ msgstr "mm/s"
+
+#~ msgid "Invalid number"
+#~ msgstr "無効な数字"
+
+#~ msgid "Publish was canceled"
+#~ msgstr "公開は取り消しました"
+
+#~ msgid "My Device"
+#~ msgstr "私のデバイス"
+
+#~ msgid "Other Device"
+#~ msgstr "その他のデバイス"
+
+#~ msgid "Can't find my devices?"
+#~ msgstr "デバイスが見つからない？"
+
+#~ msgid "Modifying the device name"
+#~ msgstr "デバイス名を変更"
+
+#~ msgid "Bind with Access Code"
+#~ msgstr "アクセスコードと紐付け"
+
+#~ msgid "Ramming settings"
+#~ msgstr "ラミング設定"
+
+#~ msgid "Profile dependencies"
+#~ msgstr "プロファイルの依存関係"
+
+#~ msgid "the Configuration package is incompatible with the current APP."
+#~ msgstr "構成パッケージは、このバージョンのOrca Slicerに適用できません"
+
+#~ msgid "Total ramming time"
+#~ msgstr "トータルラミング時間"
+
+#~ msgid "s"
+#~ msgstr "s"
+
+#~ msgid "Total rammed volume"
+#~ msgstr "合計ラミング容積"
+
+#~ msgid "Ramming line width"
+#~ msgstr "ラミング線幅"
+
+#~ msgid "Ramming line spacing"
+#~ msgstr "ラミング線間距離"
+
+#~ msgid "Shift+R"
+#~ msgstr "Shift+R"
+
+#~ msgid "°C"
+#~ msgstr "°C"
+
+#~ msgid "Compatible machine"
+#~ msgstr "対応機種"
+
+#~ msgid "Compatible machine condition"
+#~ msgstr "対応機種条件"
+
+#~ msgid "Compatible process profiles condition"
+#~ msgstr "互換性のあるプロセスプロファイル条件"
+
+#~ msgid "Default filament color"
+#~ msgstr "フィラメントのデフォルト色"
+
+#~ msgid "mm³/s"
+#~ msgstr "mm³/s"
+
+#~ msgid "g/cm³"
+#~ msgstr "g/cm³"
+
+#~ msgid "Print speed of ironing lines."
+#~ msgstr "アイロン時の造形速度です。"
+
+#~ msgid ""
+#~ "The highest printable layer height for the extruder. Used to limit the "
+#~ "maximum layer height when adaptive layer height is enabled."
+#~ msgstr ""
+#~ "最大積層ピッチ：この値は「アダプティブ積層ピッチ」が有効時に積層ピッチの最"
+#~ "大値です"
+
+#~ msgid "mm³/s²"
+#~ msgstr "mm³/s²"
+
+#~ msgid ""
+#~ "The lowest printable layer height for the extruder. Used to limit the "
+#~ "minimum layer height when adaptive layer height is enabled."
+#~ msgstr ""
+#~ "最小積層ピッチ：この値は「アダプティブ積層ピッチ」が有効時に積層ピッチの最"
+#~ "小値です"
+
+#~ msgid "mm²"
+#~ msgstr "mm²"
+
+#~ msgid ""
+#~ "Some amount of material in extruder is pulled back to avoid ooze during "
+#~ "long travel. Set zero to disable retraction"
+#~ msgstr ""
+#~ "ノズルが長い距離で移動する時に、リトラクションの量です。値が0の場合、リト"
+#~ "ラクションが無効になります。"
+
+#~ msgid "Speed of retractions."
+#~ msgstr "リトラクションの速度です。"
+
+#~ msgid ""
+#~ "Speed for reloading filament into extruder. Zero means same speed of "
+#~ "retraction."
+#~ msgstr ""
+#~ "リトラクション後フィラメントをロードする時の速度です、値が0の場合、リトラ"
+#~ "クションの速度と同じくなります。"
+
+#~ msgid "Spacing of interface lines. Zero means solid interface."
+#~ msgstr "接触面を造形時に線の距離です。0はソリッド接触面です。"
+
+#, fuzzy
+#~ msgid ""
+#~ "Minimum thickness of thin features. Model features that are thinner than "
+#~ "this value will not be printed, while features thicker than this value "
+#~ "will be widened to the minimum wall width. It's expressed as a percentage "
+#~ "over nozzle diameter."
+#~ msgstr ""
+#~ "小部分の厚さ下限。モデルに厚さがこの値以下になる部分を造形しません。"
+
+#~ msgid "mm/mm"
+#~ msgstr "mm/mm"
+
+#~ msgid "Delete Filament"
+#~ msgstr "フィラメントを削除"
+
+#~ msgid ""
+#~ "Compared with the default profile of a 0.8 mm nozzle, it has a bigger "
+#~ "layer height. This results in very apparent layer lines and much lower "
+#~ "print quality but shorter print time in some cases."
+#~ msgstr ""
+#~ "0.8mmノズルのデフォルト・プロファイルと比較すると、レイヤーの高さが大きく"
+#~ "なっています。その結果、レイヤーラインが非常に目立ち、印刷品質が大幅に低下"
+#~ "しますが、場合によっては印刷時間が短縮されます。"
+
+#~ msgid "Set the brim type to \"painted\""
+#~ msgstr "ブリムタイプを「ペイント」に設定"
 
 #~ msgid ""
 #~ "We have added an experimental style \"Tree Slim\" that features smaller "
@@ -16559,13 +17249,13 @@ msgstr ""
 #~ msgid "Speed of bridge and completely overhang wall"
 #~ msgstr "ブリッジを造形する時に速度です。"
 
-#~ msgid "Time to load new filament when switch filament. For statistics only"
+#~ msgid "Time to load new filament when switch filament. For statistics only."
 #~ msgstr ""
 #~ "フィラメントを入れ替える時に、フィラメントをロードする時間です、統計目的に"
 #~ "使用されています。"
 
 #~ msgid ""
-#~ "Time to unload old filament when switch filament. For statistics only"
+#~ "Time to unload old filament when switch filament. For statistics only."
 #~ msgstr ""
 #~ "フィラメントを入れ替える時に、フィラメントをアンロードする時間です、統計目"
 #~ "的に使用されています。"
@@ -16671,8 +17361,7 @@ msgstr ""
 #~ msgid "Initialize failed (No Camera Device)!"
 #~ msgstr "初期化失敗 (カメラ無し)"
 
-#~ msgid ""
-#~ "Printer is busy downloading, please wait for the download to finish."
+#~ msgid "Printer is busy downloading, please wait for the download to finish."
 #~ msgstr "プリンターがダウンロード中、完了までお待ちください"
 
 #~ msgid "Initialize failed (Not accessible in LAN-only mode)!"
@@ -16925,7 +17614,7 @@ msgstr ""
 #~ msgid ""
 #~ "Bed temperature of other layer is lower than bed temperature of initial "
 #~ "layer for more than %d degrees Celsius.\n"
-#~ "This may cause model broken free from build plate during printing"
+#~ "This may cause model broken free from build plate during printing."
 #~ msgstr ""
 #~ "ベッド温度が1層目温度より %d ℃以上低いです。造形中プレートより離脱する可能"
 #~ "性があります"
