@@ -138,8 +138,8 @@ endif (MINGW)
 
 if (NOT WIN32 AND NOT APPLE)
     # Binary name on unix like systems (Linux, Unix)
-    set_target_properties(OrcaSlicer PROPERTIES OUTPUT_NAME "orca-slicer")
-    set(SLIC3R_APP_CMD "orca-slicer")
+    set_target_properties(IdeaFormer PROPERTIES OUTPUT_NAME "IdeaFormer")
+    set(SLIC3R_APP_CMD "IdeaFormer")
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/unix/build_linux_image.sh.in ${CMAKE_CURRENT_BINARY_DIR}/build_linux_image.sh USE_SOURCE_PERMISSIONS @ONLY)
 endif ()
 
@@ -185,15 +185,15 @@ if (WIN32)
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -municode")
     endif()
 
-    add_executable(ideaFormer_app_gui WIN32 OrcaSlicer_app_msvc.cpp ${CMAKE_CURRENT_BINARY_DIR}/OrcaSlicer.rc)
+    add_executable(IdeaFormer_app_gui WIN32 OrcaSlicer_app_msvc.cpp ${CMAKE_CURRENT_BINARY_DIR}/OrcaSlicer.rc)
     # Generate debug symbols even in release mode.
     if(MSVC)
-        target_link_options(ideaFormer_app_gui PUBLIC "$<$<CONFIG:RELEASE>:/DEBUG>")
+        target_link_options(IdeaFormer_app_gui PUBLIC "$<$<CONFIG:RELEASE>:/DEBUG>")
     endif()
-    target_compile_definitions(ideaFormer_app_gui PRIVATE -DSLIC3R_WRAPPER_NOCONSOLE)
-    add_dependencies(ideaFormer_app_gui OrcaSlicer copy_resources_to_build)
-    set_target_properties(ideaFormer_app_gui PROPERTIES OUTPUT_NAME "ideaformer-slicer")
-    target_link_libraries(ideaFormer_app_gui PRIVATE 
+    target_compile_definitions(IdeaFormer_app_gui PRIVATE -DSLIC3R_WRAPPER_NOCONSOLE)
+    add_dependencies(IdeaFormer_app_gui OrcaSlicer copy_resources_to_build)
+    set_target_properties(IdeaFormer_app_gui PROPERTIES OUTPUT_NAME "ideaformer-slicer")
+    target_link_libraries(IdeaFormer_app_gui PRIVATE 
         OrcaSlicer
         libslic3r_gui
         ${wxWidgets_LIBRARIES}
@@ -250,13 +250,13 @@ if (WIN32)
 else ()
     if (APPLE AND NOT CMAKE_MACOSX_BUNDLE)
         # On OSX, the name of the binary matches the name of the Application.
-        add_custom_command(TARGET OrcaSlicer POST_BUILD
-            COMMAND ln -sf OrcaSlicer orca-slicer
-            WORKING_DIRECTORY "$<TARGET_FILE_DIR:OrcaSlicer>"
+        add_custom_command(TARGET IdeaFormer POST_BUILD
+            COMMAND ln -sf IdeaFormer ideaformer-slicer
+            WORKING_DIRECTORY "$<TARGET_FILE_DIR:IdeaFormer>"
             VERBATIM)
     else ()
-        add_custom_command(TARGET OrcaSlicer POST_BUILD
-            WORKING_DIRECTORY "$<TARGET_FILE_DIR:OrcaSlicer>"
+        add_custom_command(TARGET IdeaFormer POST_BUILD
+            WORKING_DIRECTORY "$<TARGET_FILE_DIR:IdeaFormer>"
             VERBATIM)
     endif ()
     if (XCODE)
@@ -277,7 +277,7 @@ else ()
         set(MACOSX_BUNDLE_SHORT_VERSION_STRING ${SoftFever_VERSION})
         set(MACOSX_BUNDLE_COPYRIGHT "Copyright(C) 2022-2024 Li Jiang All Rights Reserved")
     endif()
-    add_custom_command(TARGET OrcaSlicer POST_BUILD
+    add_custom_command(TARGET IdeaFormer POST_BUILD
         COMMAND ln -sfn "${SLIC3R_BUILD_RESOURCES_DIR}" "${BIN_RESOURCES_DIR}"
         COMMENT "Symlinking the resources directory from build tree"
         VERBATIM)
@@ -299,9 +299,9 @@ message(STATUS "CMAKE_CURRENT_BINARY_DIR: ${CMAKE_CURRENT_BINARY_DIR}")
 if (WIN32)
     install(TARGETS OrcaSlicer RUNTIME DESTINATION ".")
     if (MSVC)
-        install(TARGETS ideaFormer_app_gui RUNTIME DESTINATION ".")
+        install(TARGETS IdeaFormer_app_gui RUNTIME DESTINATION ".")
     endif ()
     install(FILES ${output_dlls_${build_type}} DESTINATION ".")
 else ()
-    install(TARGETS OrcaSlicer RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" BUNDLE DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(TARGETS IdeaFormer RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" BUNDLE DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif ()

@@ -79,17 +79,17 @@ project(OrcaSlicer)
 
 # add cmake_prefix_path to include deps and set install prefix based on build type
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    message(STATUS "Debug build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbg/OrcaSlicer_dep/usr/local")
-    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbg/OrcaSlicer_dep/usr/local)
-    set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/build-dbg/ideaformer)
+    message(STATUS "Debug build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-Debug/OrcaSlicer_dep/usr/local")
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-Debug/OrcaSlicer_dep/usr/local)
+    set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/build-Debug/ideaformer)
 elseif(CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
-    message(STATUS "RelWithDebInfo build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbginfo/OrcaSlicer_dep/usr/local")
-    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-dbginfo/OrcaSlicer_dep/usr/local)
-    set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/build-dbginfo/ideaformer)
+    message(STATUS "RelWithDebInfo build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-RelWithDebInfo/OrcaSlicer_dep/usr/local")
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-RelWithDebInfo/OrcaSlicer_dep/usr/local)
+    set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/build-RelWithDebInfo/ideaformer)
 else()
-    message(STATUS "Release build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build/OrcaSlicer_dep/usr/local")
-    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build/OrcaSlicer_dep/usr/local)
-    set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/build/ideaformer)
+    message(STATUS "Release build with build prefix ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-Release/OrcaSlicer_dep/usr/local")
+    set(CMAKE_PREFIX_PATH ${CMAKE_CURRENT_BINARY_DIR}/../deps/build-Release/OrcaSlicer_dep/usr/local)
+    set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/build-Release/ideaformer)
 endif()
 
 message(STATUS "CMAKE_INSTALL_PREFIX set to: ${CMAKE_INSTALL_PREFIX}")
@@ -851,7 +851,7 @@ endfunction()
 
 # libslic3r, OrcaSlicer GUI and the OrcaSlicer executable.
 add_subdirectory(src)
-set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT OrcaSlicer_app_gui)
+set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT IdeaFormer_app_gui)
 
 add_dependencies(gettext_make_pot hintsToPot)
 
@@ -871,7 +871,7 @@ if(SLIC3R_BUILD_TESTS)
 endif()
 
 if (NOT WIN32 AND NOT APPLE)
-    set(SLIC3R_APP_CMD "orca-slicer")
+    set(SLIC3R_APP_CMD "IdeaFormer")
     configure_file(${LIBDIR}/platform/unix/build_appimage.sh.in ${CMAKE_CURRENT_BINARY_DIR}/build_appimage.sh USE_SOURCE_PERMISSIONS @ONLY)
 endif()
 
@@ -968,17 +968,17 @@ set (CPACK_PACKAGE_INSTALL_DIRECTORY ${CPACK_PACKAGE_NAME})
 set (CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/resources/images\\\\OrcaSlicer.ico")
 set (CPACK_NSIS_MUI_ICON "${CPACK_PACKAGE_ICON}")
 set (CPACK_NSIS_MUI_UNIICON "${CPACK_PACKAGE_ICON}")
-set (CPACK_NSIS_INSTALLED_ICON_NAME  "$INSTDIR\\\\ideaformer-slicer.exe")
+set (CPACK_NSIS_INSTALLED_ICON_NAME  "$INSTDIR\\\\ideaformer.exe")
 set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS "
-    CreateShortCut \\\"$DESKTOP\\\\ideaFormer.lnk\\\" \\\"$INSTDIR\\\\ideaformer-slicer.exe\\\"
+    CreateShortCut \\\"$DESKTOP\\\\ideaFormer.lnk\\\" \\\"$INSTDIR\\\\ideaformer.exe\\\"
 ")
 set (CPACK_PACKAGE_CHECKSUM SHA256)
-set (CPACK_PACKAGE_INSTALL_REGISTRY_KEY "ideaformer-slicer")
+set (CPACK_PACKAGE_INSTALL_REGISTRY_KEY "ideaformer")
 set (CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
 set (CPACK_NSIS_EXECUTABLES_DIRECTORY ".")
 # set (CPACK_NSIS_MODIFY_PATH "ON")
-set(CPACK_PACKAGE_EXECUTABLES "ideaformer-slicer;OrcaSlicer")
-set(CPACK_CREATE_DESKTOP_LINKS "ideaformer-slicer")
+set(CPACK_PACKAGE_EXECUTABLES "ideaformer;IdeaFormer")
+set(CPACK_CREATE_DESKTOP_LINKS "ideaformer")
 set (CPACK_RESOURCE_FILE_LICENSE ${CMAKE_SOURCE_DIR}/LICENSE.txt) # must also include in install command
 
 set(CPACK_WIX_UPGRADE_GUID "058245e8-20e0-4a95-9ab7-1acfe17ad511")

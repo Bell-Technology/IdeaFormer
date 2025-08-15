@@ -21,14 +21,14 @@ if "%1"=="debuginfo" set debuginfo=ON
 if "%2"=="debuginfo" set debuginfo=ON
 if "%debug%"=="ON" (
     set build_type=Debug
-    set build_dir=build-dbg
+    set build_dir=build-Debug
 ) else (
     if "%debuginfo%"=="ON" (
         set build_type=RelWithDebInfo
-        set build_dir=build-dbginfo
+        set build_dir=build-RelWithDebInfo
     ) else (
         set build_type=Release
-        set build_dir=build
+        set build_dir=build-Release
     )
 )
 echo build type set to %build_type%
