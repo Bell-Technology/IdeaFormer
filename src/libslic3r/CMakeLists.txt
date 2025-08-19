@@ -34,6 +34,8 @@ set(lisbslic3r_sources
     Algorithm/RegionExpansion.hpp
     Algorithm/RegionExpansion.cpp
     AnyPtr.hpp
+    BeltPrinterHelper.cpp
+    BeltPrinterHelper.hpp
     BoundingBox.cpp
     BoundingBox.hpp
     BridgeDetector.cpp

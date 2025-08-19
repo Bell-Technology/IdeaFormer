@@ -11,6 +11,7 @@
 //BBS
 #include "ShortestPath.hpp"
 #include "libslic3r/Feature/Interlocking/InterlockingGenerator.hpp"
+#include "BeltPrinterHelper.hpp"
 
 //! macro used to mark string used at localization, return same string
 #define L(s) Slic3r::I18N::translate(s)
@@ -158,9 +159,28 @@ static std::vector<VolumeSlices> slice_volumes_inner(
     //const auto   extra_offset  = is_mm_painted ? 0.f : std::max(0.f, float(print_object_config.xy_contour_compensation.value));
     const auto   extra_offset = 0.f;
 
+    // BBS: Check for belt printer configuration
+    double gantry_angle = print_config.gantry_angle.value;
+    bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
+
     for (const ModelVolume *model_volume : model_volumes)
         if (model_volume_needs_slicing(*model_volume)) {
             MeshSlicingParamsEx params { params_base };
+            
+            // BBS: Apply belt printer transformation if needed
+            if (is_belt_printer) {
+                // All volume types (model parts, negative volumes, and parameter modifiers) 
+                // need the same belt printer transformation to work together correctly
+                Transform3d belt_trafo = BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
+                    gantry_angle, model_volume, object_trafo);
+                params.trafo = belt_trafo;
+                
+                BOOST_LOG_TRIVIAL(debug) << "Applied belt printer transformation to " 
+                                       << (model_volume->is_model_part() ? "model part" : 
+                                           model_volume->is_negative_volume() ? "negative volume" : "parameter modifier")
+                                       << " volume " << model_volume->id().id << " with gantry angle " << gantry_angle << "°";
+            }
+            
             if (! model_volume->is_negative_volume())
                 params.extra_offset = extra_offset;
             if (layer_ranges.size() == 1) {
@@ -792,6 +812,32 @@ void PrintObject::slice()
         return;
     //BBS: add flag to reload scene for shell rendering
     m_print->set_status(5, L("Slicing mesh"), PrintBase::SlicingStatus::RELOAD_SCENE);
+    
+    // BBS: Check for belt printer configuration and apply transformation if needed
+    double gantry_angle = 0.0;
+    bool is_belt_printer = false;
+    
+    // 尝试从打印配置中获取龙门角度
+    gantry_angle = m_print->config().gantry_angle.value;
+    is_belt_printer = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
+    
+    
+    // BBS: 针对带式打印机调整切片参数
+    SlicingParameters original_slicing_params;
+    bool slicing_params_modified = false;
+    
+    if (is_belt_printer) {
+        // 备份原始切片参数
+        original_slicing_params = m_slicing_params;
+        slicing_params_modified = true;
+        
+        // 获取针对带式打印机调整的切片参数
+        m_slicing_params = BeltPrinterHelper::get_belt_slicing_parameters(
+            original_slicing_params, gantry_angle, this->model_object());
+        
+        BOOST_LOG_TRIVIAL(info) << "Applied belt printer slicing parameters";
+    }
+    
     std::vector<coordf_t> layer_height_profile;
     this->update_layer_height_profile(*this->model_object(), m_slicing_params, layer_height_profile);
     m_print->throw_if_canceled();
@@ -835,8 +881,20 @@ void PrintObject::slice()
                 layer.backup_untyped_slices();
             }
         });
-    if (m_layers.empty())
+    if (m_layers.empty()) {
+        // BBS: 恢复原始切片参数（在异常情况下）
+        if (slicing_params_modified) {
+            m_slicing_params = original_slicing_params;
+            BOOST_LOG_TRIVIAL(warning) << "Restored original slicing parameters due to empty layers";
+        }
         throw Slic3r::SlicingError(L("No layers were detected. You might want to repair your STL file(s) or check their size or thickness and retry.\n"));
+    }
+
+    // BBS: 恢复原始切片参数（如果之前被修改过）
+    if (slicing_params_modified) {
+        m_slicing_params = original_slicing_params;
+        BOOST_LOG_TRIVIAL(info) << "Restored original slicing parameters after belt printer processing";
+    }
 
     // BBS
     this->set_done(posSlice);
