@@ -41,6 +41,11 @@ void GCodeWriter::apply_print_config(const PrintConfig &print_config)
     };
     m_max_jerk_z = print_config.machine_max_jerk_z.values.front();
     m_max_jerk_e = print_config.machine_max_jerk_e.values.front();
+
+    const ConfigOptionFloat* y_offset = print_config.option<ConfigOptionFloat>("y_offset");
+    if (y_offset != nullptr)
+        m_y_offset = y_offset->value;
+
 }
 
 void GCodeWriter::set_extruders(std::vector<unsigned int> extruder_ids)
@@ -494,6 +499,7 @@ std::string GCodeWriter::travel_to_xy(const Vec2d &point, const std::string &com
 
     this->set_current_position_clear(true);
     //BBS: take plate offset into consider
+    double debug = m_y_offset;
     Vec2d point_on_plate = { point(0) - m_x_offset, point(1) - m_y_offset };
     
     GCodeG1Formatter w;

@@ -4874,6 +4874,16 @@ void PrintConfigDef::init_fff_params()
     def->sidetext = "mm";	// milimeters, don't need translation
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("y_offset", coFloat);
+    def->label = L("Y offset");
+    def->tooltip = L("This value will be added (or subtracted) from all the Y coordinates "
+                   "in the output G-code. It is used to compensate for bad Y endstop position: "
+                   "for example, if your endstop zero actually leaves the nozzle 0.3mm far "
+                   "from the print bed, set this to -0.3 (or fix your endstop).");
+    def->sidetext = "mm";	// milimeters, don't need translation
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0));
     
     def = this->add("enable_support", coBool);
     //BBS: remove material behind support

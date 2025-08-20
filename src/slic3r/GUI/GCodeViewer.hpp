@@ -618,6 +618,7 @@ public:
             // see implementation of render() method
             Vec3f m_world_offset;
             float m_z_offset{ 0.5f };
+            float m_y_offset{ 0.5f };
             GCodeProcessorResult::MoveVertex m_curr_move;
             bool m_visible{ true };
             bool m_is_dark = false;
