@@ -4590,9 +4590,6 @@ std::string GCode::preamble()
         before the first layer change will raise the extruder from the correct
         initial Z instead of 0.  */
     m_writer.travel_to_z(m_config.z_offset.value);
-    // 添加 Z 轴移动指令
-    // gcode += "G0 Z" + std::to_string(m_config.z_offset.value) + " ; Move to Z offset\n";
-
     return gcode;
 }
 
