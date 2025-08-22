@@ -698,8 +698,10 @@ std::vector<SurfaceFill> group_fills(const Layer &layer, LockRegionParam &lock_p
                 } else if (surface.is_solid()) {
                     if (surface.is_top()) {
                         params.extrusion_role = erTopSolidInfill;
-                    } else if (surface.is_bottom()) {
+                    } else if (surface.is_bottom() /* || surface.is_imitated_bottom() */) {
                         params.extrusion_role = erBottomSurface;
+                    } else if (surface.is_imitated_bottom() /* || surface.is_imitated_bottom() */) {
+                        params.extrusion_role = erImitatedBottomSurface;
                     } else {
                         params.extrusion_role = erSolidInfill;
                     }

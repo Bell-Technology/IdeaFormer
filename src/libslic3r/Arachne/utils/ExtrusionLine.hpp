@@ -206,17 +206,30 @@ static inline Slic3r::ThickPolyline to_thick_polyline(const PathType &path)
 {
     assert(path.size() >= 2);
     Slic3r::ThickPolyline out;
-    out.points.emplace_back(path.front().x(), path.front().y());
-    out.width.emplace_back(path.front().z());
-    out.points.emplace_back(path[1].x(), path[1].y());
-    out.width.emplace_back(path[1].z());
-
-    auto it_prev = path.begin() + 1;
-    for (auto it = path.begin() + 2; it != path.end(); ++it) {
-        out.points.emplace_back(it->x(), it->y());
-        out.width.emplace_back(it_prev->z());
-        out.width.emplace_back(it->z());
-        it_prev = it;
+    if(path.size()>= 2)
+    {
+        out.points.emplace_back(path.front().x(), path.front().y());
+        out.width.emplace_back(path.front().z());
+        out.points.emplace_back(path[1].x(), path[1].y());
+        out.width.emplace_back(path[1].z());
+        auto a=    path.size();
+        auto it_prev = path.begin() + 1;
+        for (auto it = path.begin() + 2; it != path.end(); ++it) {
+            out.points.emplace_back(it->x(), it->y());
+            out.width.emplace_back(it_prev->z());
+            out.width.emplace_back(it->z());
+            // if(it != nullptr){
+            //     it_prev = it;
+    
+            // }
+            
+    
+            if (it != path.end()) {
+                it_prev = it;
+            }
+            // it_prev = it;
+    
+        }
     }
 
     return out;

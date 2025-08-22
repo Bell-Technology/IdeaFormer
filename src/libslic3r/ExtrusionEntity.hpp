@@ -25,6 +25,7 @@ enum ExtrusionRole : uint8_t {
     erInternalInfill,
     erSolidInfill,
     erTopSolidInfill,
+    erImitatedBottomSurface,
     erBottomSurface,
     erIroning,
     erBridgeInfill,
@@ -78,6 +79,7 @@ inline bool is_infill(ExtrusionRole role)
         || role == erSolidInfill
         || role == erTopSolidInfill
         || role == erBottomSurface
+        || role == erImitatedBottomSurface
         || role == erIroning;
 }
 
@@ -93,6 +95,7 @@ inline bool is_solid_infill(ExtrusionRole role)
         || role == erSolidInfill
         || role == erTopSolidInfill
         || role == erBottomSurface
+        || role == erImitatedBottomSurface
         || role == erIroning;
 }
 

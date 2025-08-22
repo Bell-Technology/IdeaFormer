@@ -97,6 +97,41 @@ static bool detect_steep_overhang(const PrintRegionConfig *config,
     return false;
 }
 
+Polylines extract_y0_segments(const Polygon& polygon) {
+    Polylines result;
+    Polyline current;
+    // 第一步：找到最小的 y 值
+    coord_t min_y = polygon.points[0].y();
+    // coord_t min_y = polygon.points.front().y();
+    for (const Point& pt : polygon.points) {
+        if (pt.y() < min_y) {
+            min_y = pt.y();
+        }
+    }
+
+    size_t n = polygon.points.size();
+    for (size_t i = 0; i < n; ++i) {
+        const Point& p1 = polygon.points[i];
+        const Point& p2 = polygon.points[(i + 1) % n]; // wrap around for closed polygon
+
+        if (p1.y() == 0 && p2.y() == 0) {
+            current.points.push_back(p1);
+            current.points.push_back(p2);
+            result.push_back(current);
+            current.points.clear();
+        }
+        if (p1.y() == min_y && p2.y() == min_y) {
+            current.points.push_back(p1);
+            current.points.push_back(p2);
+            result.push_back(current);
+            current.points.clear();
+        }
+    }
+
+    return result;
+
+}
+
 static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perimeter_generator, const PerimeterGeneratorLoops &loops, ThickPolylines &thin_walls,
     bool &steep_overhang_contour, bool &steep_overhang_hole)
 {
@@ -150,7 +185,24 @@ static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perime
         // Apply fuzzy skin if it is enabled for at least some part of the polygon.
         const Polygon polygon = apply_fuzzy_skin(loop.polygon, perimeter_generator, loop.depth, loop.is_contour);
 
+        
         ExtrusionPaths paths;
+        // perimeter_generator.isIdeaformer();
+        if(perimeter_generator.is_ideaformer) {
+
+            Polylines imitated_bottom_surface_polylines = extract_y0_segments(polygon);
+
+            if (imitated_bottom_surface_polylines.size() != 0)
+            {
+                Flow bottom_flow = perimeter_generator.overhang_flow;
+                bottom_flow.with_flow_ratio(perimeter_generator.config->bottom_solid_infill_flow_ratio);
+                extrusion_paths_append(paths, std::move(imitated_bottom_surface_polylines),
+                                       erImitatedBottomSurface, /* bottom_flow */ perimeter_generator.mm3_per_mm_overhang()*perimeter_generator.config->bottom_solid_infill_flow_ratio,
+                                       perimeter_generator.overhang_flow.width(),
+                                       perimeter_generator.overhang_flow.height() );
+            }
+            
+        }
         if (perimeter_generator.config->detect_overhang_wall && perimeter_generator.layer_id > perimeter_generator.object_config->raft_layers) {
             // detect overhanging/bridging perimeters
 
@@ -176,6 +228,7 @@ static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perime
             }
 
             Polylines remain_polines;
+            // Polylines imitated_bottom_surface_polylines = extract_y0_segments(polygon);
 
             Polygons lower_polygons_series_clipped = ClipperUtils::clip_clipper_polygons_with_subject_bbox(lower_polygons_series->back(), bbox);
 
@@ -203,6 +256,13 @@ static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perime
                                        perimeter_generator.overhang_flow.height());
             }
 
+            // if (remain_polines.size() != 0)
+            // {
+            //     extrusion_paths_append(paths, std::move(imitated_bottom_surface_polylines),
+            //                            erImitatedBottomSurface, perimeter_generator.mm3_per_mm_overhang()*print_config->bottom_solid_infill_flow_ratio,
+            //                            perimeter_generator.overhang_flow.width(),
+            //                            perimeter_generator.overhang_flow.height());
+            // }
             // Reapply the nearest point search for starting point.
             // We allow polyline reversal because Clipper may have randomly reversed polylines during clipping.
             if(paths.empty()) continue;
@@ -265,6 +325,89 @@ static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perime
         }
     }
     return out;
+}
+
+bool point_in_paths(const ClipperLib_Z::IntPoint& pt, const ClipperLib_Z::Paths& removePaths) {
+    for (const ClipperLib_Z::Path& path : removePaths) {
+        for (const ClipperLib_Z::IntPoint& rp : path) {
+            if (pt == rp) return true;
+        }
+    }
+    return false;
+}
+
+ClipperLib_Z::Paths remove_points_from_paths(const ClipperLib_Z::Paths& sourcePaths, const ClipperLib_Z::Paths& removePaths) {
+    ClipperLib_Z::Paths result;
+
+    for (const ClipperLib_Z::Path& path : sourcePaths) {
+        ClipperLib_Z::Path newPath;
+        for (const ClipperLib_Z::IntPoint& pt : path) {
+            if (!point_in_paths(pt, removePaths)) {
+                newPath.push_back(pt);
+            }
+        }
+        if (!newPath.empty()) {
+            result.push_back(newPath);
+        }
+    }
+
+    return result;
+}
+
+// bool is_near(const ClipperLib_Z::IntPoint& a, const ClipperLib_Z::IntPoint& b, int epsilon = 10) {
+//     return std::abs(a.x() - b.x()) <= epsilon && std::abs(a.y() - b.y()) <= epsilon;
+// }
+
+// bool path_is_near(const ClipperLib_Z::Path& a, const ClipperLib_Z::Path& b, int epsilon = 10) {
+//     int count = 0;
+//     for (const auto& pt_a : a) {
+//         for (const auto& pt_b : b) {
+//             if (is_near(pt_a, pt_b, epsilon)) {
+//                 ++count;
+//                 break;
+//             }
+//         }
+//     }
+//     return count >= a.size() * 0.8; // 80% 点接近则认为重合
+// }
+
+// ClipperLib_Z::Paths subtract_open_paths(const ClipperLib_Z::Paths& paths,
+//                                       const ClipperLib_Z::Paths& removePaths,
+//                                       int epsilon = 10) {
+//     ClipperLib_Z::Paths result;
+//     for (const auto& p : paths) {
+//         bool should_remove = false;
+//         for (const auto& r : removePaths) {
+//             if (path_is_near(p, r, epsilon)) {
+//                 should_remove = true;
+//                 break;
+//             }
+//         }
+//         if (!should_remove)
+//             result.push_back(p);
+//     }
+//     return result;
+// }
+
+ClipperLib_Z::Paths remove_y_zero_points(const ClipperLib_Z::Paths& input_paths,double Y) {
+    ClipperLib_Z::Paths result;
+    ClipperLib_Z::Path filtered;
+
+
+    auto de = input_paths.size();
+    for (const ClipperLib_Z::Path& path : input_paths) {
+        // ClipperLib_Z::Path filtered;
+        for (const ClipperLib_Z::IntPoint& pt : path) {
+            if (pt.y() != Y) {
+                filtered.push_back(pt);
+            }
+        }
+        if (!filtered.empty()) {
+            result.push_back(filtered);
+        }
+    }
+
+    return result;
 }
 
 static ClipperLib_Z::Paths clip_extrusion(const ClipperLib_Z::Path& subject, const ClipperLib_Z::Paths& clip, ClipperLib_Z::ClipType clipType)
@@ -374,6 +517,73 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
         apply_fuzzy_skin(extrusion, perimeter_generator, is_contour);
 
         ExtrusionPaths paths;
+        // // perimeter_generator.isIdeaformer();
+        // if(perimeter_generator.is_ideaformer) {
+
+        //     ClipperLib_Z::Path extrusion_path_debug;
+        //     extrusion_path_debug.reserve(extrusion->size());
+        //     // BoundingBox extrusion_path_bbox;
+        //     for (const Arachne::ExtrusionJunction &ej : extrusion->junctions) {
+        //         extrusion_path_debug.emplace_back(ej.p.x(), ej.p.y(), ej.w);
+        //         // extrusion_path_bbox.merge(Point(ej.p.x(), ej.p.y()));
+        //     }
+
+        //     // ClipperLib_Z::Path y0_path;
+        //     // for (const auto &pt : extrusion_path_debug) {
+        //     //     if (pt.Y == 0) {
+        //     //         y0_path.emplace_back(pt);
+        //     //     }
+        //     // }
+        //     ClipperLib_Z::Paths y0_segments;
+        //     ClipperLib_Z::Path current_segment;
+            
+        //     // coord_t min_y = polygon.points[0];
+        //     // coord_t min_y = polygon.points.front().y();
+        //     // auto min_y = extrusion_path_debug.front().y();
+        //     double min_y = std::numeric_limits<double>::max();
+        //     for (const auto& pt : extrusion_path_debug) {
+        //         if (pt.y() < min_y) {
+        //             min_y = pt.y();
+        //         }
+        //     }
+
+        //     for (const auto& pt : extrusion_path_debug) {
+        //         auto de = pt.y();
+        //         if (pt.y() == min_y) {
+        //             current_segment.emplace_back(pt);
+        //         } else {
+        //             if (!current_segment.empty()) {
+        //                 y0_segments.emplace_back(std::move(current_segment));
+        //                 current_segment.clear();
+        //             }
+        //         }
+        //         // if (pt.y() == 0) {
+        //         //     current_segment.emplace_back(pt);
+        //         // } else {
+        //         //     if (!current_segment.empty()) {
+        //         //         y0_segments.emplace_back(std::move(current_segment));
+        //         //         current_segment.clear();
+        //         //     }
+        //         // }
+        //     }
+        //     if (!current_segment.empty()) 
+        //     {
+        //         y0_segments.emplace_back(std::move(current_segment));
+        //     }
+        //     // Polylines imitated_bottom_surface_polylines = extract_y0_segments(polygon);
+
+        //     if (y0_segments.size() != 0)
+        //     {
+        //         Flow bottom_flow = perimeter_generator.overhang_flow;
+        //         // bottom_flow.with_flow_ratio(perimeter_generator.config->bottom_solid_infill_flow_ratio);
+        //         bottom_flow.with_flow_ratio(0);
+        //         extrusion_paths_append(paths, std::move(y0_segments),
+        //                                erImitatedBottomSurface, bottom_flow/* perimeter_generator.mm3_per_mm_overhang()*print_config->bottom_solid_infill_flow_ratio,
+        //                                perimeter_generator.overhang_flow.width(),
+        //                                perimeter_generator.overhang_flow.height() */);
+        //     }
+            
+        // }
         // detect overhanging/bridging perimeters
         if (perimeter_generator.config->detect_overhang_wall && perimeter_generator.layer_id > perimeter_generator.object_config->raft_layers) {
             ClipperLib_Z::Path extrusion_path;
@@ -382,6 +592,78 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             for (const Arachne::ExtrusionJunction &ej : extrusion->junctions) {
                 extrusion_path.emplace_back(ej.p.x(), ej.p.y(), ej.w);
                 extrusion_path_bbox.merge(Point(ej.p.x(), ej.p.y()));
+            }
+            ClipperLib_Z::Paths y0_segments;
+            double min_y = std::numeric_limits<double>::max();
+
+            
+
+            // perimeter_generator.isIdeaformer();
+            if(perimeter_generator.is_ideaformer) {
+
+                ClipperLib_Z::Path extrusion_path_debug;
+                extrusion_path_debug.reserve(extrusion->size());
+                // BoundingBox extrusion_path_bbox;
+                for (const Arachne::ExtrusionJunction &ej : extrusion->junctions) {
+                    extrusion_path_debug.emplace_back(ej.p.x(), ej.p.y(), ej.w);
+                    // extrusion_path_bbox.merge(Point(ej.p.x(), ej.p.y()));
+                }
+
+                // ClipperLib_Z::Path y0_path;
+                // for (const auto &pt : extrusion_path_debug) {
+                //     if (pt.Y == 0) {
+                //         y0_path.emplace_back(pt);
+                //     }
+                // }
+                // ClipperLib_Z::Paths y0_segments;
+                ClipperLib_Z::Path current_segment;
+
+                // coord_t min_y = polygon.points[0];
+                // coord_t min_y = polygon.points.front().y();
+                // auto min_y = extrusion_path_debug.front().y();
+                // double min_y = std::numeric_limits<double>::max();
+                for (const auto& pt : extrusion_path_debug) {
+                    if (pt.y() < min_y) {
+                        min_y = pt.y();
+                    }
+                }
+
+                for (const auto& pt : extrusion_path_debug) {
+                    auto de = pt.y();
+                    if (pt.y() == min_y) {
+                        current_segment.emplace_back(pt);
+                    } else {
+                        if (!current_segment.empty()) {
+                            y0_segments.emplace_back(std::move(current_segment));
+                            current_segment.clear();
+                        }
+                    }
+                    // if (pt.y() == 0) {
+                    //     current_segment.emplace_back(pt);
+                    // } else {
+                    //     if (!current_segment.empty()) {
+                    //         y0_segments.emplace_back(std::move(current_segment));
+                    //         current_segment.clear();
+                    //     }
+                    // }
+                }
+                if (!current_segment.empty()) 
+                {
+                    y0_segments.emplace_back(std::move(current_segment));
+                }
+                // Polylines imitated_bottom_surface_polylines = extract_y0_segments(polygon);
+
+                if (y0_segments.size() != 0)
+                {
+                    Flow bottom_flow = perimeter_generator.overhang_flow;
+                    // bottom_flow.with_flow_ratio(perimeter_generator.config->bottom_solid_infill_flow_ratio);
+                    bottom_flow.with_flow_ratio(0);
+                    extrusion_paths_append(paths, std::move(y0_segments),
+                                           erImitatedBottomSurface, bottom_flow/* perimeter_generator.mm3_per_mm_overhang()*print_config->bottom_solid_infill_flow_ratio,
+                                           perimeter_generator.overhang_flow.width(),
+                                           perimeter_generator.overhang_flow.height() */);
+                }
+
             }
 
             ClipperLib_Z::Paths lower_slices_paths;
@@ -403,8 +685,26 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             }
 
             // get non-overhang paths by intersecting this loop with the grown lower slices
-            extrusion_paths_append(paths, clip_extrusion(extrusion_path, lower_slices_paths, ClipperLib_Z::ctIntersection), role,
+            ClipperLib_Z::Paths normal = clip_extrusion(extrusion_path, lower_slices_paths, ClipperLib_Z::ctIntersection);
+            ClipperLib_Z::Paths detest;
+            detest.emplace_back(extrusion_path);
+
+            // ClipperLib_Z::Paths cull = remove_points_from_paths(detest , y0_segments);
+            ClipperLib_Z::Paths cull = remove_y_zero_points(detest,min_y);
+
+            extrusion_paths_append(paths, std::move(cull), role,
                                    is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
+
+            for( const auto &path : normal ) {
+                // extrusion_paths_append(paths, clip_extrusion(path, y0_segments, ClipperLib_Z::ctDifference), role,
+                //                    is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
+                // extrusion_paths_append(paths, clip_extrusion(path, y0_segments, ClipperLib_Z::ctDifference), erImitatedBottomSurface,
+                //                    is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
+            }
+            // extrusion_paths_append(paths, clip_extrusion(normal, y0_segments, ClipperLib_Z::ctIntersection), role,
+            //                        is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
+            // extrusion_paths_append(paths, clip_extrusion(extrusion_path, lower_slices_paths, ClipperLib_Z::ctIntersection), role,
+            //                        is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
 
             // Always reverse extrusion if use fuzzy skin: https://github.com/SoftFever/OrcaSlicer/pull/2413#issuecomment-1769735357
             if (overhangs_reverse && perimeter_generator.has_fuzzy_skin) {
@@ -498,13 +798,90 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             }
         }
         else {
+
+            ClipperLib_Z::Path extrusion_path;
+            extrusion_path.reserve(extrusion->size());
+            BoundingBox extrusion_path_bbox;
+            for (const Arachne::ExtrusionJunction &ej : extrusion->junctions) {
+                extrusion_path.emplace_back(ej.p.x(), ej.p.y(), ej.w);
+                extrusion_path_bbox.merge(Point(ej.p.x(), ej.p.y()));
+            }
+            ClipperLib_Z::Paths y0_segments;
+            // perimeter_generator.isIdeaformer();
+            if(perimeter_generator.is_ideaformer) {
+
+                ClipperLib_Z::Path extrusion_path_debug;
+                extrusion_path_debug.reserve(extrusion->size());
+                // BoundingBox extrusion_path_bbox;
+                for (const Arachne::ExtrusionJunction &ej : extrusion->junctions) {
+                    extrusion_path_debug.emplace_back(ej.p.x(), ej.p.y(), ej.w);
+                    // extrusion_path_bbox.merge(Point(ej.p.x(), ej.p.y()));
+                }
+
+                // ClipperLib_Z::Path y0_path;
+                // for (const auto &pt : extrusion_path_debug) {
+                //     if (pt.Y == 0) {
+                //         y0_path.emplace_back(pt);
+                //     }
+                // }
+                // ClipperLib_Z::Paths y0_segments;
+                ClipperLib_Z::Path current_segment;
+
+                // coord_t min_y = polygon.points[0];
+                // coord_t min_y = polygon.points.front().y();
+                // auto min_y = extrusion_path_debug.front().y();
+                double min_y = std::numeric_limits<double>::max();
+                for (const auto& pt : extrusion_path_debug) {
+                    if (pt.y() < min_y) {
+                        min_y = pt.y();
+                    }
+                }
+
+                for (const auto& pt : extrusion_path_debug) {
+                    auto de = pt.y();
+                    if (pt.y() == min_y) {
+                        current_segment.emplace_back(pt);
+                    } else {
+                        if (!current_segment.empty()) {
+                            y0_segments.emplace_back(std::move(current_segment));
+                            current_segment.clear();
+                        }
+                    }
+                    // if (pt.y() == 0) {
+                    //     current_segment.emplace_back(pt);
+                    // } else {
+                    //     if (!current_segment.empty()) {
+                    //         y0_segments.emplace_back(std::move(current_segment));
+                    //         current_segment.clear();
+                    //     }
+                    // }
+                }
+                if (!current_segment.empty()) 
+                {
+                    y0_segments.emplace_back(std::move(current_segment));
+                }
+                // Polylines imitated_bottom_surface_polylines = extract_y0_segments(polygon);
+
+                if (y0_segments.size() != 0)
+                {
+                    Flow bottom_flow = perimeter_generator.overhang_flow;
+                    // bottom_flow.with_flow_ratio(perimeter_generator.config->bottom_solid_infill_flow_ratio);
+                    bottom_flow.with_flow_ratio(0);
+                    extrusion_paths_append(paths, std::move(y0_segments),
+                                           erImitatedBottomSurface, bottom_flow/* perimeter_generator.mm3_per_mm_overhang()*print_config->bottom_solid_infill_flow_ratio,
+                                           perimeter_generator.overhang_flow.width(),
+                                           perimeter_generator.overhang_flow.height() */);
+                }
+
+            }
             if (overhangs_reverse && perimeter_generator.layer_id > perimeter_generator.object_config->raft_layers) {
                 // Always reverse if detect overhang wall is not enabled
                 steep_overhang_contour = true;
                 steep_overhang_hole    = true;
             }
 
-            extrusion_paths_append(paths, *extrusion, role, is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
+            // extrusion_paths_append(paths, clip_extrusion(extrusion_path, y0_segments, ClipperLib_Z::ctDifference), role, is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
+            // extrusion_paths_append(paths, *extrusion, role, is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
         }
 
         // Append paths to collection.
@@ -547,6 +924,40 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
     }
 
     return extrusion_coll;
+}
+
+void PerimeterGenerator::isIdeaformer(){
+    try {
+            // auto printer_config = &m_preset_bundle->printers.get_edited_preset().config;
+            
+            std::string /* printer_settings_id, */ printer_model/* , inherits */;
+            // if (this->print_config->option("printer_settings_id")) {
+            //     printer_settings_id = print_config->printer_settings_id;
+            //     // printer_settings_id = print_config->option("printer_settings_id");
+
+            //     // printer_settings_id = print_config->opt_string("printer_settings_id");
+            // }
+            if (print_config->option("printer_model")) {
+                printer_model = print_config->printer_model;
+                // printer_model = print_config->option("printer_model");
+
+            }
+            /* if (print_config->option("inherits")) {
+                inherits = print_config->inherits;
+                // inherits = print_config->option("inherits");
+
+            } */
+            
+            is_ideaformer = /* boost::algorithm::icontains(printer_settings_id, "ideaformer") || */
+                           boost::algorithm::icontains(printer_model, "ideaformer") /* || */
+                           /* boost::algorithm::icontains(inherits, "ideaformer") */;
+            bool debug = is_ideaformer;
+                           
+        } catch (...) {
+            // If any exception occurs, assume not ideaformer
+            is_ideaformer = false;
+        }
+
 }
 
 void PerimeterGenerator::split_top_surfaces(const ExPolygons &orig_polygons, ExPolygons &top_fills,

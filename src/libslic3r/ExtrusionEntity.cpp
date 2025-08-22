@@ -570,6 +570,7 @@ std::string ExtrusionEntity::role_to_string(ExtrusionRole role)
         case erSolidInfill                  : return L("Internal solid infill");
         case erTopSolidInfill               : return L("Top surface");
         case erBottomSurface                : return L("Bottom surface");
+        case erImitatedBottomSurface        : return L("imitated Bottom surface");
         case erIroning                      : return L("Ironing");
         case erBridgeInfill                 : return L("Bridge");
         case erInternalBridgeInfill         : return L("Internal Bridge");
@@ -601,8 +602,10 @@ ExtrusionRole ExtrusionEntity::string_to_role(const std::string_view role)
         return erSolidInfill;
     else if (role == L("Top surface"))
         return erTopSolidInfill;
-    else if (role == L("Bottom surface"))
+    else if (role == L("Bottom surface") /* || role == L("imitated Bottom surface") */)
         return erBottomSurface;
+    else if (role == L("imitated Bottom surface"))
+        return erImitatedBottomSurface;
     else if (role == L("Ironing"))
         return erIroning;
     else if (role == L("Bridge"))
