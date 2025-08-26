@@ -1407,6 +1407,15 @@ void BeltPrinterHelper::generate_vertical_brim_for_layers(
     
     BOOST_LOG_TRIVIAL(info) << "🎯 Generating vertical brim for " << print_object->layers().size() << " layers";
     
+    // 🔧 修复：先清空所有层的垂直brim路径，避免叠加
+    BOOST_LOG_TRIVIAL(info) << "🧹 Clearing existing vertical brim paths to prevent accumulation";
+    for (Layer* layer : print_object->layers()) {
+        if (layer) {
+            // 使用ExtrusionEntityCollection的clear()方法正确释放内存
+            layer->vertical_brim_paths.clear();
+        }
+    }
+    
     size_t total_lines_generated = 0;
     
     // 遍历每一层
@@ -1475,7 +1484,7 @@ static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>&
     }
     
     // 🔧 同时保存垂直brim路径到文件（用于调试和验证）
-    save_vertical_brim_paths_to_file(layer->id(), layer->slice_z, layer->vertical_brim_paths);
+    // save_vertical_brim_paths_to_file(layer->id(), layer->slice_z, layer->vertical_brim_paths);
 }
 
 // 保存垂直brim路径到文件
