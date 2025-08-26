@@ -5294,7 +5294,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
     _mm3_per_mm *= filament_flow_ratio;
     if (path.role() == erTopSolidInfill)
         _mm3_per_mm *= m_config.top_solid_infill_flow_ratio;
-    else if (path.role() == erBottomSurface || path.role() == erImitatedBottomSurface)
+    else if (path.role() == erBottomSurface)
         _mm3_per_mm *= m_config.bottom_solid_infill_flow_ratio;
     else if (path.role() == erInternalBridgeInfill)
         _mm3_per_mm *= m_config.internal_bridge_flow;
@@ -5332,7 +5332,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
             speed = m_config.get_abs_value("top_surface_speed");
         } else if (path.role() == erIroning) {
             speed = m_config.get_abs_value("ironing_speed");
-        } else if (path.role() == erBottomSurface || path.role() == erImitatedBottomSurface) {
+        } else if (path.role() == erBottomSurface) {
             speed = m_config.get_abs_value("initial_layer_infill_speed");
         } else if (path.role() == erGapFill) {
             speed = m_config.get_abs_value("gap_infill_speed");
@@ -5352,7 +5352,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
     if (this->on_first_layer()) {
         //BBS: for solid infill of initial layer, speed can be higher as long as
         //wall lines have be attached
-        if (path.role() != erBottomSurface || path.role() != erImitatedBottomSurface) 
+        if (path.role() != erBottomSurface) 
             speed = m_config.get_abs_value("initial_layer_speed");
     }
     else if(m_config.slow_down_layers > 1){
@@ -5992,7 +5992,6 @@ std::string GCode::extrusion_role_to_string_for_parser(const ExtrusionRole & rol
         case erSolidInfill: return "SolidInfill";
         case erTopSolidInfill: return "TopSolidInfill";
         case erBottomSurface: return "BottomSurface";
-        case erImitatedBottomSurface: return "ImitatedBottomSurface";
         case erBridgeInfill:
         case erInternalBridgeInfill: return "BridgeInfill";
         case erGapFill: return "GapFill";

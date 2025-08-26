@@ -11,7 +11,6 @@ enum SurfaceType {
     stTop,
     // Bottom horizontal surface, visible from the bottom, printed with a normal extrusion flow.
     stBottom,
-    stImitatedBottom,
     // Bottom horizontal surface, visible from the bottom, unsupported, printed with a bridging extrusion flow.
     stBottomBridge,
     // Second bridge surface above a bottom bridge.

@@ -194,7 +194,7 @@ static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perime
                 Flow bottom_flow = perimeter_generator.overhang_flow;
                 bottom_flow.with_flow_ratio(perimeter_generator.config->bottom_solid_infill_flow_ratio);
                 extrusion_paths_append(paths, std::move(imitated_bottom_surface_polylines),
-                                       erImitatedBottomSurface, perimeter_generator.mm3_per_mm_overhang()*perimeter_generator.config->bottom_solid_infill_flow_ratio,
+                                       erBottomSurface, perimeter_generator.mm3_per_mm_overhang()*perimeter_generator.config->bottom_solid_infill_flow_ratio,
                                        perimeter_generator.overhang_flow.width(),
                                        perimeter_generator.overhang_flow.height() );
             }
@@ -588,7 +588,7 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             {
                 bottom_flow = perimeter_generator.overhang_flow;
                 bottom_flow.with_flow_ratio(perimeter_generator.config->bottom_solid_infill_flow_ratio);
-                extrusion_paths_append(paths, std::move(y0_segments),erImitatedBottomSurface, bottom_flow);
+                extrusion_paths_append(paths, std::move(y0_segments),erBottomSurface, bottom_flow);
             }
 
             ClipperLib_Z::ClipperOffset offset;
@@ -752,7 +752,7 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                 {
                     bottom_flow = perimeter_generator.overhang_flow;
                     bottom_flow.with_flow_ratio(perimeter_generator.config->bottom_solid_infill_flow_ratio);
-                    extrusion_paths_append(paths, std::move(y0_segments),erImitatedBottomSurface, bottom_flow);
+                    extrusion_paths_append(paths, std::move(y0_segments),erBottomSurface, bottom_flow);
                 }
             }
             if (overhangs_reverse && perimeter_generator.layer_id > perimeter_generator.object_config->raft_layers) {
