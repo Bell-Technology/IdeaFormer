@@ -218,17 +218,9 @@ static inline Slic3r::ThickPolyline to_thick_polyline(const PathType &path)
             out.points.emplace_back(it->x(), it->y());
             out.width.emplace_back(it_prev->z());
             out.width.emplace_back(it->z());
-            // if(it != nullptr){
-            //     it_prev = it;
-    
-            // }
-            
-    
             if (it != path.end()) {
                 it_prev = it;
             }
-            // it_prev = it;
-    
         }
     }
 
