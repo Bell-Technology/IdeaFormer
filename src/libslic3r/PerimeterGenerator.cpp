@@ -101,9 +101,7 @@ static bool detect_steep_overhang(const PrintRegionConfig *config,
 Polylines extract_y0_segments(const Polygon& polygon) {
     Polylines result;
     Polyline current;
-    // 第一步：找到最小的 y 值
     coord_t min_y = polygon.points[0].y();
-    // coord_t min_y = polygon.points.front().y();
     for (const Point& pt : polygon.points) {
         if (pt.y() < min_y) {
             min_y = pt.y();
@@ -113,7 +111,7 @@ Polylines extract_y0_segments(const Polygon& polygon) {
     size_t n = polygon.points.size();
     for (size_t i = 0; i < n; ++i) {
         const Point& p1 = polygon.points[i];
-        const Point& p2 = polygon.points[(i + 1) % n]; // wrap around for closed polygon
+        const Point& p2 = polygon.points[(i + 1) % n];
 
         if (p1.y() == 0 && p2.y() == 0) {
             current.points.push_back(p1);
@@ -185,7 +183,6 @@ static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perime
 
         // Apply fuzzy skin if it is enabled for at least some part of the polygon.
         const Polygon polygon = apply_fuzzy_skin(loop.polygon, perimeter_generator, loop.depth, loop.is_contour);
-
         
         ExtrusionPaths paths;
         if(perimeter_generator.is_ideaformer) {
@@ -197,7 +194,7 @@ static ExtrusionEntityCollection traverse_loops(const PerimeterGenerator &perime
                 Flow bottom_flow = perimeter_generator.overhang_flow;
                 bottom_flow.with_flow_ratio(perimeter_generator.config->bottom_solid_infill_flow_ratio);
                 extrusion_paths_append(paths, std::move(imitated_bottom_surface_polylines),
-                                       erImitatedBottomSurface, /* bottom_flow */ perimeter_generator.mm3_per_mm_overhang()*perimeter_generator.config->bottom_solid_infill_flow_ratio,
+                                       erImitatedBottomSurface, perimeter_generator.mm3_per_mm_overhang()*perimeter_generator.config->bottom_solid_infill_flow_ratio,
                                        perimeter_generator.overhang_flow.width(),
                                        perimeter_generator.overhang_flow.height() );
             }

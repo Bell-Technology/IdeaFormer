@@ -59,7 +59,7 @@ namespace GUI {
 static std::string get_view_type_string(GCodeViewer::EViewType view_type)
 {
     if (view_type == GCodeViewer::EViewType::FeatureType)
-        return _u8L("Line Type11");
+        return _u8L("Line Type");
     else if (view_type == GCodeViewer::EViewType::Height)
         return _u8L("Layer Height");
     else if (view_type == GCodeViewer::EViewType::Width)
@@ -703,7 +703,7 @@ const std::vector<ColorRGBA> GCodeViewer::Extrusion_Role_Colors{ {
     { 0.59f, 0.33f, 0.80f, 1.0f },   // erSolidInfill
     { 0.94f, 0.25f, 0.25f, 1.0f },   // erTopSolidInfill
     { 0.40f, 0.36f, 0.78f, 1.0f },   // erBottomSurface
-    { 0.40f, 0.36f, 0.78f, 1.0f },   // erImitatedBottomSurface
+    { 0.95f, 0.36f, 0.78f, 1.0f },   // erImitatedBottomSurface
     { 1.00f, 0.55f, 0.41f, 1.0f },   // erIroning
     { 0.30f, 0.40f, 0.63f, 1.0f },   // erBridgeInfill
     { 0.30f, 0.50f, 0.73f, 1.0f },   // erInternalBridgeInfill
@@ -4869,8 +4869,8 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
         }
 
         // ORCA use % symbol for percentage and use "Usage" for "Used filaments"
-        offsets = calculate_offsets({ {_u8L("Line Type11"), labels}, {_u8L("Time"), times}, {"%", percents}, {"", used_filaments_length}, {"", used_filaments_weight}, {_u8L("Display"), {""}}}, icon_size);
-        append_headers({{_u8L("Line Type11"), offsets[0]}, {_u8L("Time"), offsets[1]}, {"%", offsets[2]}, {_u8L("Usage"), offsets[3]}, {_u8L("Display"), offsets[5]}});
+        offsets = calculate_offsets({ {_u8L("Line Type"), labels}, {_u8L("Time"), times}, {"%", percents}, {"", used_filaments_length}, {"", used_filaments_weight}, {_u8L("Display"), {""}}}, icon_size);
+        append_headers({{_u8L("Line Type"), offsets[0]}, {_u8L("Time"), offsets[1]}, {"%", offsets[2]}, {_u8L("Usage"), offsets[3]}, {_u8L("Display"), offsets[5]}});
         break;
     }
     case EViewType::Height:         { imgui.title(_u8L("Layer Height (mm)")); break; }

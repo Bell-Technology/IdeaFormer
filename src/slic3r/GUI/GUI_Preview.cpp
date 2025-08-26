@@ -767,7 +767,7 @@ void Preview::load_print_as_fff(bool keep_z_range, bool only_gcode)
                 m_canvas->get_custom_gcode_per_print_z();
             const wxString choice = !gcodes.empty() ?
                 _L("Multicolor Print") :
-                (number_extruders > 1) ? _L("Filaments") : _L("Line Type11");
+                (number_extruders > 1) ? _L("Filaments") : _L("Line Type");
         }
 
         if (zs.empty()) {

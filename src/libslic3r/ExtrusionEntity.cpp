@@ -602,7 +602,7 @@ ExtrusionRole ExtrusionEntity::string_to_role(const std::string_view role)
         return erSolidInfill;
     else if (role == L("Top surface"))
         return erTopSolidInfill;
-    else if (role == L("Bottom surface") /* || role == L("imitated Bottom surface") */)
+    else if (role == L("Bottom surface"))
         return erBottomSurface;
     else if (role == L("imitated Bottom surface"))
         return erImitatedBottomSurface;
