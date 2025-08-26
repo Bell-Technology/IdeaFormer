@@ -57,34 +57,7 @@ public:
         double gantry_angle
     );
 
-    // 🆕 通用的几何数据保存函数
-    static void save_geometry_to_file(
-        const std::string& base_filename,
-        const std::string& description
-    );
-    
-    // 重载：保存ExPolygons轮廓数据
-    static void save_geometry_to_file(
-        const ExPolygons& contours,
-        const std::string& base_filename,
-        const std::string& description
-    );
-    
-    // 重载：保存brim挤出数据
-    static void save_geometry_to_file(
-        const std::map<ObjectID, ExtrusionEntityCollection>& brimMap,
-        const std::map<ObjectID, ExtrusionEntityCollection>& supportBrimMap,
-        const Print& print,
-        const std::string& base_filename,
-        const std::string& description
-    );
 
-    // 🆕 保存生成的brim数据到文件（保持向后兼容）
-    static void save_brim_to_file(
-        const std::map<ObjectID, ExtrusionEntityCollection>& brimMap,
-        const std::map<ObjectID, ExtrusionEntityCollection>& supportBrimMap,
-        const Print& print
-    );
 
     // 🆕 为带式打印机生成和处理brim数据
     static void generate_belt_printer_brim(

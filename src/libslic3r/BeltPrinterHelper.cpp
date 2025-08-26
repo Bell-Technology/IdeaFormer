@@ -9,87 +9,14 @@
 #include <boost/log/trivial.hpp>
 #include <boost/format.hpp>
 #include <cmath>
-#include <fstream>
-#include <iomanip>
+
 
 namespace Slic3r {
 
 // 静态成员定义
 std::unordered_map<const ModelVolume*, BeltPrinterHelper::TransformCache> BeltPrinterHelper::s_transform_cache;
 
-// 辅助函数：保存ExPolygons轮廓到文本文件
-static void save_expolygons_to_txt(const ExPolygons& contours, const std::string& filename, const std::string& description) {
-    try {
-        std::ofstream file(filename);
-        if (!file.is_open()) {
-            BOOST_LOG_TRIVIAL(error) << "Failed to open file for writing: " << filename;
-            return;
-        }
-        
-        file << std::fixed << std::setprecision(6);
-        file << "# " << description << "\n";
-        file << "# Format: ExPolygon_Index Contour_Type Point_Index X Y\n";
-        file << "# Contour_Type: 0=outer, 1=hole\n";
-        file << "# Coordinates are in mm units\n\n";
-        
-        for (size_t expoly_idx = 0; expoly_idx < contours.size(); ++expoly_idx) {
-            const ExPolygon& expoly = contours[expoly_idx];
-            
-            // 保存外轮廓
-            file << "# ExPolygon " << expoly_idx << " - Outer contour (" 
-                 << expoly.contour.points.size() << " points)\n";
-            for (size_t pt_idx = 0; pt_idx < expoly.contour.points.size(); ++pt_idx) {
-                const Point& pt = expoly.contour.points[pt_idx];
-                file << expoly_idx << " 0 " << pt_idx << " " 
-                     << unscale<double>(pt.x()) << " " << unscale<double>(pt.y()) << "\n";
-            }
-            
-            // 保存孔洞
-            for (size_t hole_idx = 0; hole_idx < expoly.holes.size(); ++hole_idx) {
-                const Polygon& hole = expoly.holes[hole_idx];
-                file << "# ExPolygon " << expoly_idx << " - Hole " << hole_idx 
-                     << " (" << hole.points.size() << " points)\n";
-                for (size_t pt_idx = 0; pt_idx < hole.points.size(); ++pt_idx) {
-                    const Point& pt = hole.points[pt_idx];
-                    file << expoly_idx << " " << (hole_idx + 1) << " " << pt_idx << " " 
-                         << unscale<double>(pt.x()) << " " << unscale<double>(pt.y()) << "\n";
-                }
-            }
-            file << "\n";
-        }
-        
-        file.close();
-        BOOST_LOG_TRIVIAL(info) << "Successfully saved " << contours.size() 
-                               << " contours to file: " << filename;
-        
-    } catch (const std::exception& e) {
-        BOOST_LOG_TRIVIAL(error) << "Error saving contours to file: " << e.what();
-    }
-}
 
-// 辅助函数：保存ExPolygons轮廓到SVG文件
-static void save_expolygons_to_svg(const ExPolygons& contours, const std::string& filename, const std::string& description) {
-    try {
-        BoundingBox bbox;
-        for (const auto& expoly : contours) {
-            bbox.merge(get_extents(expoly));
-        }
-        
-        if (!bbox.defined) {
-            BOOST_LOG_TRIVIAL(warning) << "No contours found for SVG visualization: " << filename;
-            return;
-        }
-        
-        SVG svg(filename, bbox);
-        svg.draw(contours, "blue", 0.1);
-        svg.Close();
-        
-        BOOST_LOG_TRIVIAL(info) << "Successfully saved contours visualization to: " << filename;
-        
-    } catch (const std::exception& e) {
-        BOOST_LOG_TRIVIAL(warning) << "Failed to save SVG visualization: " << e.what();
-    }
-}
 
 Transform3d BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
     double gantry_angle, 
@@ -371,8 +298,7 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
                 description = model_object->name + " - Original Bottom Layer Contours";
             }
             
-            // 使用通用保存函数
-            // save_geometry_to_file(contours, base_filename, description);
+
             
         } else {
             BOOST_LOG_TRIVIAL(warning) << "No contours found at first layer Z=" << first_layer_z;
@@ -435,213 +361,11 @@ void BeltPrinterHelper::set_volume_transform_cache(const ModelVolume* volume, co
     cache.gantry_angle = gantry_angle;
 }
 
-// 通用保存函数重载：保存ExPolygons轮廓数据
-void BeltPrinterHelper::save_geometry_to_file(
-    const ExPolygons& contours,
-    const std::string& base_filename,
-    const std::string& description)
-{
-    BOOST_LOG_TRIVIAL(info) << "🏗️ Saving geometry data: " << description;
-    
-    if (contours.empty()) {
-        BOOST_LOG_TRIVIAL(warning) << "No contours to save for: " << description;
-        return;
-    }
-    
-    // 保存为文本格式
-    std::string txt_filename = base_filename + ".txt";
-    save_expolygons_to_txt(contours, txt_filename, description);
-    
-    // 保存为SVG格式（可视化）
-    std::string svg_filename = base_filename + ".svg";
-    save_expolygons_to_svg(contours, svg_filename, description);
-}
 
-// 通用保存函数重载：保存brim挤出数据
-void BeltPrinterHelper::save_geometry_to_file(
-    const std::map<ObjectID, ExtrusionEntityCollection>& brimMap,
-    const std::map<ObjectID, ExtrusionEntityCollection>& supportBrimMap,
-    const Print& print,
-    const std::string& base_filename,
-    const std::string& description)
-{
-    BOOST_LOG_TRIVIAL(info) << "🏗️ Saving geometry data: " << description;
-    BOOST_LOG_TRIVIAL(info) << "  - brimMap.size() = " << brimMap.size();
-    BOOST_LOG_TRIVIAL(info) << "  - supportBrimMap.size() = " << supportBrimMap.size();
-    
-    try {
-        // 保存主要的brim数据
-        if (!brimMap.empty()) {
-            std::string brim_filename = base_filename + "_brim_data.txt";
-            std::ofstream brim_file(brim_filename);
-            if (brim_file.is_open()) {
-                brim_file << std::fixed << std::setprecision(6);
-                brim_file << "# " << description << " - Brim Data\n";
-                brim_file << "# Format: ObjectID ExtrusionType PathIndex PointIndex X Y Width Height\n";
-                brim_file << "# ExtrusionType: 0=perimeter, 1=external_perimeter, 2=overhang_perimeter, 3=internal_infill, etc.\n\n";
-                
-                for (const auto& [object_id, brim_collection] : brimMap) {
-                    const PrintObject* print_object = print.get_object(object_id);
-                    std::string object_name = print_object && print_object->model_object() ? 
-                                            print_object->model_object()->name : "unknown";
-                    
-                    brim_file << "# Object: " << object_name << " (ID: " << object_id.id << ")\n";
-                    
-                    size_t path_index = 0;
-                    for (const ExtrusionEntity* entity : brim_collection.entities) {
-                        if (const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity)) {
-                            brim_file << "# Path " << path_index << " - " << path->polyline.points.size() << " points\n";
-                            
-                            for (size_t pt_idx = 0; pt_idx < path->polyline.points.size(); ++pt_idx) {
-                                const Point& pt = path->polyline.points[pt_idx];
-                                brim_file << object_id.id << " " << static_cast<int>(path->role()) << " " 
-                                         << path_index << " " << pt_idx << " "
-                                         << unscale<double>(pt.x()) << " " << unscale<double>(pt.y()) << " "
-                                         << path->width << " " << path->height << "\n";
-                            }
-                            path_index++;
-                        } else if (const ExtrusionLoop* loop = dynamic_cast<const ExtrusionLoop*>(entity)) {
-                            brim_file << "# Loop " << path_index << " - " << loop->paths.size() << " paths\n";
-                            
-                            for (const ExtrusionPath& loop_path : loop->paths) {
-                                for (size_t pt_idx = 0; pt_idx < loop_path.polyline.points.size(); ++pt_idx) {
-                                    const Point& pt = loop_path.polyline.points[pt_idx];
-                                    brim_file << object_id.id << " " << static_cast<int>(loop_path.role()) << " " 
-                                             << path_index << " " << pt_idx << " "
-                                             << unscale<double>(pt.x()) << " " << unscale<double>(pt.y()) << " "
-                                             << loop_path.width << " " << loop_path.height << "\n";
-                                }
-                            }
-                            path_index++;
-                        }
-                    }
-                    brim_file << "\n";
-                }
-                
-                brim_file.close();
-                BOOST_LOG_TRIVIAL(info) << "Successfully saved brim data to: " << brim_filename;
-            } else {
-                BOOST_LOG_TRIVIAL(error) << "Failed to open brim file for writing: " << brim_filename;
-            }
-        }
-        
-        // 保存支撑brim数据
-        if (!supportBrimMap.empty()) {
-            std::string support_brim_filename = base_filename + "_support_brim_data.txt";
-            std::ofstream support_file(support_brim_filename);
-            if (support_file.is_open()) {
-                support_file << std::fixed << std::setprecision(6);
-                support_file << "# Generated Support Brim Data\n";
-                support_file << "# Format: ObjectID ExtrusionType PathIndex PointIndex X Y Width Height\n\n";
-                
-                for (const auto& [object_id, support_brim_collection] : supportBrimMap) {
-                    const PrintObject* print_object = print.get_object(object_id);
-                    std::string object_name = print_object && print_object->model_object() ? 
-                                            print_object->model_object()->name : "unknown";
-                    
-                    support_file << "# Support Object: " << object_name << " (ID: " << object_id.id << ")\n";
-                    
-                    size_t path_index = 0;
-                    for (const ExtrusionEntity* entity : support_brim_collection.entities) {
-                        if (const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity)) {
-                            for (size_t pt_idx = 0; pt_idx < path->polyline.points.size(); ++pt_idx) {
-                                const Point& pt = path->polyline.points[pt_idx];
-                                support_file << object_id.id << " " << static_cast<int>(path->role()) << " " 
-                                           << path_index << " " << pt_idx << " "
-                                           << unscale<double>(pt.x()) << " " << unscale<double>(pt.y()) << " "
-                                           << path->width << " " << path->height << "\n";
-                            }
-                            path_index++;
-                        }
-                    }
-                    support_file << "\n";
-                }
-                
-                support_file.close();
-                BOOST_LOG_TRIVIAL(info) << "Successfully saved support brim data to: " << support_brim_filename;
-            } else {
-                BOOST_LOG_TRIVIAL(error) << "Failed to open support brim file for writing: " << support_brim_filename;
-            }
-        }
-        
-        // 创建SVG可视化
-        try {
-            std::string svg_filename = base_filename + "_brim_visualization.svg";
-            BoundingBox bbox;
-            
-            // 计算所有brim的边界框
-            for (const auto& [object_id, brim_collection] : brimMap) {
-                for (const ExtrusionEntity* entity : brim_collection.entities) {
-                    if (const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity)) {
-                        bbox.merge(get_extents(path->polyline));
-                    } else if (const ExtrusionLoop* loop = dynamic_cast<const ExtrusionLoop*>(entity)) {
-                        for (const ExtrusionPath& loop_path : loop->paths) {
-                            bbox.merge(get_extents(loop_path.polyline));
-                        }
-                    }
-                }
-            }
-            for (const auto& [object_id, support_brim_collection] : supportBrimMap) {
-                for (const ExtrusionEntity* entity : support_brim_collection.entities) {
-                    if (const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity)) {
-                        bbox.merge(get_extents(path->polyline));
-                    } else if (const ExtrusionLoop* loop = dynamic_cast<const ExtrusionLoop*>(entity)) {
-                        for (const ExtrusionPath& loop_path : loop->paths) {
-                            bbox.merge(get_extents(loop_path.polyline));
-                        }
-                    }
-                }
-            }
-            
-            if (!bbox.defined) {
-                BOOST_LOG_TRIVIAL(warning) << "No brim data found for SVG visualization";
-                return;
-            }
-            
-            SVG svg(svg_filename, bbox);
-            
-            // 绘制主要brim（蓝色）
-            for (const auto& [object_id, brim_collection] : brimMap) {
-                for (const ExtrusionEntity* entity : brim_collection.entities) {
-                    if (const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity)) {
-                        svg.draw(path->polyline, "blue", unscale<double>(path->width));
-                    } else if (const ExtrusionLoop* loop = dynamic_cast<const ExtrusionLoop*>(entity)) {
-                        for (const ExtrusionPath& loop_path : loop->paths) {
-                            svg.draw(loop_path.polyline, "blue", unscale<double>(loop_path.width));
-                        }
-                    }
-                }
-            }
-            
-            // 绘制支撑brim（红色）
-            for (const auto& [object_id, support_brim_collection] : supportBrimMap) {
-                for (const ExtrusionEntity* entity : support_brim_collection.entities) {
-                    if (const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity)) {
-                        svg.draw(path->polyline, "red", unscale<double>(path->width));
-                    }
-                }
-            }
-            
-            svg.Close();
-            BOOST_LOG_TRIVIAL(info) << "Successfully saved brim visualization to: " << svg_filename;
-            
-        } catch (const std::exception& e) {
-            BOOST_LOG_TRIVIAL(warning) << "Failed to save brim SVG visualization: " << e.what();
-        }
-        
-    } catch (const std::exception& e) {
-        BOOST_LOG_TRIVIAL(error) << "Error saving brim data: " << e.what();
-    }
-}
 
-// 向后兼容的brim保存函数
-void BeltPrinterHelper::save_brim_to_file(
-    const std::map<ObjectID, ExtrusionEntityCollection>& brimMap,
-    const std::map<ObjectID, ExtrusionEntityCollection>& supportBrimMap,
-    const Print& print)
-{
-    // save_geometry_to_file(brimMap, supportBrimMap, print, "generated_brim", "Generated Brim Data");
-}
+
+
+
 
 // 🔧 改进的数据结构：BrimRegion3D现在在头文件中定义
 
@@ -745,33 +469,7 @@ static std::vector<Vec3d> convert_expolygons_to_3d(const ExPolygons& expolygons,
     return points_3d;
 }
 
-// 辅助函数：保存三维点数据到文件
-static void save_3d_points_to_file(const std::vector<Vec3d>& points, const std::string& filename, const std::string& description) {
-    try {
-        std::ofstream file(filename);
-        if (!file.is_open()) {
-            BOOST_LOG_TRIVIAL(error) << "Failed to open file for writing: " << filename;
-            return;
-        }
-        
-        file << std::fixed << std::setprecision(6);
-        file << "# " << description << "\n";
-        file << "# Format: Point_Index X Y Z\n";
-        file << "# Coordinates are in mm units\n\n";
-        
-        for (size_t i = 0; i < points.size(); ++i) {
-            const Vec3d& pt = points[i];
-            file << i << " " << pt.x() << " " << pt.y() << " " << pt.z() << "\n";
-        }
-        
-        file.close();
-        BOOST_LOG_TRIVIAL(info) << "Successfully saved " << points.size() 
-                               << " 3D points to file: " << filename;
-        
-    } catch (const std::exception& e) {
-        BOOST_LOG_TRIVIAL(error) << "Error saving 3D points to file: " << e.what();
-    }
-}
+
 
 // 辅助函数：计算点集合的中心点
 static Vec3d calculate_centroid(const std::vector<Vec3d>& points) {
@@ -1277,7 +975,6 @@ static double get_y_from_xz_brim(const BrimRegion3D& region, double layer_z) {
 
 // 前向声明
 static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>& lines);
-static void save_vertical_brim_paths_to_file(size_t layer_id, double layer_z, const ExtrusionEntityCollection& vertical_brim_paths);
 
 // 🔧 改进：计算基于实际填充区域的横向填充线段
 static std::vector<Line> calculate_horizontal_fill_lines(
@@ -1483,116 +1180,12 @@ static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>&
                                 << ") to (" << unscale_(line.b.x()) << "," << unscale_(line.b.y()) << ")";
     }
     
-    // 🔧 同时保存垂直brim路径到文件（用于调试和验证）
-    // save_vertical_brim_paths_to_file(layer->id(), layer->slice_z, layer->vertical_brim_paths);
+
 }
 
-// 保存垂直brim路径到文件
-static void save_vertical_brim_paths_to_file(
-    size_t layer_id, 
-    double layer_z, 
-    const ExtrusionEntityCollection& vertical_brim_paths) {
-    
-    if (vertical_brim_paths.entities.empty()) {
-        return;
-    }
-    
-    // 生成文件名
-    std::string filename = "vertical_brim_layer_" + std::to_string(layer_id) + 
-                          "_z" + std::to_string(layer_z) + ".txt";
-    
-    try {
-        std::ofstream file(filename);
-        if (!file.is_open()) {
-            BOOST_LOG_TRIVIAL(error) << "Failed to open file for writing: " << filename;
-            return;
-        }
-        
-        file << "# Vertical Brim Paths for Layer " << layer_id << " (Z=" << layer_z << ")\n";
-        file << "# Format: PathIndex StartX StartY EndX EndY Width Height Role\n";
-        file << "# Coordinates in mm\n\n";
-        
-        for (size_t i = 0; i < vertical_brim_paths.entities.size(); ++i) {
-            const ExtrusionEntity* entity = vertical_brim_paths.entities[i];
-            const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity);
-            
-            if (path && path->polyline.points.size() >= 2) {
-                const Point& start = path->polyline.points.front();
-                const Point& end = path->polyline.points.back();
-                
-                file << std::fixed << std::setprecision(3)
-                     << i << " "
-                     << unscale_(start.x()) << " " << unscale_(start.y()) << " "
-                     << unscale_(end.x()) << " " << unscale_(end.y()) << " "
-                     << path->width << " " << path->height << " "
-                     << path->role() << "\n";
-            }
-        }
-        
-        file.close();
-        BOOST_LOG_TRIVIAL(info) << "💾 Saved " << vertical_brim_paths.entities.size() 
-                               << " vertical brim paths to: " << filename;
-        
-    } catch (const std::exception& e) {
-        BOOST_LOG_TRIVIAL(error) << "Error saving vertical brim paths: " << e.what();
-    }
-}
 
-// 🔧 新增：保存结构化brim区域到文件
-static void save_structured_brim_regions_to_file(
-    const std::vector<BrimRegion3D>& brim_regions, 
-    const std::string& filename, 
-    const std::string& description) {
-    
-    try {
-        std::ofstream file(filename);
-        if (!file.is_open()) {
-            BOOST_LOG_TRIVIAL(error) << "Failed to open file for writing: " << filename;
-            return;
-        }
-        
-        file << std::fixed << std::setprecision(6);
-        file << "# " << description << "\n";
-        file << "# Format: ObjectID RegionIndex IsSupportBrim ContourType PointIndex X Y Z\n";
-        file << "# ContourType: 0=outer_contour, 1=hole_0, 2=hole_1, etc.\n";
-        file << "# Coordinates are in mm units\n\n";
-        
-        for (const BrimRegion3D& region : brim_regions) {
-            file << "# Object " << region.object_id.id 
-                 << " Region " << region.region_index 
-                 << " (" << (region.is_support_brim ? "Support" : "Normal") << " Brim)\n";
-            
-            // 保存外轮廓
-            file << "# Outer contour (" << region.contour_points.size() << " points)\n";
-            for (size_t pt_idx = 0; pt_idx < region.contour_points.size(); ++pt_idx) {
-                const Vec3d& pt = region.contour_points[pt_idx];
-                file << region.object_id.id << " " << region.region_index << " " 
-                     << (region.is_support_brim ? 1 : 0) << " 0 " << pt_idx << " "
-                     << pt.x() << " " << pt.y() << " " << pt.z() << "\n";
-            }
-            
-            // 保存孔洞
-            for (size_t hole_idx = 0; hole_idx < region.hole_points.size(); ++hole_idx) {
-                const std::vector<Vec3d>& hole = region.hole_points[hole_idx];
-                file << "# Hole " << hole_idx << " (" << hole.size() << " points)\n";
-                for (size_t pt_idx = 0; pt_idx < hole.size(); ++pt_idx) {
-                    const Vec3d& pt = hole[pt_idx];
-                    file << region.object_id.id << " " << region.region_index << " " 
-                         << (region.is_support_brim ? 1 : 0) << " " << (hole_idx + 1) << " " << pt_idx << " "
-                         << pt.x() << " " << pt.y() << " " << pt.z() << "\n";
-                }
-            }
-            file << "\n";
-        }
-        
-        file.close();
-        BOOST_LOG_TRIVIAL(info) << "Successfully saved " << brim_regions.size() 
-                               << " structured brim regions to file: " << filename;
-        
-    } catch (const std::exception& e) {
-        BOOST_LOG_TRIVIAL(error) << "Error saving structured brim regions to file: " << e.what();
-    }
-}
+
+
 
 // 为带式打印机生成和处理brim数据
 void BeltPrinterHelper::generate_belt_printer_brim(
@@ -1633,10 +1226,7 @@ void BeltPrinterHelper::generate_belt_printer_brim(
         BOOST_LOG_TRIVIAL(info) << "  - Normal brim regions: " << normal_brim_count;
         BOOST_LOG_TRIVIAL(info) << "  - Support brim regions: " << support_brim_count;
         
-        // 保存原始结构化brim数据
-        BOOST_LOG_TRIVIAL(info) << "💾 Saving original structured brim data";
-        save_structured_brim_regions_to_file(original_brim_regions, 
-            "brim_structured_original.txt", "Original Structured Brim Regions (Z=0)");
+
         
         // 🔧 计算并显示原始brim的中心点信息
         Vec3d original_centroid = calculate_brim_regions_centroid(original_brim_regions);
@@ -1652,7 +1242,7 @@ void BeltPrinterHelper::generate_belt_printer_brim(
                 all_brim_points_3d.insert(all_brim_points_3d.end(), hole.begin(), hole.end());
             }
         }
-        // save_3d_points_to_file(all_brim_points_3d, "brim_3d_original.txt", "Original 3D Brim Points (Z=0)");
+
         
         // 第二步：获取belt printer变换矩阵并应用变换
         // 检查是否需要belt printer变换
@@ -1717,10 +1307,7 @@ void BeltPrinterHelper::generate_belt_printer_brim(
             BOOST_LOG_TRIVIAL(info) << "🎯 Applying Z and Y offsets (model_center_y=" << model_center_y << ")";
             transformed_brim_regions = apply_z_offset_to_brim_regions(transformed_brim_regions, model_center_y);
             
-            // 保存变换后的结构化brim数据
-            BOOST_LOG_TRIVIAL(info) << "💾 Saving transformed structured brim data";
-            save_structured_brim_regions_to_file(transformed_brim_regions, 
-                "brim_structured_transformed.txt", "Transformed Structured Brim Regions (Belt Printer Applied)");
+
             
             // 🔧 验证：变换后仍然可以识别每个brim区域
             BOOST_LOG_TRIVIAL(info) << "✅ Verification: After transformation, we can still identify:";
@@ -1741,8 +1328,7 @@ void BeltPrinterHelper::generate_belt_printer_brim(
                     transformed_brim_points.insert(transformed_brim_points.end(), hole.begin(), hole.end());
                 }
             }
-                            // save_3d_points_to_file(transformed_brim_points, "brim_3d_transformed.txt", 
-            //                     "Transformed 3D Brim Points (Belt Printer Applied)");
+
             
             // 🆕 为每个PrintObject生成垂直brim
             BOOST_LOG_TRIVIAL(info) << "🎯 Starting vertical brim generation for all print objects";

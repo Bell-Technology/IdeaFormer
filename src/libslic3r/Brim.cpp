@@ -1036,12 +1036,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                             BOOST_LOG_TRIVIAL(info) << "🔥 Brim diff areas: " << brimDiff.size();
                             
                             // 🔍 保存brim区域生成的中间结果
-                            /*
-                            if (!brimDiff.empty()) {
-                                std::string filename = "brim_diff_object_" + std::to_string(object->id().id);
-                                BeltPrinterHelper::save_geometry_to_file(brimDiff, filename, "Brim Diff Areas");
-                            }
-                            */
+
                             
                             append(brim_area_object, brimDiff);
                         }
@@ -1149,16 +1144,12 @@ static ExPolygons outer_inner_brim_area(const Print& print,
         BOOST_LOG_TRIVIAL(info) << "  - Object " << pair.first.id << " brim areas: " << pair.second.size();
         // if (!pair.second.empty()) {
         //     std::string filename = "brim_before_nobrim_object_" + std::to_string(pair.first.id);
-        //     BeltPrinterHelper::save_geometry_to_file(pair.second, filename, "Brim Areas Before No-Brim Processing");
+
         // }
     }
     
     // 🔍 保存no_brim_area
-    /*
-    if (!no_brim_area.empty()) {
-        BeltPrinterHelper::save_geometry_to_file(no_brim_area, "no_brim_area", "No Brim Areas");
-    }
-    */
+
     
     for (const PrintObject* object : print.objects()) {
         if (brimAreaMap.find(object->id()) != brimAreaMap.end())
@@ -1170,12 +1161,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                                    << originalBrim.size() << " -> " << brimAreaMap[object->id()].size();
             
             // 🔍 保存处理后的brim区域
-            /*
-            if (!brimAreaMap[object->id()].empty()) {
-                std::string filename = "brim_after_nobrim_object_" + std::to_string(object->id().id);
-                BeltPrinterHelper::save_geometry_to_file(brimAreaMap[object->id()], filename, "Brim Areas After No-Brim Processing");
-            }
-            */
+
         }
 
         if (supportBrimAreaMap.find(object->id()) != supportBrimAreaMap.end())
@@ -1183,10 +1169,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
     }
 
     brim_area.clear();
-    // // 🔍 保存objectIslands数据
-    // if (!objectIslands.empty()) {
-    //     BeltPrinterHelper::save_geometry_to_file(objectIslands, "objectIslands", "Object Islands for Brim Filtering");
-    // }
+
     
     BOOST_LOG_TRIVIAL(info) << "🔍 Starting final brim area filtering:";
     for (const PrintObject* object : print.objects()) {
@@ -1206,12 +1189,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             brimAreaMap[object->id()].clear();
             
             // 🔍 保存过滤前的区域
-            /*
-            if (!tempArea.empty()) {
-                std::string filename = "brim_before_filter_object_" + std::to_string(object->id().id);
-                BeltPrinterHelper::save_geometry_to_file(tempArea, filename, "Brim Areas Before Final Filtering");
-            }
-            */
+
 
             for (int ia = 0; ia != tempArea.size(); ++ia) {
                 // find this object's other brim area
@@ -1235,10 +1213,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             
             // 🔍 保存过滤后的区域
             
-            // if (!brimAreaMap[object->id()].empty()) {
-            //     std::string filename = "brim_after_filter_object_" + std::to_string(object->id().id);
-            //     BeltPrinterHelper::save_geometry_to_file(brimAreaMap[object->id()], filename, "Brim Areas After Final Filtering");
-            // }
+
             
             
             expolygons_append(brim_area, brimAreaMap[object->id()]);
@@ -1896,8 +1871,7 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
     size_t          num_loops = size_t(floor(brim_width_max / flow.spacing()));
     BOOST_LOG_TRIVIAL(debug) << "brim_width_max, num_loops: " << brim_width_max << ", " << num_loops;
     
-    // 🆕 保存生成的brim数据到文件（仅用于标准打印机）
-    BeltPrinterHelper::save_brim_to_file(brimMap, supportBrimMap, print);
+
 }
 
 } // namespace Slic3r
