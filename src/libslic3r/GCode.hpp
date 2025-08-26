@@ -317,6 +317,12 @@ private:
         const Layer& layer,
         unsigned int extruder_id);
 
+    // 🆕 生成垂直brim的G-code
+    std::string generate_vertical_brim(
+        const Layer& layer,
+        unsigned int extruder_id
+    );
+
     LayerResult process_layer(
         const Print                     &print,
         // Set of object & print layers of the same PrintObject and with the same print_z.

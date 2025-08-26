@@ -156,6 +156,9 @@ public:
     // BBS
     ExPolygons              loverhangs;
     BoundingBox             loverhangs_bbox;
+    
+    // 🆕 垂直brim支持：存储该层的垂直brim挤出路径
+    ExtrusionEntityCollection vertical_brim_paths;
     size_t                  region_count() const { return m_regions.size(); }
     const LayerRegion*      get_region(int idx) const { return m_regions[idx]; }
     LayerRegion*            get_region(int idx) { return m_regions[idx]; }
@@ -199,7 +202,13 @@ public:
     void                    export_region_fill_surfaces_to_svg_debug(const char *name) const;
 
     // Is there any valid extrusion assigned to this LayerRegion?
-    virtual bool            has_extrusions() const { for (auto layerm : m_regions) if (layerm->has_extrusions()) return true; return false; }
+    virtual bool            has_extrusions() const { 
+        for (auto layerm : m_regions) 
+            if (layerm->has_extrusions()) 
+                return true; 
+        // 🆕 也检查垂直brim路径
+        return !vertical_brim_paths.entities.empty();
+    }
 
     //BBS
     void simplify_wall_extrusion_path() { for (auto layerm : m_regions) layerm->simplify_wall_extrusion_entity();}

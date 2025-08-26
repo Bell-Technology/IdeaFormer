@@ -3583,6 +3583,69 @@ std::string GCode::generate_skirt(const Print &print,
     return gcode;
 }
 
+// 🆕 生成垂直brim的G-code
+std::string GCode::generate_vertical_brim(
+    const Layer& layer,
+    unsigned int extruder_id)
+{
+    std::string gcode;
+    
+    // 检查该层是否有垂直brim路径
+    if (layer.vertical_brim_paths.entities.empty()) {
+        return gcode;
+    }
+    
+    BOOST_LOG_TRIVIAL(debug) << "Generating vertical brim G-code for layer " << layer.id() 
+                            << " with " << layer.vertical_brim_paths.entities.size() << " paths";
+    
+    // 设置原点
+    set_origin(Vec2d::Zero());
+    
+    // 使用外部移动路径
+    m_avoid_crossing_perimeters.use_external_mp();
+    
+    // 获取挤出参数
+    const PrintObject* print_object = layer.object();
+    if (!print_object) {
+        return gcode;
+    }
+    
+    const PrintConfig& print_config = print_object->print()->config();
+    double nozzle_diameter = print_config.nozzle_diameter.get_at(0);
+    Flow vertical_brim_flow = Flow::new_from_config_width(
+        frPerimeter,  // 使用perimeter的流量角色（适用于brim类型）
+        ConfigOptionFloatOrPercent(nozzle_diameter * 1.125, false),  // 挤出宽度
+        nozzle_diameter,
+        layer.height
+    );
+    
+    double mm3_per_mm = vertical_brim_flow.mm3_per_mm();
+    
+    // 为每个垂直brim路径生成G-code
+    for (const ExtrusionEntity* entity : layer.vertical_brim_paths.entities) {
+        const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity);
+        if (!path) {
+            continue;
+        }
+        
+        // 创建路径的副本并调整流量参数
+        ExtrusionPath adjusted_path = *path;
+        adjusted_path.height = vertical_brim_flow.height();
+        adjusted_path.mm3_per_mm = mm3_per_mm;
+        adjusted_path.width = vertical_brim_flow.width();
+        
+        // 生成该路径的G-code
+        gcode += this->extrude_path(adjusted_path, "vertical brim", m_config.support_speed.value);
+    }
+    
+    BOOST_LOG_TRIVIAL(debug) << "Generated vertical brim G-code: " << gcode.length() << " characters";
+    
+    // 恢复外部移动路径设置
+    m_avoid_crossing_perimeters.use_external_mp(false);
+    
+    return gcode;
+}
+
 // In sequential mode, process_layer is called once per each object and its copy,
 // therefore layers will contain a single entry and single_object_instance_idx will point to the copy of the object.
 // In non-sequential mode, process_layer is called per each print_z height with all object and support layers accumulated.
@@ -4128,6 +4191,9 @@ LayerResult GCode::process_layer(
         if (print.config().skirt_type == stCombined && !print.skirt().empty())
             gcode += generate_skirt(print, print.skirt(), Point(0, 0), layer.object()->config().skirt_start_angle, layer_tools, layer,
                                     extruder_id);
+
+        // 🆕 生成垂直brim G-code
+        gcode += generate_vertical_brim(layer, extruder_id);
 
         std::string gcode_toolchange;
         if (has_wipe_tower) {
