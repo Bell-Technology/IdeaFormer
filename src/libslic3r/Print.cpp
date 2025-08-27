@@ -2,6 +2,7 @@
 #include "Exception.hpp"
 #include "Print.hpp"
 #include "BoundingBox.hpp"
+#include "BeltPrinterHelper.hpp"
 #include "Brim.hpp"
 #include "ClipperUtils.hpp"
 #include "Extruder.hpp"
@@ -313,6 +314,7 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
             || opt_key == "enable_filament_ramming"
             || opt_key == "purge_in_prime_tower"
             || opt_key == "z_offset"
+            || opt_key == "y_offset"
             || opt_key == "support_multi_bed_types"
             ) {
             steps.emplace_back(psWipeTower);
@@ -1686,12 +1688,25 @@ Flow Print::brim_flow() const
        extruders and take the one with, say, the smallest index.
        The same logic should be applied to the code that selects the extruder during G-code
        generation as well. */
-    return Flow::new_from_config_width(
+    Flow base_flow = Flow::new_from_config_width(
         frPerimeter,
         // Flow::new_from_config_width takes care of the percent to value substitution
 		width,
         (float)m_config.nozzle_diameter.get_at(m_print_regions.front()->config().wall_filament-1),
 		(float)this->skirt_first_layer_height());
+    
+    // Apply brim flow ratio for belt printer only
+    bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(m_config.gantry_angle.value);
+    if (is_belt_printer && !m_objects.empty()) {
+        double flow_ratio = m_objects.front()->config().brim_flow_ratio.value / 100.0;
+        if (std::abs(flow_ratio - 1.0) > 0.001) {
+            base_flow = base_flow.with_flow_ratio(flow_ratio);
+            BOOST_LOG_TRIVIAL(debug) << "Applied belt printer brim flow ratio: " << flow_ratio 
+                                    << " (gantry_angle: " << m_config.gantry_angle.value << "°)";
+        }
+    }
+    
+    return base_flow;
 }
 
 Flow Print::skirt_flow() const

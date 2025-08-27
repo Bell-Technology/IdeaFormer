@@ -16,6 +16,18 @@ namespace Slic3r {
 class ModelVolume;
 class PrintObject;
 
+// 🔧 结构化的三维brim区域数据结构
+struct BrimRegion3D {
+    ObjectID object_id;
+    size_t region_index;
+    bool is_support_brim;
+    std::vector<Vec3d> contour_points;
+    std::vector<std::vector<Vec3d>> hole_points;
+    
+    BrimRegion3D(ObjectID id, size_t idx, bool is_support = false) 
+        : object_id(id), region_index(idx), is_support_brim(is_support) {}
+};
+
 class BeltPrinterHelper
 {
 public:
@@ -39,11 +51,33 @@ public:
         const ModelObject* model_object
     );
 
+    // 🆕 获取原始底层轮廓用于brim计算（不应用45°打印机变换）
+    static ExPolygons get_original_bottom_layer_contours(
+        const PrintObject* print_object, 
+        double gantry_angle
+    );
+
+
+
+    // 🆕 为带式打印机生成和处理brim数据
+    static void generate_belt_printer_brim(
+        const std::map<ObjectID, ExPolygons>& brimAreaMap,
+        const std::map<ObjectID, ExPolygons>& supportBrimAreaMap,
+        const Print& print
+    );
+
+    // 🆕 为每层生成垂直brim填充线段
+    static void generate_vertical_brim_for_layers(
+        const std::vector<BrimRegion3D>& transformed_brim_regions,
+        PrintObject* print_object
+    );
+
 private:
     // 缓存相关的静态方法和数据
     struct TransformCache {
         Transform3d backup_trafo;
         Transform3d result_trafo;
+        BoundingBoxf3 result_bbox;  // 缓存变形后的包围盒
         double gantry_angle;
         std::string key;
     };
@@ -55,6 +89,14 @@ private:
     static void set_volume_backup_cache(const ModelVolume* volume, const std::string& key, const Transform3d& trafo, double gantry_angle);
     static Transform3d get_volume_transform_cache(const ModelVolume* volume, const std::string& key, double gantry_angle);
     static void set_volume_transform_cache(const ModelVolume* volume, const std::string& key, const Transform3d& trafo, double gantry_angle);
+    static void set_volume_bbox_cache(const ModelVolume* volume, const std::string& key, const BoundingBoxf3& bbox, double gantry_angle);
+
+public:
+    // 获取缓存的变形后包围盒
+    static BoundingBoxf3 get_volume_transformed_bbox(const ModelVolume* volume, const std::string& key, double gantry_angle);
+    static bool has_volume_transformed_bbox(const ModelVolume* volume, const std::string& key, double gantry_angle);
+
+private:
 };
 
 } // namespace Slic3r

@@ -806,7 +806,10 @@ void GCodeProcessor::apply_config(const PrintConfig& config)
     const ConfigOptionFloat* z_offset = config.option<ConfigOptionFloat>("z_offset");
     if (z_offset != nullptr)
         m_z_offset = z_offset->value;
-
+        
+    const ConfigOptionFloat* y_offset = config.option<ConfigOptionFloat>("y_offset");
+    if (y_offset != nullptr)
+        m_y_offset = y_offset->value;
 }
 
 void GCodeProcessor::apply_config(const DynamicPrintConfig& config)
@@ -1114,6 +1117,10 @@ void GCodeProcessor::apply_config(const DynamicPrintConfig& config)
     const ConfigOptionFloat* z_offset = config.option<ConfigOptionFloat>("z_offset");
     if (z_offset != nullptr)
         m_z_offset = z_offset->value;
+
+    const ConfigOptionFloat* y_offset = config.option<ConfigOptionFloat>("y_offset");
+    if (y_offset != nullptr)
+        m_y_offset = y_offset->value;
 }
 
 void GCodeProcessor::enable_stealth_time_estimator(bool enabled)
@@ -1153,6 +1160,7 @@ void GCodeProcessor::reset()
     m_travel_dist = 0.0f;
     m_fan_speed = 0.0f;
     m_z_offset = 0.0f;
+    m_y_offset = 0.0f;
 
     m_extrusion_role = erNone;
     m_extruder_id = 0;

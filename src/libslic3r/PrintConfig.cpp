@@ -1290,6 +1290,17 @@ void PrintConfigDef::init_fff_params()
     def->mode = comSimple;
     def->set_default_value(new ConfigOptionFloat(0.));
 
+    def = this->add("brim_flow_ratio", coPercent);
+    def->label = L("Brim flow ratio");
+    def->category = L("Support");
+    def->tooltip = L("Flow ratio for brim extrusion in belt printer mode. Only applies when gantry angle > 0. "
+                     "100% means normal flow, higher values increase material flow.");
+    def->sidetext = L("%");
+    def->min = 10;
+    def->max = 500;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionPercent(100));
+
     def = this->add("brim_type", coEnum);
     def->label = L("Brim type");
     def->category = L("Support");
@@ -4874,6 +4885,16 @@ void PrintConfigDef::init_fff_params()
     def->sidetext = "mm";	// milimeters, don't need translation
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("y_offset", coFloat);
+    def->label = L("Y offset");
+    def->tooltip = L("This value will be added (or subtracted) from all the Y coordinates "
+                   "in the output G-code. It is used to compensate for bad Y endstop position: "
+                   "for example, if your endstop zero actually leaves the nozzle 0.3mm far "
+                   "from the print bed, set this to -0.3 (or fix your endstop).");
+    def->sidetext = "mm";	// milimeters, don't need translation
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0));
     
     def = this->add("enable_support", coBool);
     //BBS: remove material behind support
@@ -7576,6 +7597,19 @@ std::map<std::string, std::string> validate(const FullPrintConfig &cfg, bool und
             if (error_message.find(opt_key) == error_message.end())
                 error_message.emplace(opt_key, opt->serialize() + L(" not in range ") +"[" + std::to_string(optdef->min) + "," + std::to_string(optdef->max) + "]");
             //return std::string("Value out of range: " + opt_key);
+        }
+    }
+
+    // Validate brim_flow_ratio: only applicable for belt printer (gantry_angle > 0)
+    {
+        double gantry_angle = cfg.gantry_angle.value;
+        bool is_belt_printer = std::abs(gantry_angle) > 0.001;
+        double brim_flow_ratio = cfg.brim_flow_ratio.value;
+        
+        if (!is_belt_printer && std::abs(brim_flow_ratio - 100.0) > 0.001) {
+            error_message.emplace("brim_flow_ratio", 
+                L("Brim flow ratio can only be used with belt printers (gantry angle > 0). Current gantry angle: ") + 
+                std::to_string(gantry_angle) + L("°"));
         }
     }
 

@@ -45,8 +45,15 @@ void ConfigManipulation::toggle_field(const std::string &opt_key, const bool tog
 void ConfigManipulation::toggle_line(const std::string& opt_key, const bool toggle)
 {
     if (local_config) {
-        if (local_config->option(opt_key) == nullptr)
-            return;
+        if (local_config->option(opt_key) == nullptr) {
+            // Special handling for brim_flow_ratio - it should be shown/hidden based on belt printer logic
+            // even if it's not currently in the local_config (e.g., during initialization)
+            if (opt_key == "brim_flow_ratio") {
+                // Don't return early, let the toggle logic proceed
+            } else {
+                return;
+            }
+        }
     }
     if (cb_toggle_line)
         cb_toggle_line(opt_key, toggle);
@@ -184,7 +191,7 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
     bool is_object_config = (!is_global_config && !is_plate_config);
 
     // layer_height shouldn't be equal to zero
-    auto layer_height = config->opt_float("layer_height");
+    auto layer_height = config->has("layer_height") ? config->opt_float("layer_height") : 0.2;
     auto gpreset = GUI::wxGetApp().preset_bundle->printers.get_edited_preset();
     if (layer_height < EPSILON)
     {
@@ -213,7 +220,8 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
     }
 
     //BBS: ironing_spacing shouldn't be too small or equal to zero
-    if (config->opt_float("ironing_spacing") < 0.05)
+    double ironing_spacing = config->has("ironing_spacing") ? config->opt_float("ironing_spacing") : 0.1;
+    if (ironing_spacing < 0.05)
     {
         const wxString msg_text = _(L("Too small ironing spacing.\nReset to 0.1"));
         MessageDialog dialog(nullptr, msg_text, "", wxICON_WARNING | wxOK);
@@ -224,7 +232,8 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
         apply(config, &new_conf);
         is_msg_dlg_already_exist = false;
     }
-    if (config->opt_float("support_ironing_spacing") < 0.05)
+    double support_ironing_spacing = config->has("support_ironing_spacing") ? config->opt_float("support_ironing_spacing") : 0.1;
+    if (support_ironing_spacing < 0.05)
     {
         const wxString msg_text = _(L("Too small ironing spacing.\nReset to 0.1"));
         MessageDialog dialog(nullptr, msg_text, "", wxICON_WARNING | wxOK);
@@ -403,7 +412,7 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
 
     // BBS
     if (has_wipe_tower && config->opt_bool("enable_support") && !config->opt_bool("independent_support_layer_height")) {
-        double top_gap_raw = config->opt_float("support_top_z_distance");
+        double top_gap_raw = config->has("support_top_z_distance") ? config->opt_float("support_top_z_distance") : 0.0;
         //double bottom_gap_raw = config->opt_float("support_bottom_z_distance");
         double top_gap = std::round(top_gap_raw / layer_height) * layer_height;
         //double bottom_gap = std::round(bottom_gap_raw / layer_height) * layer_height;
@@ -475,8 +484,9 @@ void ConfigManipulation::update_print_fff_config(DynamicPrintConfig* config, con
     }
 
     // layer_height shouldn't be equal to zero
-    float skin_depth = config->opt_float("skin_infill_depth");
-    if (config->opt_float("infill_lock_depth") > skin_depth) {
+    float skin_depth = config->has("skin_infill_depth") ? config->opt_float("skin_infill_depth") : 0.0;
+    float infill_lock_depth = config->has("infill_lock_depth") ? config->opt_float("infill_lock_depth") : 0.0;
+    if (infill_lock_depth > skin_depth) {
         const wxString     msg_text = _(L("lock depth should smaller than skin depth.\nReset to 50% of skin depth"));
         MessageDialog      dialog(m_msg_dlg_parent, msg_text, "", wxICON_WARNING | wxOK);
         DynamicPrintConfig new_conf = *config;
@@ -628,13 +638,15 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, co
     for (auto el : { "top_surface_line_width", "top_surface_speed" })
         toggle_field(el, has_top_shell);
 
-    bool have_default_acceleration = config->opt_float("default_acceleration") > 0;
+    double default_acceleration = config->has("default_acceleration") ? config->opt_float("default_acceleration") : 0.0;
+    bool have_default_acceleration = default_acceleration > 0;
 
     for (auto el : {"outer_wall_acceleration", "inner_wall_acceleration", "initial_layer_acceleration",
         "top_surface_acceleration", "travel_acceleration", "bridge_acceleration", "sparse_infill_acceleration", "internal_solid_infill_acceleration"})
         toggle_field(el, have_default_acceleration);
 
-    bool have_default_jerk = config->opt_float("default_jerk") > 0;
+    double default_jerk = config->has("default_jerk") ? config->opt_float("default_jerk") : 0.0;
+    bool have_default_jerk = default_jerk > 0;
 
     for (auto el : { "outer_wall_jerk", "inner_wall_jerk", "initial_layer_jerk", "top_surface_jerk", "travel_jerk", "infill_jerk"})
         toggle_field(el, have_default_jerk);
@@ -652,11 +664,24 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, co
     bool have_brim_width = (config->opt_enum<BrimType>("brim_type") != btNoBrim) && config->opt_enum<BrimType>("brim_type") != btAutoBrim &&
                            config->opt_enum<BrimType>("brim_type") != btPainted;
     toggle_field("brim_width", have_brim_width);
+    
+    // brim_flow_ratio is only visible for belt printer (gantry_angle > 0)
+    // Try to get gantry_angle from printer config first, then from current config
+    double gantry_angle = 0.0;
+    auto gpreset = GUI::wxGetApp().preset_bundle->printers.get_edited_preset();
+    if (gpreset.config.has("gantry_angle")) {
+        gantry_angle = gpreset.config.opt_float("gantry_angle");
+    } else if (config->has("gantry_angle")) {
+        gantry_angle = config->opt_float("gantry_angle");
+    }
+    bool is_belt_printer = std::abs(gantry_angle) > 0.001;
+    toggle_line("brim_flow_ratio", is_belt_printer && have_brim);
+    
     // wall_filament uses the same logic as in Print::extruders()
     toggle_field("wall_filament", have_perimeters || have_brim);
 
     bool have_brim_ear = (config->opt_enum<BrimType>("brim_type") == btEar);
-    const auto brim_width = config->opt_float("brim_width");
+    const auto brim_width = config->has("brim_width") ? config->opt_float("brim_width") : 0.0;
     // disable brim_ears_max_angle and brim_ears_detection_length if brim_width is 0
     toggle_field("brim_ears_max_angle", brim_width > 0.0f);
     toggle_field("brim_ears_detection_length", brim_width > 0.0f);
@@ -665,14 +690,16 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, co
     toggle_line("brim_ears_detection_length", have_brim_ear);
 
     // Hide Elephant foot compensation layers if elefant_foot_compensation is not enabled
-    toggle_line("elefant_foot_compensation_layers", config->opt_float("elefant_foot_compensation") > 0);
+    double elefant_foot_compensation = config->has("elefant_foot_compensation") ? config->opt_float("elefant_foot_compensation") : 0.0;
+    toggle_line("elefant_foot_compensation_layers", elefant_foot_compensation > 0);
 
     bool have_raft = config->opt_int("raft_layers") > 0;
     bool have_support_material = config->opt_bool("enable_support") || have_raft;
 
     SupportType support_type = config->opt_enum<SupportType>("support_type");
     bool have_support_interface = config->opt_int("support_interface_top_layers") > 0 || config->opt_int("support_interface_bottom_layers") > 0;
-    bool have_support_soluble = have_support_material && config->opt_float("support_top_z_distance") == 0;
+    double support_top_z_distance = config->has("support_top_z_distance") ? config->opt_float("support_top_z_distance") : 0.0;
+    bool have_support_soluble = have_support_material && support_top_z_distance == 0;
     auto support_style = config->opt_enum<SupportMaterialStyle>("support_style");
     for (auto el : { "support_style", "support_base_pattern",
         "support_base_pattern_spacing", "support_expansion", "support_angle",
@@ -828,7 +855,8 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, co
     toggle_line("make_overhang_printable_angle", have_make_overhang_printable);
     toggle_line("make_overhang_printable_hole_size", have_make_overhang_printable);
 
-    toggle_line("min_width_top_surface", config->opt_bool("only_one_wall_top") || ((config->opt_float("min_length_factor") > 0.5f) && have_arachne)); // 0.5 is default value
+    double min_length_factor = config->has("min_length_factor") ? config->opt_float("min_length_factor") : 0.5;
+    toggle_line("min_width_top_surface", config->opt_bool("only_one_wall_top") || ((min_length_factor > 0.5f) && have_arachne)); // 0.5 is default value
 
     for (auto el : { "hole_to_polyhole_threshold", "hole_to_polyhole_twisted" })
         toggle_line(el, config->opt_bool("hole_to_polyhole"));
@@ -900,8 +928,8 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, co
 
 void ConfigManipulation::update_print_sla_config(DynamicPrintConfig* config, const bool is_global_config/* = false*/)
 {
-    double head_penetration = config->opt_float("support_head_penetration");
-    double head_width = config->opt_float("support_head_width");
+    double head_penetration = config->has("support_head_penetration") ? config->opt_float("support_head_penetration") : 1.0;
+    double head_width = config->has("support_head_width") ? config->opt_float("support_head_width") : 1.0;
     if (head_penetration > head_width) {
         //wxString msg_text = _(L("Head penetration should not be greater than the head width."));
         wxString msg_text = "Head penetration should not be greater than the head width.";
@@ -915,8 +943,8 @@ void ConfigManipulation::update_print_sla_config(DynamicPrintConfig* config, con
         }
     }
 
-    double pinhead_d = config->opt_float("support_head_front_diameter");
-    double pillar_d = config->opt_float("support_pillar_diameter");
+    double pinhead_d = config->has("support_head_front_diameter") ? config->opt_float("support_head_front_diameter") : 1.0;
+    double pillar_d = config->has("support_pillar_diameter") ? config->opt_float("support_pillar_diameter") : 1.0;
     if (pinhead_d > pillar_d) {
         //wxString msg_text = _(L("Pinhead diameter should be smaller than the pillar diameter."));
         wxString msg_text = "Pinhead diameter should be smaller than the pillar diameter.";

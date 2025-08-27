@@ -931,6 +931,16 @@ boost::any ConfigOptionsGroup::get_config_value(const DynamicPrintConfig& config
 	boost::any ret;
 	wxString text_value = wxString("");
 	const ConfigOptionDef* opt = config.def()->get(opt_key);
+	
+	// Safety check: if option definition doesn't exist, return empty boost::any
+	if (!opt) {
+		return boost::any();
+	}
+	
+	// Safety check: if option value doesn't exist in config, return default/empty value
+	if (!config.has(opt_key)) {
+		return boost::any();
+	}
 
     if (opt->nullable)
     {
@@ -1068,6 +1078,16 @@ boost::any ConfigOptionsGroup::get_config_value2(const DynamicPrintConfig& confi
 
     boost::any ret;
     const ConfigOptionDef* opt = config.def()->get(opt_key);
+    
+    // Safety check: if option definition doesn't exist, return empty boost::any
+    if (!opt) {
+        return boost::any();
+    }
+    
+    // Safety check: if option value doesn't exist in config, return default/empty value
+    if (!config.has(opt_key)) {
+        return boost::any();
+    }
 
     if (opt->nullable)
     {
