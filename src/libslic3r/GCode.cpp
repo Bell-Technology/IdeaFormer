@@ -5408,7 +5408,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
     if (this->on_first_layer()) {
         //BBS: for solid infill of initial layer, speed can be higher as long as
         //wall lines have be attached
-        if (path.role() != erBottomSurface)
+        if (path.role() != erBottomSurface) 
             speed = m_config.get_abs_value("initial_layer_speed");
     }
     else if(m_config.slow_down_layers > 1){
