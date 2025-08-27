@@ -903,7 +903,7 @@ static double get_y_from_xz_brim(const BrimRegion3D& region, double layer_z) {
 }
 
 // 前向声明
-static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>& lines);
+static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>& lines, const Print& print);
 
 // 🔧 改进：计算基于实际填充区域的横向填充线段
 static std::vector<Line> calculate_horizontal_fill_lines(
@@ -1061,8 +1061,8 @@ void BeltPrinterHelper::generate_vertical_brim_for_layers(
         );
         
         if (!horizontal_lines.empty()) {
-            // 转换为ExtrusionPath并添加到层
-            add_horizontal_lines_to_layer(layer, horizontal_lines);
+            // 转换为ExtrusionPath并添加到层（使用调整后的flow）
+            add_horizontal_lines_to_layer(layer, horizontal_lines, *print_object->print());
             total_lines_generated += horizontal_lines.size();
             
             BOOST_LOG_TRIVIAL(debug) << "Layer " << layer_id << " (Z=" << layer_z 
@@ -1074,8 +1074,8 @@ void BeltPrinterHelper::generate_vertical_brim_for_layers(
                            << " total vertical brim lines across all layers";
 }
 
-// 将横向线段添加到层
-static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>& lines) {
+// 将横向线段添加到层（使用调整后的flow）
+static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>& lines, const Print& print) {
     if (!layer || lines.empty()) {
         return;
     }
@@ -1086,11 +1086,14 @@ static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>&
         return;
     }
     
-    // 使用与普通brim相似的挤出参数
-    const PrintConfig& print_config = print_object->print()->config();
-    double nozzle_diameter = print_config.nozzle_diameter.get_at(0);
-    double extrusion_width = nozzle_diameter * 1.125;  // 默认挤出宽度
+    // 🔧 使用调整后的brim flow（会应用brim_flow_ratio）
+    Flow brim_flow = print.brim_flow();
+    double extrusion_width = brim_flow.width();
     double layer_height = layer->height;
+    double mm3_per_mm = brim_flow.mm3_per_mm();
+    
+    BOOST_LOG_TRIVIAL(debug) << "Belt printer vertical brim flow - width: " << extrusion_width 
+                            << ", mm3_per_mm: " << mm3_per_mm << ", height: " << layer_height;
     
     // 为每条线段创建ExtrusionPath并直接添加到layer的vertical_brim_paths
     for (const Line& line : lines) {
@@ -1099,12 +1102,14 @@ static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>&
         path->set_extrusion_role(erBrim);  // 使用brim角色
         path->width = extrusion_width;
         path->height = layer_height;
+        path->mm3_per_mm = mm3_per_mm;  // 🔧 使用调整后的流量
         
         // 🆕 直接添加到layer的垂直brim路径集合
         layer->vertical_brim_paths.entities.push_back(path);
         
         BOOST_LOG_TRIVIAL(debug) << "Added vertical brim extrusion path to layer " << layer->id() 
                                 << ": width=" << path->width << ", height=" << path->height
+                                << ", mm3_per_mm=" << path->mm3_per_mm
                                 << ", from (" << unscale_(line.a.x()) << "," << unscale_(line.a.y()) 
                                 << ") to (" << unscale_(line.b.x()) << "," << unscale_(line.b.y()) << ")";
     }

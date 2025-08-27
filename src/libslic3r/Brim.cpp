@@ -1778,14 +1778,17 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
     
     if (is_belt_printer) {
         BOOST_LOG_TRIVIAL(info) << "🎯 Belt printer detected (gantry_angle=" << gantry_angle 
-                               << "°), skipping standard brim generation";
+                               << "°), delegating to vertical brim generation";
         
-        // 🔧 对于belt printer，我们需要计算brim区域但不生成标准brim填充
+        // 🔧 对于belt printer，只计算brim区域，不生成标准ExtrusionEntityCollection
         std::map<ObjectID, ExPolygons> brimAreaMap;
         std::map<ObjectID, ExPolygons> supportBrimAreaMap;
-        Flow flow = print.brim_flow();
+        Flow flow = print.brim_flow();  // 这里会应用brim_flow_ratio调整
         
-        // 计算brim区域（但不生成填充）
+        BOOST_LOG_TRIVIAL(info) << "🎯 Belt printer brim flow: mm3_per_mm=" << flow.mm3_per_mm() 
+                               << " width=" << flow.width() << " spacing=" << flow.spacing();
+        
+        // 计算brim区域（但不生成标准brim填充）
         ExPolygons islands_area_ex = outer_inner_brim_area(print,
             float(flow.scaled_spacing()), brimAreaMap, supportBrimAreaMap, objPrintVec, printExtruders);
         
@@ -1797,15 +1800,15 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
             }
         }
         
-        // 🆕 直接调用belt printer brim生成逻辑
-        BOOST_LOG_TRIVIAL(info) << "🎯 Generating belt printer vertical brim instead of standard brim";
+        // 🆕 直接调用belt printer专用的垂直brim生成（会应用flow调整）
+        BOOST_LOG_TRIVIAL(info) << "🎯 Generating belt printer vertical brim with flow adjustment";
         BeltPrinterHelper::generate_belt_printer_brim(brimAreaMap, supportBrimAreaMap, print);
         
-        // 清空标准brim映射（确保不生成标准brim）
+        // 清空标准brim映射（确保不生成标准水平brim）
         brimMap.clear();
         supportBrimMap.clear();
         
-        BOOST_LOG_TRIVIAL(info) << "✅ Belt printer brim generation completed, standard brim skipped";
+        BOOST_LOG_TRIVIAL(info) << "✅ Belt printer vertical brim generation completed";
         return;  // 提前返回，跳过标准brim生成
     }
     

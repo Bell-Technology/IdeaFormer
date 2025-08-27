@@ -3604,22 +3604,13 @@ std::string GCode::generate_vertical_brim(
     // 使用外部移动路径
     m_avoid_crossing_perimeters.use_external_mp();
     
-    // 获取挤出参数
+    // 🔧 使用已经设置好的flow参数，不要重新计算（会应用brim_flow_ratio调整）
     const PrintObject* print_object = layer.object();
     if (!print_object) {
         return gcode;
     }
     
-    const PrintConfig& print_config = print_object->print()->config();
-    double nozzle_diameter = print_config.nozzle_diameter.get_at(0);
-    Flow vertical_brim_flow = Flow::new_from_config_width(
-        frPerimeter,  // 使用perimeter的流量角色（适用于brim类型）
-        ConfigOptionFloatOrPercent(nozzle_diameter * 1.125, false),  // 挤出宽度
-        nozzle_diameter,
-        layer.height
-    );
-    
-    double mm3_per_mm = vertical_brim_flow.mm3_per_mm();
+    BOOST_LOG_TRIVIAL(debug) << "Generating vertical brim G-code using pre-configured flow parameters";
     
     // 为每个垂直brim路径生成G-code
     for (const ExtrusionEntity* entity : layer.vertical_brim_paths.entities) {
@@ -3628,14 +3619,13 @@ std::string GCode::generate_vertical_brim(
             continue;
         }
         
-        // 创建路径的副本并调整流量参数
-        ExtrusionPath adjusted_path = *path;
-        adjusted_path.height = vertical_brim_flow.height();
-        adjusted_path.mm3_per_mm = mm3_per_mm;
-        adjusted_path.width = vertical_brim_flow.width();
+        // 🔧 直接使用ExtrusionPath中已经设置好的参数（包含flow调整）
+        // 不要覆盖mm3_per_mm，因为它已经包含了brim_flow_ratio的调整
+        BOOST_LOG_TRIVIAL(debug) << "Using vertical brim path with mm3_per_mm=" << path->mm3_per_mm 
+                                << ", width=" << path->width << ", height=" << path->height;
         
-        // 生成该路径的G-code
-        gcode += this->extrude_path(adjusted_path, "vertical brim", m_config.support_speed.value);
+        // 生成该路径的G-code（直接使用path，不创建副本）
+        gcode += this->extrude_path(*path, "vertical brim", m_config.support_speed.value);
     }
     
     BOOST_LOG_TRIVIAL(debug) << "Generated vertical brim G-code: " << gcode.length() << " characters";
