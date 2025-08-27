@@ -32,7 +32,10 @@ Transform3d BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
     // Check if transformation is already cached for this volume
     if(has_volume_backup_cache(pTargetVolume, "belt_printer", gantry_angle) && 
        base_trafo.isApprox(get_volume_backup_cache(pTargetVolume, "belt_printer", gantry_angle)))
+    {
+        BOOST_LOG_TRIVIAL(debug) << "Using cached transformation and bounding box for volume";
         return get_volume_transform_cache(pTargetVolume, "belt_printer", gantry_angle);
+    }
 
     set_volume_backup_cache(pTargetVolume, "belt_printer", base_trafo, gantry_angle);
     
@@ -98,6 +101,10 @@ Transform3d BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
         auto final_bbox = mesh.transformed_bounding_box(t_final);
         BOOST_LOG_TRIVIAL(warning) << "Final BBox: min(" << final_bbox.min.x() << ", " << final_bbox.min.y() << ", " << final_bbox.min.z()
                                << ") max(" << final_bbox.max.x() << ", " << final_bbox.max.y() << ", " << final_bbox.max.z() << ")";
+        
+        // 缓存变形后的包围盒
+        set_volume_bbox_cache(pTargetVolume, "belt_printer", final_bbox, gantry_angle);
+        BOOST_LOG_TRIVIAL(debug) << "Cached transformed bounding box for volume";
         
     } else {
         BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(": No belt transformation needed, gantry_angle=%1%°") % gantry_angle;
@@ -359,6 +366,36 @@ void BeltPrinterHelper::set_volume_transform_cache(const ModelVolume* volume, co
     cache.result_trafo = trafo;
     cache.key = key;
     cache.gantry_angle = gantry_angle;
+}
+
+void BeltPrinterHelper::set_volume_bbox_cache(const ModelVolume* volume, const std::string& key, const BoundingBoxf3& bbox, double gantry_angle)
+{
+    TransformCache& cache = s_transform_cache[volume];
+    cache.result_bbox = bbox;
+    cache.key = key;
+    cache.gantry_angle = gantry_angle;
+}
+
+BoundingBoxf3 BeltPrinterHelper::get_volume_transformed_bbox(const ModelVolume* volume, const std::string& key, double gantry_angle)
+{
+    auto it = s_transform_cache.find(volume);
+    if (it != s_transform_cache.end() && 
+        it->second.key == key && 
+        std::abs(it->second.gantry_angle - gantry_angle) < EPSILON) {
+        return it->second.result_bbox;
+    }
+    return BoundingBoxf3(); // 返回空包围盒
+}
+
+bool BeltPrinterHelper::has_volume_transformed_bbox(const ModelVolume* volume, const std::string& key, double gantry_angle)
+{
+    auto it = s_transform_cache.find(volume);
+    if (it == s_transform_cache.end()) {
+        return false;
+    }
+    
+    const TransformCache& cache = it->second;
+    return (cache.key == key && std::abs(cache.gantry_angle - gantry_angle) < EPSILON);
 }
 
 

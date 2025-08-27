@@ -77,6 +77,7 @@ private:
     struct TransformCache {
         Transform3d backup_trafo;
         Transform3d result_trafo;
+        BoundingBoxf3 result_bbox;  // 缓存变形后的包围盒
         double gantry_angle;
         std::string key;
     };
@@ -88,6 +89,14 @@ private:
     static void set_volume_backup_cache(const ModelVolume* volume, const std::string& key, const Transform3d& trafo, double gantry_angle);
     static Transform3d get_volume_transform_cache(const ModelVolume* volume, const std::string& key, double gantry_angle);
     static void set_volume_transform_cache(const ModelVolume* volume, const std::string& key, const Transform3d& trafo, double gantry_angle);
+    static void set_volume_bbox_cache(const ModelVolume* volume, const std::string& key, const BoundingBoxf3& bbox, double gantry_angle);
+
+public:
+    // 获取缓存的变形后包围盒
+    static BoundingBoxf3 get_volume_transformed_bbox(const ModelVolume* volume, const std::string& key, double gantry_angle);
+    static bool has_volume_transformed_bbox(const ModelVolume* volume, const std::string& key, double gantry_angle);
+
+private:
 };
 
 } // namespace Slic3r
