@@ -485,116 +485,8 @@ static std::vector<BrimRegion3D> convert_expolygons_to_structured_3d(
     return brim_regions;
 }
 
-// 辅助函数：将ExPolygons转换为三维点集合（z=0）- 保留用于兼容
-static std::vector<Vec3d> convert_expolygons_to_3d(const ExPolygons& expolygons, double z_value = 0.0) {
-    std::vector<Vec3d> points_3d;
-    
-    for (const ExPolygon& expoly : expolygons) {
-        // 处理外轮廓
-        for (const Point& pt : expoly.contour.points) {
-            points_3d.emplace_back(unscale<double>(pt.x()), unscale<double>(pt.y()), z_value);
-        }
-        
-        // 处理孔洞
-        for (const Polygon& hole : expoly.holes) {
-            for (const Point& pt : hole.points) {
-                points_3d.emplace_back(unscale<double>(pt.x()), unscale<double>(pt.y()), z_value);
-            }
-        }
-    }
-    
-    return points_3d;
-}
 
 
-
-// 辅助函数：计算点集合的中心点
-static Vec3d calculate_centroid(const std::vector<Vec3d>& points) {
-    if (points.empty()) {
-        return Vec3d::Zero();
-    }
-    
-    Vec3d centroid = Vec3d::Zero();
-    for (const Vec3d& pt : points) {
-        centroid += pt;
-    }
-    centroid /= double(points.size());
-    
-    return centroid;
-}
-
-// 辅助函数：将点集合中心化到原点
-static std::vector<Vec3d> center_points_to_origin(const std::vector<Vec3d>& points, Vec3d& centroid_out) {
-    centroid_out = calculate_centroid(points);
-    
-    std::vector<Vec3d> centered_points;
-    centered_points.reserve(points.size());
-    
-    for (const Vec3d& pt : points) {
-        centered_points.push_back(pt - centroid_out);
-    }
-    
-    BOOST_LOG_TRIVIAL(debug) << "Brim centroid: (" << centroid_out.x() << ", " << centroid_out.y() << ", " << centroid_out.z() << ")";
-    
-    return centered_points;
-}
-
-// 辅助函数：将中心化后的点集合恢复到原始位置
-static std::vector<Vec3d> restore_points_from_origin(const std::vector<Vec3d>& centered_points, const Vec3d& original_centroid) {
-    std::vector<Vec3d> restored_points;
-    restored_points.reserve(centered_points.size());
-    
-    for (const Vec3d& pt : centered_points) {
-        restored_points.push_back(pt + original_centroid);
-    }
-    
-    return restored_points;
-}
-
-// 辅助函数：应用变换矩阵到三维点集合（带中心化处理）
-static std::vector<Vec3d> apply_transform_to_points_with_centering(const std::vector<Vec3d>& points, const Transform3d& transform) {
-    if (points.empty()) {
-        return points;
-    }
-    
-    // 第一步：计算中心点并中心化
-    Vec3d original_centroid;
-    std::vector<Vec3d> centered_points = center_points_to_origin(points, original_centroid);
-    
-    BOOST_LOG_TRIVIAL(info) << "🎯 Centering brim to origin. Original centroid: (" 
-                           << original_centroid.x() << ", " << original_centroid.y() << ", " << original_centroid.z() << ")";
-    
-    // 第二步：对中心化后的点应用变换
-    std::vector<Vec3d> transformed_centered_points;
-    transformed_centered_points.reserve(centered_points.size());
-    
-    for (const Vec3d& pt : centered_points) {
-        Vec3d transformed_pt = transform * pt;
-        transformed_centered_points.push_back(transformed_pt);
-    }
-    
-    // 第三步：将变换后的点恢复到原始中心位置
-    // 注意：这里我们使用原始中心点，因为belt printer变换可能会改变几何关系
-    // 但我们希望保持brim在打印床上的相对位置
-    std::vector<Vec3d> final_points = restore_points_from_origin(transformed_centered_points, original_centroid);
-    
-    BOOST_LOG_TRIVIAL(info) << "✅ Applied belt printer transformation with centering to " << points.size() << " points";
-    
-    return final_points;
-}
-
-// 辅助函数：应用变换矩阵到三维点集合（原始版本，保留用于兼容）
-static std::vector<Vec3d> apply_transform_to_points(const std::vector<Vec3d>& points, const Transform3d& transform) {
-    std::vector<Vec3d> transformed_points;
-    transformed_points.reserve(points.size());
-    
-    for (const Vec3d& pt : points) {
-        Vec3d transformed_pt = transform * pt;
-        transformed_points.push_back(transformed_pt);
-    }
-    
-    return transformed_points;
-}
 
 // 辅助函数：计算结构化brim区域的中心点
 static Vec3d calculate_brim_regions_centroid(const std::vector<BrimRegion3D>& brim_regions) {
@@ -1270,17 +1162,6 @@ void BeltPrinterHelper::generate_belt_printer_brim(
         BOOST_LOG_TRIVIAL(info) << "📍 Original brim centroid: (" 
                                << original_centroid.x() << ", " << original_centroid.y() << ", " << original_centroid.z() << ")";
         
-        // 🔧 兼容性：同时保存为点云格式（用于向后兼容）
-        std::vector<Vec3d> all_brim_points_3d;
-        for (const BrimRegion3D& region : original_brim_regions) {
-            all_brim_points_3d.insert(all_brim_points_3d.end(), 
-                region.contour_points.begin(), region.contour_points.end());
-            for (const std::vector<Vec3d>& hole : region.hole_points) {
-                all_brim_points_3d.insert(all_brim_points_3d.end(), hole.begin(), hole.end());
-            }
-        }
-
-        
         // 第二步：获取belt printer变换矩阵并应用变换
         // 检查是否需要belt printer变换
         double gantry_angle = 0.0; // 默认值，实际应该从print配置中获取
@@ -1344,8 +1225,6 @@ void BeltPrinterHelper::generate_belt_printer_brim(
             BOOST_LOG_TRIVIAL(info) << "🎯 Applying Z and Y offsets (model_center_y=" << model_center_y << ")";
             transformed_brim_regions = apply_z_offset_to_brim_regions(transformed_brim_regions, model_center_y);
             
-
-            
             // 🔧 验证：变换后仍然可以识别每个brim区域
             BOOST_LOG_TRIVIAL(info) << "✅ Verification: After transformation, we can still identify:";
             for (const BrimRegion3D& region : transformed_brim_regions) {
@@ -1356,15 +1235,7 @@ void BeltPrinterHelper::generate_belt_printer_brim(
                                        << region.hole_points.size() << " holes";
             }
             
-            // 🔧 兼容性：同时保存为点云格式（用于向后兼容）
-            std::vector<Vec3d> transformed_brim_points;
-            for (const BrimRegion3D& region : transformed_brim_regions) {
-                transformed_brim_points.insert(transformed_brim_points.end(), 
-                    region.contour_points.begin(), region.contour_points.end());
-                for (const std::vector<Vec3d>& hole : region.hole_points) {
-                    transformed_brim_points.insert(transformed_brim_points.end(), hole.begin(), hole.end());
-                }
-            }
+
 
             
             // 🆕 为每个PrintObject生成垂直brim
