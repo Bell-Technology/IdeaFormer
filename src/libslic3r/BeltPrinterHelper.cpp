@@ -1163,16 +1163,16 @@ void BeltPrinterHelper::generate_belt_printer_brim(
                                << original_centroid.x() << ", " << original_centroid.y() << ", " << original_centroid.z() << ")";
         
         // 第二步：获取belt printer变换矩阵并应用变换
-        // 检查是否需要belt printer变换
-        double gantry_angle = 0.0; // 默认值，实际应该从print配置中获取
+        // 从print配置中获取gantry_angle
+        double gantry_angle = 0.0;
         
-        // 尝试从print对象中获取gantry_angle
-        // 这里需要根据实际的Print类结构来获取gantry_angle
-        // 暂时使用默认值45度作为示例
-        if (print.objects().size() > 0) {
-            // 假设所有对象使用相同的gantry_angle
-            // 实际实现中需要从配置中获取
-            gantry_angle = 45.0; // 示例值
+        try {
+            // 从print配置中获取实际的gantry_angle值
+            gantry_angle = print.config().gantry_angle.value;
+            BOOST_LOG_TRIVIAL(debug) << "Retrieved gantry_angle from print config: " << gantry_angle << "°";
+        } catch (const std::exception& e) {
+            BOOST_LOG_TRIVIAL(warning) << "Failed to get gantry_angle from config, using default 0°: " << e.what();
+            gantry_angle = 0.0; // 安全的默认值
         }
         
         if (needs_belt_transformation(gantry_angle)) {
