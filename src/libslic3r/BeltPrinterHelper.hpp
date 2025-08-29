@@ -44,6 +44,9 @@ public:
     // 检查是否需要带式打印机变换
     static bool needs_belt_transformation(double gantry_angle);
 
+    // 创建带式打印机变换矩阵
+    static Transform3d create_belt_transform_matrix(double gantry_angle);
+
     // 获取针对带式打印机调整的切片参数
     static SlicingParameters get_belt_slicing_parameters(
         const SlicingParameters& original_params,

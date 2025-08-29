@@ -46,20 +46,8 @@ Transform3d BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
     
     if (std::abs(gantry_angle) > EPSILON) {
         // Create the specific belt printer transformation matrix
-        Transform3dRowMajor belt_transform = Transform3dRowMajor::Identity();
-        double angle_rad = Geometry::deg2rad(gantry_angle);
-        double cos_angle_val = std::cos(angle_rad);
-        // Calculate the scaling factor based on gantry angle
-        // For 45°: sec(45°) = 1/cos(45°) = √2 ≈ 1.414214
-        // For other angles: sec(angle) = 1/cos(angle)
-        double sec_angle = 1.0 / cos_angle_val;  // secant of the angle
-        // Set the transformation matrix elements with calculated values
-        // 正确的45°带式打印机变换矩阵
-        belt_transform.matrix() <<
-            1.000000,  0.000000,  0.000000,    0.000000,
-            0.000000,  0.000000,  sec_angle,   0.000000,
-            0.000000, -1.000000,  1.000000,    0.000000,
-            0.000000,  0.000000,  0.000000,    1.000000;
+        Transform3d belt_transform_base = create_belt_transform_matrix(gantry_angle);
+        Transform3dRowMajor belt_transform = belt_transform_base;
         
         BOOST_LOG_TRIVIAL(debug) << "Belt transform matrix:\n" << belt_transform.matrix();
         
@@ -119,6 +107,28 @@ Transform3d BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
 bool BeltPrinterHelper::needs_belt_transformation(double gantry_angle)
 {
     return std::abs(gantry_angle) > EPSILON;
+}
+
+Transform3d BeltPrinterHelper::create_belt_transform_matrix(double gantry_angle)
+{
+    Transform3d belt_transform = Transform3d::Identity();
+    
+    if (std::abs(gantry_angle) > EPSILON) {
+        double angle_rad = Geometry::deg2rad(gantry_angle);
+        double cos_angle_val = std::cos(angle_rad);
+        double sec_angle = 1.0 / cos_angle_val;  // secant of the angle
+        
+        // 带式打印机变换矩阵
+        belt_transform.matrix() <<
+            1.000000,  0.000000,  0.000000,    0.000000,
+            0.000000,  0.000000,  sec_angle,   0.000000,
+            0.000000, -1.000000,  1.000000,    0.000000,
+            0.000000,  0.000000,  0.000000,    1.000000;
+        
+        BOOST_LOG_TRIVIAL(debug) << "Created belt transform matrix for angle " << gantry_angle << "°:\n" << belt_transform.matrix();
+    }
+    
+    return belt_transform;
 }
 
 SlicingParameters BeltPrinterHelper::get_belt_slicing_parameters(
@@ -227,8 +237,7 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
     BOOST_LOG_TRIVIAL(debug) << "Raw mesh vertices: " << raw_mesh.its.vertices.size() 
                             << ", faces: " << raw_mesh.facets_count();
     
-    // 🔧 修复：获取PrintObject的原始变换矩阵，但需要考虑PrintInstance的位置
-    // 注意：PrintObject可能有多个实例，每个实例都有自己的位置偏移
+    // 获取PrintObject的原始变换矩阵，但需要考虑PrintInstance的位置
     Transform3d object_trafo = print_object->trafo_centered();
     
     BOOST_LOG_TRIVIAL(debug) << "Base object transformation matrix (without belt transformation):\n" << object_trafo.matrix();
@@ -262,27 +271,9 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
         if (!sliced_layers.empty() && !sliced_layers[0].empty()) {
             ExPolygons base_contours = std::move(sliced_layers[0]);
             
-            // 🔧 暂时屏蔽实例位置偏移处理，直接使用原始轮廓
-        /*
-        // 🔧 修复：为每个PrintInstance应用位置变换，生成实际打印床位置的轮廓
-            for (const PrintInstance& instance : print_object->instances()) {
-                Point instance_shift = instance.shift_without_plate_offset();
-                BOOST_LOG_TRIVIAL(debug) << "Applying instance shift: (" 
-                                        << unscale<double>(instance_shift.x()) << ", " 
-                                        << unscale<double>(instance_shift.y()) << ")";
-                
-                // 复制基础轮廓并应用实例位置偏移
-                for (const ExPolygon& base_expoly : base_contours) {
-                    ExPolygon transformed_expoly = base_expoly;
-                    transformed_expoly.translate(instance_shift);
-                    contours.emplace_back(std::move(transformed_expoly));
-                }
-            }
-        */
-        
-        // 🔧 暂时直接使用基础轮廓，不应用实例偏移
-        contours = base_contours;
-        BOOST_LOG_TRIVIAL(debug) << "Using base contours without instance offset";
+            // 直接使用基础轮廓，不应用实例偏移
+            contours = base_contours;
+            BOOST_LOG_TRIVIAL(debug) << "Using base contours without instance offset";
             
             BOOST_LOG_TRIVIAL(info) << "Successfully extracted " << contours.size() 
                                    << " bottom layer contours (including all instances)";
@@ -294,18 +285,6 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
                                         << expoly.contour.points.size()
                                         << ", holes=" << expoly.holes.size();
             }
-            
-            // 保存轮廓到文件
-            std::string base_filename = "original_bottom_layer_contours";
-            std::string description = "Original Bottom Layer Contours";
-            
-            if (model_object && !model_object->name.empty()) {
-                // 使用模型名称作为文件名的一部分
-                base_filename = model_object->name + "_original_bottom_contours";
-                description = model_object->name + " - Original Bottom Layer Contours";
-            }
-            
-
             
         } else {
             BOOST_LOG_TRIVIAL(warning) << "No contours found at first layer Z=" << first_layer_z;
@@ -1314,23 +1293,8 @@ void BeltPrinterHelper::generate_belt_printer_brim(
         if (needs_belt_transformation(gantry_angle)) {
             BOOST_LOG_TRIVIAL(info) << "🔄 Applying belt printer transformation (gantry_angle: " << gantry_angle << "°)";
             
-            // 创建正确的belt printer变换矩阵
-            Transform3d belt_transform = Transform3d::Identity();
-            
-            if (std::abs(gantry_angle) > EPSILON) {
-                double angle_rad = Geometry::deg2rad(gantry_angle);
-                double cos_angle_val = std::cos(angle_rad);
-                double sec_angle = 1.0 / cos_angle_val;  // secant of the angle
-                
-                // 使用与trafo_centered_for_angled_printer_by_volume相同的变换矩阵
-                belt_transform.matrix() <<
-                    1.000000,  0.000000,  0.000000,    0.000000,
-                    0.000000,  0.000000,  sec_angle,   0.000000,
-                    0.000000, -1.000000,  1.000000,    0.000000,
-                    0.000000,  0.000000,  0.000000,    1.000000;
-                
-                BOOST_LOG_TRIVIAL(debug) << "Belt transform matrix for brim:\n" << belt_transform.matrix();
-            }
+            // 创建belt printer变换矩阵
+            Transform3d belt_transform = create_belt_transform_matrix(gantry_angle);
             
             // 🔧 应用变换到结构化brim区域（保持完整的区域结构）
             BOOST_LOG_TRIVIAL(info) << "🎯 Applying transformation to structured brim regions";
