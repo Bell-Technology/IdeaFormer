@@ -344,6 +344,31 @@ ClipperLib_Z::Paths remove_points_from_paths(const ClipperLib_Z::Paths& sourcePa
 
 static ClipperLib_Z::Paths clip_extrusion(const ClipperLib_Z::Path& subject, const ClipperLib_Z::Paths& clip, ClipperLib_Z::ClipType clipType)
 {
+    // Validate input data before processing
+    if (subject.empty()) {
+        return {};
+    }
+    
+    // Check if subject path contains valid points
+    for (const auto& point : subject) {
+        if (!std::isfinite(point.x()) || !std::isfinite(point.y())) {
+            BOOST_LOG_TRIVIAL(warning) << "Invalid point in subject path: " << point.x() << ", " << point.y();
+            return {};
+        }
+    }
+    
+    // Validate clip paths
+    for (const auto& clip_path : clip) {
+        if (clip_path.empty()) continue;
+        
+        for (const auto& point : clip_path) {
+            if (!std::isfinite(point.x()) || !std::isfinite(point.y())) {
+                BOOST_LOG_TRIVIAL(warning) << "Invalid point in clip path: " << point.x() << ", " << point.y();
+                return {};
+            }
+        }
+    }
+
     ClipperLib_Z::Clipper clipper;
     clipper.ZFillFunction([](const ClipperLib_Z::IntPoint& e1bot, const ClipperLib_Z::IntPoint& e1top, const ClipperLib_Z::IntPoint& e2bot,
         const ClipperLib_Z::IntPoint& e2top, ClipperLib_Z::IntPoint& pt) {
@@ -370,9 +395,14 @@ static ClipperLib_Z::Paths clip_extrusion(const ClipperLib_Z::Path& subject, con
 
     ClipperLib_Z::Paths    clipped_paths;
     {
-        ClipperLib_Z::PolyTree clipped_polytree;
-        clipper.Execute(clipType, clipped_polytree, ClipperLib_Z::pftNonZero, ClipperLib_Z::pftNonZero);
-        ClipperLib_Z::PolyTreeToPaths(std::move(clipped_polytree), clipped_paths);
+        try {
+            ClipperLib_Z::PolyTree clipped_polytree;
+            clipper.Execute(clipType, clipped_polytree, ClipperLib_Z::pftNonZero, ClipperLib_Z::pftNonZero);
+            ClipperLib_Z::PolyTreeToPaths(std::move(clipped_polytree), clipped_paths);
+        } catch (const std::exception& e) {
+            BOOST_LOG_TRIVIAL(warning) << "Clipper execution failed: " << e.what();
+            return {};
+        }
     }
 
     // Clipped path could contain vertices from the clip with a Z coordinate equal to zero.
@@ -592,9 +622,39 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             }
 
             ClipperLib_Z::ClipperOffset offset;
-            offset.AddPaths(y0_segments, ClipperLib_Z::jtRound, ClipperLib_Z::etOpenRound);
+            
+            // Filter out invalid paths before adding to Clipper
+            ClipperLib_Z::Paths valid_segments;
+            for (const auto& segment : y0_segments) {
+                if (segment.size() >= 2) {
+                    bool is_valid = true;
+                    for (const auto& point : segment) {
+                        if (!std::isfinite(point.x()) || !std::isfinite(point.y())) {
+                            is_valid = false;
+                            break;
+                        }
+                    }
+                    if (is_valid) {
+                        valid_segments.push_back(segment);
+                    }
+                }
+            }
+            
+            if (!valid_segments.empty()) {
+                offset.AddPaths(valid_segments, ClipperLib_Z::jtRound, ClipperLib_Z::etOpenRound);
+            }
             ClipperLib_Z::Paths closed_regions;
-            offset.Execute(closed_regions, coord_t(500)); 
+            
+            // Add safety check before executing Clipper operations
+            try {
+                if (!valid_segments.empty()) {
+                    offset.Execute(closed_regions, coord_t(500));
+                }
+            } catch (const std::exception& e) {
+                // Log error and continue with empty regions
+                BOOST_LOG_TRIVIAL(warning) << "Clipper offset failed: " << e.what();
+                closed_regions.clear();
+            } 
             ClipperLib_Z::Paths intersected_paths = clip_extrusion(
                 extrusion_path,
                 lower_slices_paths,
