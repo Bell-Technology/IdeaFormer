@@ -2577,6 +2577,15 @@ void PerimeterGenerator::process_arachne()
         Arachne::WallToolPaths wallToolPaths(last_p, bead_width_0, perimeter_spacing, coord_t(loop_number + 1),
                                                wall_0_inset, layer_height, input_params_tmp);
         std::vector<Arachne::VariableWidthLines>   perimeters = wallToolPaths.getToolPaths();
+        if(perimeters.size() == 0 && layer_id == 0)
+        {
+            ExPolygons supplement;
+            supplement.emplace_back(surface.expolygon);
+            Polygons supplementPo = to_polygons(supplement);
+            Arachne::WallToolPaths supplementWa(supplementPo, bead_width_0, perimeter_spacing, coord_t(loop_number + 1),
+                                               wall_0_inset, layer_height, input_params_tmp);
+            perimeters = supplementWa.getToolPaths();
+        }
         ExPolygons  infill_contour = union_ex(wallToolPaths.getInnerContour());
 
         // Check if there are some remaining perimeters to generate (the number of perimeters
