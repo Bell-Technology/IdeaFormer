@@ -1363,4 +1363,49 @@ void BeltPrinterHelper::generate_belt_printer_brim(
     }
 }
 
+// Flow calculation helpers for belt printers
+float BeltPrinterHelper::calculate_actual_layer_thickness(float adjusted_layer_height, double gantry_angle)
+{
+    // Input validation
+    if (adjusted_layer_height <= 0 || !std::isfinite(adjusted_layer_height)) {
+        throw Slic3r::InvalidArgument("Invalid adjusted layer height for belt printer flow calculation");
+    }
+    
+    if (!std::isfinite(gantry_angle)) {
+        throw Slic3r::InvalidArgument("Invalid gantry angle for belt printer flow calculation");
+    }
+    
+    // For standard printers or invalid angles, return original height
+    if (!should_apply_flow_correction(gantry_angle)) {
+        return adjusted_layer_height;
+    }
+    
+    // Calculate actual layer thickness: adjusted_height * cos(angle)
+    const double angle_rad = Geometry::deg2rad(gantry_angle);
+    const double cos_angle = std::cos(angle_rad);
+    
+    // Safety check for cos_angle
+    if (cos_angle < 0.1) { // Avoid extreme angles
+        return adjusted_layer_height;
+    }
+    
+    const float calculated_height = adjusted_layer_height * float(cos_angle);
+    
+    // Validate result
+    if (calculated_height > 0.001f && calculated_height < 10.0f && std::isfinite(calculated_height)) {
+        return calculated_height;
+    }
+    
+    // Fallback to original height if calculation failed
+    return adjusted_layer_height;
+}
+
+bool BeltPrinterHelper::should_apply_flow_correction(double gantry_angle)
+{
+    // Check if gantry angle is valid and significant enough to require correction
+    return std::isfinite(gantry_angle) && 
+           std::abs(gantry_angle) > EPSILON && 
+           std::abs(gantry_angle) <= 89.0;  // Reasonable range for belt printers
+}
+
 } // namespace Slic3r

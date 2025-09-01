@@ -460,7 +460,7 @@ struct PerimeterGeneratorArachneExtrusion
 };
 
 std::atomic<double> bottom_y{std::numeric_limits<double>::quiet_NaN()};
-bool is_miny_set = false;
+std::atomic<bool> is_miny_set{false};
 
 static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& perimeter_generator, std::vector<PerimeterGeneratorArachneExtrusion>& pg_extrusions,
     bool &steep_overhang_contour, bool &steep_overhang_hole)
@@ -535,10 +535,12 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                         min_y = pt.y();
                 }
 
-                if (!is_miny_set && perimeter_generator.layer_id==FIRSTLAYER) {
-                    is_miny_set = true;
-                    bottom_y.store(min_y, std::memory_order_release);
-                    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<" (" << __FILE__ << ":" << __LINE__ << ")"<< boost::format("min_y = %.3f, bottom_y = %.3f")  % min_y  % bottom_y;
+                if (!is_miny_set.load(std::memory_order_acquire) && perimeter_generator.layer_id==FIRSTLAYER) {
+                    bool expected = false;
+                    if (is_miny_set.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
+                        bottom_y.store(min_y, std::memory_order_release);
+                        BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<" (" << __FILE__ << ":" << __LINE__ << ")"<< boost::format("min_y = %.3f, bottom_y = %.3f")  % min_y  % bottom_y;
+                    }
                 }
             
                 for (const auto& pt : extrusion_path_debug) {
@@ -546,8 +548,17 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                         min_x = pt.x();
                     }
                 }
-                while (std::isnan(bottom_y.load(std::memory_order_acquire))) {
+                // Wait for bottom_y to be set with timeout to prevent infinite loop
+                int timeout_count = 0;
+                while (std::isnan(bottom_y.load(std::memory_order_acquire)) && timeout_count < 1000) {
                     std::this_thread::yield();
+                    ++timeout_count;
+                }
+                
+                // If timeout, use a default value
+                if (std::isnan(bottom_y.load(std::memory_order_acquire))) {
+                    BOOST_LOG_TRIVIAL(warning) << "Timeout waiting for bottom_y, using min_y as fallback";
+                    bottom_y.store(min_y, std::memory_order_release);
                 }
                 double value = bottom_y.load(std::memory_order_acquire);
 
@@ -617,25 +628,74 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             if (y0_segments.size() != 0)
             {
                 bottom_flow = perimeter_generator.overhang_flow;
-                bottom_flow.with_flow_ratio(perimeter_generator.config->bottom_solid_infill_flow_ratio);
-                extrusion_paths_append(paths, std::move(y0_segments),erBottomSurface, bottom_flow);
+                
+                // Add safety check for belt printer flow calculations
+                try {
+                    // Validate flow ratio before applying
+                    double flow_ratio = perimeter_generator.config->bottom_solid_infill_flow_ratio;
+                    if (flow_ratio <= 0 || !std::isfinite(flow_ratio)) {
+                        BOOST_LOG_TRIVIAL(warning) << "Invalid bottom_solid_infill_flow_ratio: " << flow_ratio << ", using 1.0";
+                        flow_ratio = 1.0;
+                    }
+                    
+                    // Validate base flow before modification
+                    if (bottom_flow.height() <= 0 || !std::isfinite(bottom_flow.height()) ||
+                        bottom_flow.width() <= 0 || !std::isfinite(bottom_flow.width()) ||
+                        bottom_flow.spacing() <= 0 || !std::isfinite(bottom_flow.spacing())) {
+                        BOOST_LOG_TRIVIAL(warning) << "Invalid overhang_flow detected, using perimeter_flow as fallback";
+                        bottom_flow = perimeter_generator.perimeter_flow;
+                    } else {
+                        bottom_flow = bottom_flow.with_flow_ratio(flow_ratio);
+                    }
+                    
+                    extrusion_paths_append(paths, std::move(y0_segments), erBottomSurface, bottom_flow);
+                } catch (const std::exception& e) {
+                    BOOST_LOG_TRIVIAL(warning) << "Flow calculation failed in traverse_extrusions: " << e.what() << ", using default flow";
+                    // Fallback to perimeter flow if bottom flow calculation fails
+                    extrusion_paths_append(paths, std::move(y0_segments), erBottomSurface, perimeter_generator.perimeter_flow);
+                }
             }
 
             ClipperLib_Z::ClipperOffset offset;
             
-            // Filter out invalid paths before adding to Clipper
+            // Filter out invalid paths before adding to Clipper with enhanced validation
             ClipperLib_Z::Paths valid_segments;
-            for (const auto& segment : y0_segments) {
-                if (segment.size() >= 2) {
-                    bool is_valid = true;
-                    for (const auto& point : segment) {
-                        if (!std::isfinite(point.x()) || !std::isfinite(point.y())) {
-                            is_valid = false;
-                            break;
+            
+            // Thread-safe validation of y0_segments
+            if (!y0_segments.empty()) {
+                valid_segments.reserve(y0_segments.size());
+                
+                for (const auto& segment : y0_segments) {
+                    if (segment.size() >= 2) {
+                        bool is_valid = true;
+                        
+                        // Validate each point in the segment
+                        for (const auto& point : segment) {
+                            if (!std::isfinite(point.x()) || !std::isfinite(point.y()) || !std::isfinite(point.z()) ||
+                                std::abs(point.x()) > 1e10 || std::abs(point.y()) > 1e10) {
+                                is_valid = false;
+                                break;
+                            }
                         }
-                    }
-                    if (is_valid) {
-                        valid_segments.push_back(segment);
+                        
+                        // Additional validation: check for degenerate segments
+                        if (is_valid && segment.size() >= 2) {
+                            bool has_distinct_points = false;
+                            for (size_t i = 1; i < segment.size(); ++i) {
+                                if (std::abs(segment[i].x() - segment[i-1].x()) > 1e-6 ||
+                                    std::abs(segment[i].y() - segment[i-1].y()) > 1e-6) {
+                                    has_distinct_points = true;
+                                    break;
+                                }
+                            }
+                            if (!has_distinct_points) {
+                                is_valid = false;
+                            }
+                        }
+                        
+                        if (is_valid) {
+                            valid_segments.push_back(segment);
+                        }
                     }
                 }
             }
@@ -645,14 +705,49 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             }
             ClipperLib_Z::Paths closed_regions;
             
-            // Add safety check before executing Clipper operations
+            // Add comprehensive safety check before executing Clipper operations
             try {
                 if (!valid_segments.empty()) {
-                    offset.Execute(closed_regions, coord_t(500));
+                    // Additional validation before Clipper execution
+                    bool clipper_ready = true;
+                    
+                    // Verify that valid_segments is still valid (not corrupted by another thread)
+                    for (const auto& path : valid_segments) {
+                        if (path.empty()) {
+                            clipper_ready = false;
+                            break;
+                        }
+                        // Quick sanity check on first and last points
+                        if (!std::isfinite(path.front().x()) || !std::isfinite(path.front().y()) ||
+                            !std::isfinite(path.back().x()) || !std::isfinite(path.back().y())) {
+                            clipper_ready = false;
+                            break;
+                        }
+                    }
+                    
+                    if (clipper_ready) {
+                        offset.Execute(closed_regions, coord_t(500));
+                        
+                        // Validate the output
+                        for (auto it = closed_regions.begin(); it != closed_regions.end();) {
+                            if (it->empty()) {
+                                it = closed_regions.erase(it);
+                            } else {
+                                ++it;
+                            }
+                        }
+                    } else {
+                        BOOST_LOG_TRIVIAL(warning) << "Clipper input validation failed, skipping offset operation";
+                        closed_regions.clear();
+                    }
                 }
             } catch (const std::exception& e) {
                 // Log error and continue with empty regions
                 BOOST_LOG_TRIVIAL(warning) << "Clipper offset failed: " << e.what();
+                closed_regions.clear();
+            } catch (...) {
+                // Catch any other exceptions (including access violations)
+                BOOST_LOG_TRIVIAL(error) << "Unknown exception in Clipper offset operation";
                 closed_regions.clear();
             } 
             ClipperLib_Z::Paths intersected_paths = clip_extrusion(

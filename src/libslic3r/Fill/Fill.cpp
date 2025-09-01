@@ -8,6 +8,7 @@
 #include "../Print.hpp"
 #include "../PrintConfig.hpp"
 #include "../Surface.hpp"
+#include "../BeltPrinterHelper.hpp"
 
 #include "ExtrusionEntity.hpp"
 #include "FillBase.hpp"
@@ -756,11 +757,27 @@ std::vector<SurfaceFill> group_fills(const Layer &layer, LockRegionParam &lock_p
 				if (params.pattern == ipLockedZag){
 					const PrintObject *object = layerm.layer()->object();
 					auto nozzle_diameter = float(object->print()->config().nozzle_diameter.get_at(layerm.region().extruder(extrusion_role) - 1));
-					Flow skin_flow = params.bridge ? params.flow : Flow::new_from_config_width(extrusion_role, region_config.skin_infill_line_width, nozzle_diameter, float((surface.thickness == -1) ? layer.height : surface.thickness));
+					
+					// Check if this is a belt printer that needs flow correction
+					double gantry_angle = object->print()->config().gantry_angle.value;
+					float layer_thickness = float((surface.thickness == -1) ? layer.height : surface.thickness);
+					
+					Flow skin_flow, skeleton_flow;
+					if (params.bridge) {
+						skin_flow = params.flow;
+						skeleton_flow = params.flow;
+					} else if (BeltPrinterHelper::should_apply_flow_correction(gantry_angle)) {
+						// Use belt printer specific flow calculation
+						skin_flow = Flow::new_from_config_width_belt_printer(extrusion_role, region_config.skin_infill_line_width, nozzle_diameter, layer_thickness, gantry_angle);
+						skeleton_flow = Flow::new_from_config_width_belt_printer(extrusion_role, region_config.skeleton_infill_line_width, nozzle_diameter, layer_thickness, gantry_angle);
+					} else {
+						// Use standard flow calculation
+						skin_flow = Flow::new_from_config_width(extrusion_role, region_config.skin_infill_line_width, nozzle_diameter, layer_thickness);
+						skeleton_flow = Flow::new_from_config_width(extrusion_role, region_config.skeleton_infill_line_width, nozzle_diameter, layer_thickness);
+					}
+					
 					//add skin flow
 					append_flow_param(lock_param.skin_flow_params, skin_flow, surface.expolygon);
-
-					Flow skeleton_flow = params.bridge ? params.flow : Flow::new_from_config_width(extrusion_role, region_config.skeleton_infill_line_width, nozzle_diameter, float((surface.thickness == -1) ? layer.height : surface.thickness)) ;
 					// add skeleton flow
 					append_flow_param(lock_param.skeleton_flow_params, skeleton_flow, surface.expolygon);
 

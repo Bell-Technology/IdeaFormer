@@ -106,6 +106,17 @@ public:
     static Flow bridging_flow(float dmr, float nozzle_diameter) { return Flow { dmr, dmr, bridge_extrusion_spacing(dmr), nozzle_diameter, true }; }
 
     static Flow new_from_config_width(FlowRole role, const ConfigOptionFloatOrPercent &width, float nozzle_diameter, float height);
+    
+    /// @brief Belt printer compatible Flow constructor with layer height correction
+    /// @param role The flow role (perimeter, infill, etc.)
+    /// @param width The extrusion width configuration
+    /// @param nozzle_diameter The nozzle diameter in mm
+    /// @param adjusted_layer_height The layer height adjusted for Z-axis movement (scaled by sec(angle))
+    /// @param gantry_angle The gantry angle in degrees (typically 45° for belt printers)
+    /// @return Flow object with corrected layer thickness for proper extrusion volume calculation
+    /// @note For 45° belt printers: Z movement uses scaled height, but flow calculation uses actual thickness
+    static Flow new_from_config_width_belt_printer(FlowRole role, const ConfigOptionFloatOrPercent &width, 
+        float nozzle_diameter, float adjusted_layer_height, double gantry_angle);
 
     // Spacing of extrusions with rounded extrusion model.
     static float rounded_rectangle_extrusion_spacing(float width, float height);

@@ -1,5 +1,7 @@
 #include "Exception.hpp"
 #include "Print.hpp"
+#include "BeltPrinterHelper.hpp"
+#include <boost/log/trivial.hpp>
 
 namespace Slic3r {
 
@@ -46,7 +48,26 @@ Flow PrintRegion::flow(const PrintObject &object, FlowRole role, double layer_he
     // Get the configured nozzle_diameter for the extruder associated to the flow role requested.
     // Here this->extruder(role) - 1 may underflow to MAX_INT, but then the get_at() will follback to zero'th element, so everything is all right.
     auto nozzle_diameter = float(print_config.nozzle_diameter.get_at(this->extruder(role) - 1));
-    return Flow::new_from_config_width(role, config_width, nozzle_diameter, float(layer_height));
+    
+    // Check if this is a belt printer that needs flow correction
+    double gantry_angle = print_config.gantry_angle.value;
+    
+    if (BeltPrinterHelper::should_apply_flow_correction(gantry_angle)) {
+        // Use belt printer specific flow calculation that corrects layer height for proper flow
+        // BOOST_LOG_TRIVIAL(debug) << "Using belt printer flow calculation";
+        try {
+            return Flow::new_from_config_width_belt_printer(role, config_width, nozzle_diameter, float(layer_height), gantry_angle);
+        } catch (const std::exception& e) {
+            // Only log critical errors to avoid thread contention
+            // BOOST_LOG_TRIVIAL(error) << "Belt printer flow calculation failed: " << e.what() << ", falling back to standard calculation";
+            // Fallback to standard calculation
+            return Flow::new_from_config_width(role, config_width, nozzle_diameter, float(layer_height));
+        }
+    } else {
+        // Use standard flow calculation for regular printers
+        // BOOST_LOG_TRIVIAL(debug) << "Using standard flow calculation";
+        return Flow::new_from_config_width(role, config_width, nozzle_diameter, float(layer_height));
+    }
 }
 
 coordf_t PrintRegion::nozzle_dmr_avg(const PrintConfig &print_config) const

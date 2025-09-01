@@ -99,6 +99,20 @@ public:
     static BoundingBoxf3 get_volume_transformed_bbox(const ModelVolume* volume, const std::string& key, double gantry_angle);
     static bool has_volume_transformed_bbox(const ModelVolume* volume, const std::string& key, double gantry_angle);
 
+    // Flow calculation helpers for belt printers
+    
+    /// @brief Calculate actual layer thickness from adjusted layer height for belt printers
+    /// @param adjusted_layer_height The layer height adjusted for Z-axis movement (scaled by sec(angle))
+    /// @param gantry_angle The gantry angle in degrees (typically 45° for belt printers)
+    /// @return The actual printed layer thickness for flow calculation (adjusted_height * cos(angle))
+    /// @note For 45° belt printers: Z movement is scaled by 1.414, but flow should use original thickness
+    static float calculate_actual_layer_thickness(float adjusted_layer_height, double gantry_angle);
+    
+    /// @brief Check if flow correction is needed and safe to apply
+    /// @param gantry_angle The gantry angle in degrees
+    /// @return true if angle is valid and requires belt printer flow correction
+    static bool should_apply_flow_correction(double gantry_angle);
+
 private:
 };
 

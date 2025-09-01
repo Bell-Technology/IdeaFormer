@@ -1688,12 +1688,26 @@ Flow Print::brim_flow() const
        extruders and take the one with, say, the smallest index.
        The same logic should be applied to the code that selects the extruder during G-code
        generation as well. */
-    Flow base_flow = Flow::new_from_config_width(
-        frPerimeter,
-        // Flow::new_from_config_width takes care of the percent to value substitution
-		width,
-        (float)m_config.nozzle_diameter.get_at(m_print_regions.front()->config().wall_filament-1),
-		(float)this->skirt_first_layer_height());
+    // Check if this is a belt printer that needs flow correction
+    double gantry_angle = m_config.gantry_angle.value;
+    Flow base_flow;
+    
+    if (BeltPrinterHelper::should_apply_flow_correction(gantry_angle)) {
+        // Use belt printer specific flow calculation
+        base_flow = Flow::new_from_config_width_belt_printer(
+            frPerimeter,
+            width,
+            (float)m_config.nozzle_diameter.get_at(m_print_regions.front()->config().wall_filament-1),
+            (float)this->skirt_first_layer_height(),
+            gantry_angle);
+    } else {
+        // Use standard flow calculation
+        base_flow = Flow::new_from_config_width(
+            frPerimeter,
+            width,
+            (float)m_config.nozzle_diameter.get_at(m_print_regions.front()->config().wall_filament-1),
+            (float)this->skirt_first_layer_height());
+    }
     
     // Apply brim flow ratio for belt printer only
     bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(m_config.gantry_angle.value);
@@ -1720,12 +1734,25 @@ Flow Print::skirt_flow() const
        extruders and take the one with, say, the smallest index;
        The same logic should be applied to the code that selects the extruder during G-code
        generation as well. */
-    return Flow::new_from_config_width(
-        frPerimeter,
-        // Flow::new_from_config_width takes care of the percent to value substitution
-		width,
-		(float)m_config.nozzle_diameter.get_at(m_objects.front()->config().support_filament-1),
-		(float)this->skirt_first_layer_height());
+    // Check if this is a belt printer that needs flow correction
+    double gantry_angle = m_config.gantry_angle.value;
+    
+    if (BeltPrinterHelper::should_apply_flow_correction(gantry_angle)) {
+        // Use belt printer specific flow calculation
+        return Flow::new_from_config_width_belt_printer(
+            frPerimeter,
+            width,
+            (float)m_config.nozzle_diameter.get_at(m_objects.front()->config().support_filament-1),
+            (float)this->skirt_first_layer_height(),
+            gantry_angle);
+    } else {
+        // Use standard flow calculation
+        return Flow::new_from_config_width(
+            frPerimeter,
+            width,
+            (float)m_config.nozzle_diameter.get_at(m_objects.front()->config().support_filament-1),
+            (float)this->skirt_first_layer_height());
+    }
 }
 
 bool Print::has_support_material() const
