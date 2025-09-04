@@ -460,7 +460,6 @@ struct PerimeterGeneratorArachneExtrusion
 };
 
 std::atomic<double> bottom_y{std::numeric_limits<double>::quiet_NaN()};
-std::atomic<bool> is_miny_set{false};
 
 static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& perimeter_generator, std::vector<PerimeterGeneratorArachneExtrusion>& pg_extrusions,
     bool &steep_overhang_contour, bool &steep_overhang_hole)
@@ -488,21 +487,28 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             ClipperLib_Z::Path extrusion_path;
             extrusion_path.reserve(extrusion->size());
             BoundingBox extrusion_path_bbox;
+            double sum = 0;
+            double mean_value = 0;
             for (const Arachne::ExtrusionJunction &ej : extrusion->junctions) {
                 extrusion_path.emplace_back(ej.p.x(), ej.p.y(), ej.w);
                 extrusion_path_bbox.merge(Point(ej.p.x(), ej.p.y()));
+                sum += ej.p.y();
             }
+            if(perimeter_generator.layer_id == FIRSTLAYER){
+                mean_value = sum / extrusion->junctions.size();
+                if(mean_value > 320004 || mean_value < 300000)
+                {
+                    mean_value = 300004;
+                }
+                BOOST_LOG_TRIVIAL(warning)
+                << __FUNCTION__ << " (" << __FILE__ << ":" << __LINE__ << ") "
+                << boost::format("mean_value = (%.3f)")% mean_value;
+            }
+
             ClipperLib_Z::Paths y0_segments;
             ClipperLib_Z::Paths noy0_segments;
             ClipperLib_Z::Path current_segment;
             ClipperLib_Z::Path other_segment;
-            double min_y = std::numeric_limits<double>::max();
-            ClipperLib_Z::Paths x0_segments;
-            ClipperLib_Z::Paths xnoy0_segments;
-            ClipperLib_Z::Path xcurrent_segment;
-            ClipperLib_Z::Path xother_segment;
-            double min_x = std::numeric_limits<double>::max();
-
             ClipperLib_Z::Paths lower_slices_paths;
             {
                 lower_slices_paths.reserve(perimeter_generator.lower_slices_polygons().size());
@@ -529,25 +535,11 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                     extrusion_path_debug.emplace_back(ej.p.x(), ej.p.y(), ej.w);
                 }
 
-                for (const auto& pt : extrusion_path_debug) 
-                {
-                    if (pt.y() < min_y) 
-                        min_y = pt.y();
-                }
-
-                if (!is_miny_set.load(std::memory_order_acquire) && perimeter_generator.layer_id==FIRSTLAYER) {
-                    bool expected = false;
-                    if (is_miny_set.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
-                        bottom_y.store(min_y, std::memory_order_release);
-                        BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<" (" << __FILE__ << ":" << __LINE__ << ")"<< boost::format("min_y = %.3f, bottom_y = %.3f")  % min_y  % bottom_y;
-                    }
+                if (perimeter_generator.layer_id == FIRSTLAYER) {
+                    bottom_y.store(mean_value, std::memory_order_release);
+                    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<" (" << __FILE__ << ":" << __LINE__ << ")"<< boost::format("bottom_y = %.3f")% bottom_y;
                 }
             
-                for (const auto& pt : extrusion_path_debug) {
-                    if (pt.y() < min_x) {
-                        min_x = pt.x();
-                    }
-                }
                 // Wait for bottom_y to be set with timeout to prevent infinite loop
                 int timeout_count = 0;
                 while (std::isnan(bottom_y.load(std::memory_order_acquire)) && timeout_count < 1000) {
@@ -558,19 +550,12 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                 // If timeout, use a default value
                 if (std::isnan(bottom_y.load(std::memory_order_acquire))) {
                     BOOST_LOG_TRIVIAL(warning) << "Timeout waiting for bottom_y, using min_y as fallback";
-                    bottom_y.store(min_y, std::memory_order_release);
                 }
                 double value = bottom_y.load(std::memory_order_acquire);
 
-                BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ 
-                << boost::format(": min_x = %.3f, min_y = %.3f, bottom_y = %.3f") 
-                % min_x % min_y % bottom_y;
-
                 bool in_min_y_segment = false;
-
                 for (const auto& pt : extrusion_path_debug) {
-                    if (pt.y() < bottom_y) {
-            
+                    if (pt.y() <= bottom_y.load(std::memory_order_acquire)) {
                         if (!in_min_y_segment && !other_segment.empty()) {
                             noy0_segments.emplace_back(std::move(other_segment));
                             other_segment.clear();
@@ -586,42 +571,13 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                         in_min_y_segment = false;
                     }
                 }
-                
                 if (!current_segment.empty()) {
                     y0_segments.emplace_back(std::move(current_segment));
                 }
                 if (!other_segment.empty()) {
                     noy0_segments.emplace_back(std::move(other_segment));
                 }
-
-                bool in_min_x_segment = false;
-
-                for (const auto& pt : extrusion_path_debug) {
-                    if (pt.x() == min_x) {
-                        if (!in_min_x_segment && !xother_segment.empty()) {
-                            xnoy0_segments.emplace_back(std::move(xother_segment));
-                            xother_segment.clear();
-                        }
-                        xcurrent_segment.emplace_back(pt);
-                        in_min_x_segment = true;
-                    } else {
-                        if (in_min_x_segment && !xcurrent_segment.empty()) {
-                            x0_segments.emplace_back(std::move(xcurrent_segment));
-                            xcurrent_segment.clear();
-                        }
-                        xother_segment.emplace_back(pt);
-                        in_min_x_segment = false;
-                    }
-                }
-                
-                if (!xcurrent_segment.empty()) {
-                    x0_segments.emplace_back(std::move(xcurrent_segment));
-                }
-                if (!xother_segment.empty()) {
-                    xnoy0_segments.emplace_back(std::move(xother_segment));
-                }
             }
-
             // get non-overhang paths by intersecting this loop with the grown lower slices
             
             Flow bottom_flow;
@@ -856,7 +812,6 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             }
         }
         else {
-            
             ClipperLib_Z::Paths y0_segments;
             ClipperLib_Z::Paths noy0_segments;
             ClipperLib_Z::Path current_segment;
@@ -872,7 +827,6 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                 }
 
                 int a = perimeter_generator.layer_id;
-                bool a1 = is_miny_set;
 
                 bool in_min_y_segment = false;
 
