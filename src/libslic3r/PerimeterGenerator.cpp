@@ -533,7 +533,6 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                     noy0_segments.emplace_back(std::move(other_segment));
                 }
             }
->>>>>>> firstLayerMissing
             // get non-overhang paths by intersecting this loop with the grown lower slices
                                    is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
             // Always reverse extrusion if use fuzzy skin: https://github.com/SoftFever/OrcaSlicer/pull/2413#issuecomment-1769735357
@@ -678,7 +677,6 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                     extrusion_paths_append(paths, std::move(y0_segments),erBottomSurface, bottom_flow);
                 }
             }
->>>>>>> firstLayerMissing
             if (overhangs_reverse && perimeter_generator.layer_id > perimeter_generator.object_config->raft_layers) {
                 steep_overhang_hole    = true;
             }
