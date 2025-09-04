@@ -724,7 +724,7 @@ std::string GCodeWriter::extrude_to_xy(const Vec2d &point, double dE, const std:
         m_extruder->extrude(dE);
 
     //BBS: take plate offset into consider
-    Vec2d point_on_plate = { point(0) - m_x_offset, point(1) - m_y_offset };
+    Vec2d point_on_plate = { point(0) - m_x_offset +100, point(1) - m_y_offset +100 };
 
     GCodeG1Formatter w;
     w.emit_xy(point_on_plate);

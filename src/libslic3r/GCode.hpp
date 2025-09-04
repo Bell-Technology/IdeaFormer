@@ -239,20 +239,34 @@ public:
     // public, so that it could be accessed by free helper functions from GCode.cpp
     struct LayerToPrint
     {
-        LayerToPrint() : object_layer(nullptr), support_layer(nullptr), original_object(nullptr) {}
+        LayerToPrint() : object_layer(nullptr)/* ,transfer_object_layer(nullptr) */, support_layer(nullptr), original_object(nullptr) {}
         const Layer* 		object_layer;
+        // Layer 		transfer_object_layer;
         const SupportLayer* support_layer;
         const PrintObject*  original_object; //BBS: used for shared object logic
         const Layer* 		layer()   const
         {
             if (object_layer != nullptr)
-                return object_layer;
+                {return object_layer;}
+
+            // if (transfer_object_layer != nullptr)
+            //     return transfer_object_layer;
 
             if (support_layer != nullptr)
-                return support_layer;
+                {return support_layer;}
 
             return nullptr;
         }
+        // Layer* 		layer_modify()
+        // {
+        //     if (object_layer != nullptr)
+        //         return object_layer;
+
+        //     if (support_layer != nullptr)
+        //         return support_layer;
+
+        //     return nullptr;
+        // }
 
         const PrintObject* 	object()   const
         {
@@ -271,9 +285,39 @@ public:
                 sum_z += support_layer->print_z;
                 count++;
             }
+            // Slic3r::Vec3d v(0, 0, sum_z / count);  // 构造三维点
+            // Transform3d& transform = trafo_belt_transform_inverse_matrix();
+            // applyTransform1d(v, transform);
+            // pt.x() = v.x();
+            // pt.y() = v.y();
+            // coordf_t z = v.z();
 
             return sum_z / count;
+            // return z;
         }
+        coordf_t            print_z(double &x, double &y);
+        // {
+        //     coordf_t sum_z = 0.;
+        //     size_t count = 0;
+        //     if (object_layer != nullptr) {
+        //         sum_z += object_layer->print_z;
+        //         count++;
+        //     }
+
+        //     if (support_layer != nullptr) {
+        //         sum_z += support_layer->print_z;
+        //         count++;
+        //     }
+        //     Slic3r::Vec3d v(0, 0, sum_z / count);  // 构造三维点
+        //     Transform3d& transform = trafo_belt_transform_inverse_matrix();
+        //     applyTransform1d(v, transform);
+        //     pt.x() = v.x();
+        //     pt.y() = v.y();
+        //     coordf_t z = v.z();
+
+        //     // return sum_z / count;
+        //     return z;
+        // }
     };
 
 private:
@@ -356,6 +400,12 @@ private:
         GCodeOutputStream                       &output_stream,
         // BBS
         const bool                               prime_extruder = false);
+
+    static Transform3d trafo_belt_transform_inverse_matrix();
+    void applyTransform1_normal(Slic3r::Vec3f& vertices, const Transform3d& transform);
+    void applyTransform1(Slic3r::Vec3f& vertices, const Transform3d& transform);
+    static void applyTransform1d(Slic3r::Vec3d& vertices, const Transform3d& transform);
+
 
     //BBS
     void check_placeholder_parser_failed();
