@@ -476,7 +476,6 @@ Range layer_duration_log;
             m_zs.emplace_back(z);
             m_endpoints.emplace_back(endpoints);
         }
-
         void reset() {
             m_zs = std::vector<double>();
             m_endpoints = std::vector<Endpoints>();
@@ -793,6 +792,8 @@ mutable bool m_no_render_path { false };
 public:
     GCodeViewer();
     ~GCodeViewer();
+        static void applyTransform1(Slic3r::Vec3f& vertices, const Transform3d& transform) ;
+
 
     void on_change_color_mode(bool is_dark);
     float m_scale = 1.0;

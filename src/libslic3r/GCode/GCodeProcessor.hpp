@@ -320,6 +320,8 @@ class Print;
         using AxisCoords = std::array<double, 4>;
         using ExtruderColors = std::vector<unsigned char>;
         using ExtruderTemps = std::vector<float>;
+        Transform3d m_trafo_move_matrix = Transform3d::Identity();
+        bool is_modifying_trafo_move_matrix{ false };
 
         enum class EUnits : unsigned char
         {
@@ -672,6 +674,7 @@ class Print;
 #endif // ENABLE_GCODE_VIEWER_DATA_CHECKING
 
     private:
+
         GCodeReader m_parser;
         EUnits m_units;
         EPositioningType m_global_positioning_type;
@@ -951,6 +954,13 @@ class Print;
 
         //BBS: different path_type is only used for arc move
         void store_move_vertex(EMoveType type, EMovePathType path_type = EMovePathType::Noop_move);
+        void trafo_move_matrix(Slic3r::Vec3f& before_vertices,Slic3r::Vec3f& after_vertices);
+         Transform3d trafo_belt_transform_inverse_matrix();
+    // void applyTransform1_normal(Slic3r::Vec3f& vertices, const Transform3d& transform);
+void applyTransform2(std::vector<Slic3r::Vec3f>& vertices, const Transform3d& transform);
+
+    void applyTransform1(Slic3r::Vec3f& vertices, const Transform3d& transform);
+     void applyTransform1d(Slic3r::Vec3d& vertices, const Transform3d& transform);
 
         void set_extrusion_role(ExtrusionRole role);
 

@@ -6,6 +6,12 @@
 #include <map>
 #include <assert.h>
 #include <GCode/GCodeProcessor.hpp>
+// #include "Geometry/ConvexHull.hpp"
+// #include <Geometry.hpp>
+#include "Geometry.hpp"
+
+
+
 
 #ifdef __APPLE__
     #include <boost/spirit/include/karma.hpp>
@@ -713,6 +719,92 @@ bool GCodeWriter::will_move_z(double z) const
     return true;
 }
 
+// Transform3d trafo_belt_transform_inverse_matrix()
+// {
+//     using Transform3dColMajor = Eigen::Transform<double, 3, Eigen::Affine/* , Eigen::RowMajor */>;
+//     Transform3dColMajor belt_transform_inverse_matrix = Transform3dColMajor::Identity();
+//     Transform3dColMajor other_matrix = Transform3dColMajor::Identity();
+//     double angle_rad = Geometry::deg2rad(45.0);
+//     double cos_angle_val = std::cos(angle_rad);
+//     double sec_angle = 1.0 / cos_angle_val;  // secant of the angle
+  
+//     belt_transform_inverse_matrix.matrix() <<
+//     1.000000,  0.000000,       0.000000,    0.000000,
+//     0.000000,  1.000000,      -sec_angle,    0.000000,
+//     0.000000,  1.000000,       0.000000,    0.000000,
+//     0.000000,  0.000000,       0.000000,    1.000000;
+
+//     double tx = 40.0; // X方向平移10单位
+//     double ty = 5.0;  // Y方向平移5单位
+//     double tz = 2.0;  // Z方向平移2单位
+
+//     // Eigen::Matrix4d translation_matrix;
+//     other_matrix.matrix() <<
+//     1.000000,  0.000000,  0.000000,    0.000000,
+//     0.000000,  0.000000,  sec_angle,   0.000000,
+//     0.000000, -1.000000,  1.000000,    0.000000,
+//     0.000000,  0.000000,  0.000000,    1.000000;
+
+//     // Transform3d m.matrix() = other_matrix.matrix().inverse();
+//     Transform3d m = Transform3d(other_matrix.matrix().inverse());
+
+//     // 1.0, 0.0, 0.0, tx,
+//     // 0.0, 1.0, 0.0, ty,
+//     // 0.0, 0.0, 1.0, tz,
+//     // 0.0, 0.0, 0.0, 1.0;
+//     double dz = 300.0;  // 向下移动 10 个单位
+
+//     Transform3d translation(Eigen::Translation3d(0, 0, -dz));
+//     Transform3d transformed = translation * m;
+
+
+
+//     Transform3d t = belt_transform_inverse_matrix ;
+//     // Transform3d t = belt_transform_inverse_matrix ;
+//     // return t;
+//     return transformed;
+//     // return m;
+
+    
+// }
+
+// void applyTransform1(Slic3r::Vec3f& vertices, const Transform3d& transform) {
+//     // for (auto& v : vertices) {
+        
+    
+//     Eigen::Vector3d pos(vertices.x(), vertices.y(), vertices.z());
+//         Eigen::Vector3d transformed = transform * pos;
+//         vertices = Slic3r::Vec3f(transformed.x(), transformed.y(), transformed.z());
+    
+    
+//         // }
+// }
+// void applyTransform1d(Slic3r::Vec3d& vertices, const Transform3d& transform) {
+//     // for (auto& v : vertices) {
+        
+    
+//     Eigen::Vector3d pos(vertices.x(), vertices.y(), vertices.z());
+//         Eigen::Vector3d transformed = transform * pos;
+//         vertices = Slic3r::Vec3d(transformed.x(), transformed.y(), transformed.z());
+    
+    
+//         // }
+// }
+// void applyTransform1_normal(Slic3r::Vec3f& vertices, const Transform3d& transform) {
+//     // for (auto& v : vertices) {
+        
+//     Matrix3d normal_matrix = transform.linear().inverse().transpose();
+//     // Vector3d transformed_normal = normal_matrix * original_normal;
+
+    
+//     Eigen::Vector3d pos(vertices.x(), vertices.y(), vertices.z());
+//         Eigen::Vector3d transformed = normal_matrix * pos;
+//         // Eigen::Vector3d transformed = transform * pos;
+//         vertices = Slic3r::Vec3f(transformed.x(), transformed.y(), transformed.z());
+    
+    
+//         // }
+// }
 std::string GCodeWriter::extrude_to_xy(const Vec2d &point, double dE, const std::string &comment, bool force_no_extrusion)
 {
     m_pos(0) = point(0);
@@ -724,7 +816,7 @@ std::string GCodeWriter::extrude_to_xy(const Vec2d &point, double dE, const std:
         m_extruder->extrude(dE);
 
     //BBS: take plate offset into consider
-    Vec2d point_on_plate = { point(0) - m_x_offset +100, point(1) - m_y_offset +100 };
+    Vec2d point_on_plate = { point(0) - m_x_offset /* +100 */, point(1) - m_y_offset /* +100 */ };
 
     GCodeG1Formatter w;
     w.emit_xy(point_on_plate);
@@ -766,6 +858,8 @@ std::string GCodeWriter::extrude_to_xyz(const Vec3d &point, double dE, const std
     
     //BBS: take plate offset into consider
     Vec3d point_on_plate = { point(0) - m_x_offset, point(1) - m_y_offset, point(2) };
+    // Transform3d& transform = trafo_belt_transform_inverse_matrix();
+    // applyTransform1d(point_on_plate, transform);
 
     GCodeG1Formatter w;
     w.emit_xyz(point_on_plate);

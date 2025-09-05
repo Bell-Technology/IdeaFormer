@@ -218,8 +218,27 @@ void GCodeViewer::TBuffer::reset()
     model.reset();
 }
 
+
+void GCodeViewer::applyTransform1(Slic3r::Vec3f& vertices, const Transform3d& transform) {
+    // for (auto& v : vertices) {
+        
+    
+    Eigen::Vector3d pos(vertices.x(), vertices.y(), vertices.z());
+        Eigen::Vector3d transformed = transform * pos;
+        vertices = Slic3r::Vec3f(transformed.x(), transformed.y(), transformed.z());
+    
+    
+        // }
+}
+
 void GCodeViewer::TBuffer::add_path(const GCodeProcessorResult::MoveVertex& move, unsigned int b_id, size_t i_id, size_t s_id)
 {
+    Vec3f m = move.position;
+    double dy = 192.0;  // 向下移动 10 个单位
+    double dz = 353.0;  // 向下移动 10 个单位
+    Transform3d translation(Eigen::Translation3d(0, dy, -dz));
+    GCodeViewer::applyTransform1(m, translation);
+    // Path::Endpoint endpoint = { b_id, i_id, s_id, m };
     Path::Endpoint endpoint = { b_id, i_id, s_id, move.position };
     // use rounding to reduce the number of generated paths
     paths.push_back({ move.type, move.extrusion_role, move.delta_extruder,
