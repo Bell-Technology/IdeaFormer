@@ -935,11 +935,11 @@ void GCodeViewer::load(const GCodeProcessorResult& gcode_result, const Print& pr
     // avoid processing if called with the same gcode_result
     m_gantry_angle = print.config().gantry_angle.value;
      try{
-        std::string printer_model;
-        if (print.option("printer_model")) {
-            printer_model = print.printer_model;
-        }
-        is_ideaformer = boost::algorithm::icontains(printer_model, "ideaformer");
+            std::string printer_model;
+            if (print.config().option("printer_model")) {
+                printer_model = print.config().printer_model;
+            }
+            is_belt_printer = boost::algorithm::icontains(printer_model, "ideaformer");
         } catch (...) {
             // If any exception occurs, assume not ideaformer
             is_belt_printer = false;
@@ -2026,12 +2026,18 @@ void GCodeViewer::export_toolpaths_to_obj(const char* filename) const
 Transform3d GCodeViewer::trafo_belt_transform_inverse_matrix()
 {
     using Transform3dColMajor = Eigen::Transform<double, 3, Eigen::Affine>;
-    Transform3dColMajor belt_transform_inverse_matrix = Transform3dColMajor::Identity();
     Transform3dColMajor other_matrix = Transform3dColMajor::Identity();
-    double angle_rad = Geometry::deg2rad(m_gantry_angle);
-    double cos_angle_val = std::cos(angle_rad);
-    double sec_angle = 1.0 / cos_angle_val;
-  
+    if (std::abs(m_gantry_angle) > EPSILON) {
+        double angle_rad = Geometry::deg2rad(m_gantry_angle);
+        double cos_angle_val = std::cos(angle_rad);
+        double sec_angle = 1.0 / cos_angle_val;
+
+        other_matrix.matrix() <<
+            1.000000,  0.000000,  0.000000,    0.000000,
+            0.000000,  0.000000,  sec_angle,   0.000000,
+            0.000000, -1.000000,  1.000000,    0.000000,
+            0.000000,  0.000000,  0.000000,    1.000000;
+    }
     return Transform3d(other_matrix.matrix().inverse());
 }
 
@@ -2520,7 +2526,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
 
     for (size_t i = 0; i < m_moves_count; ++i) {
-        this->applyTransform1(mutable_result.moves[i].position, transform);
+        this->applyTransform_Vec3f(mutable_result.moves[i].position, transform);
     }
 
     float min_x = std::numeric_limits<float>::max();
@@ -2629,6 +2635,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
       % max_x % min_y
       % max_x % max_y
       % min_x % max_y;
+    BOOST_LOG_TRIVIAL(warning) << boost::format("is_belt_printer = (%.3f)") % is_belt_printer;
 
     Transform3d translation(Eigen::Translation3d(dx, dy, dz));
 
