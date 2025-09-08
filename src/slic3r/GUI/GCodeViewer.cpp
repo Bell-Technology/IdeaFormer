@@ -2536,7 +2536,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     float min_z = std::numeric_limits<float>::max();
 
     for (const auto& move : mutable_result.moves) {
-        if (move.extrusion_role == ExtrusionRole::erPerimeter|| move.extrusion_role == ExtrusionRole::erBottomSurface) {
+        if (move.extrusion_role == ExtrusionRole::erExternalPerimeter || move.extrusion_role == ExtrusionRole::erBottomSurface) {
             min_z = std::min(min_z, move.position.z());
         }
     }
@@ -2609,7 +2609,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     }
 
     for (const auto& mv : mutable_result.moves) {
-        if (( mv.extrusion_role == ExtrusionRole::erInternalInfill||mv.extrusion_role == ExtrusionRole::erSolidInfill||mv.extrusion_role == ExtrusionRole::erInternalBridgeInfill|| mv.extrusion_role == ExtrusionRole::erBridgeInfill||mv.extrusion_role == ExtrusionRole::erExternalPerimeter||mv.extrusion_role == ExtrusionRole::erOverhangPerimeter ||mv.extrusion_role == ExtrusionRole::erPerimeter )) {
+        if ((mv.extrusion_role == ExtrusionRole::erExternalPerimeter||mv.extrusion_role == ExtrusionRole::erOverhangPerimeter ||mv.extrusion_role == ExtrusionRole::erPerimeter)&& mv.type == EMoveType::Extrude) {
             min_x = std::min(min_x, mv.position[0]);
             max_x = std::max(max_x, mv.position[0]);
             min_y = std::min(min_y, mv.position[1]);
