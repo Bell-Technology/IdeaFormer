@@ -190,6 +190,7 @@ class Print;
             std::string error_code;             // error code for studio
             std::vector<std::string> params;    // extra msg info
         };
+        Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
 
         std::string filename;
         unsigned int id;
@@ -234,6 +235,7 @@ class Print;
         mutable std::mutex result_mutex;
         GCodeProcessorResult& operator=(const GCodeProcessorResult &other)
         {
+            m_bottom_layer_points = other.m_bottom_layer_points;
             filename = other.filename;
             id = other.id;
             moves = other.moves;
@@ -770,6 +772,7 @@ class Print;
 
     public:
         GCodeProcessor();
+        void Analyzing_Gcode(const std::string& line);
 
         void apply_config(const PrintConfig& config);
         void set_print(Print* print) { m_print = print; }

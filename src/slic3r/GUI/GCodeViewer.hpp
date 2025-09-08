@@ -476,7 +476,6 @@ Range layer_duration_log;
             m_zs.emplace_back(z);
             m_endpoints.emplace_back(endpoints);
         }
-
         void reset() {
             m_zs = std::vector<double>();
             m_endpoints = std::vector<Endpoints>();
@@ -794,6 +793,12 @@ public:
     GCodeViewer();
     ~GCodeViewer();
 
+    Transform3d trafo_belt_transform_inverse_matrix();
+    void applyTransform_Vec3f(Slic3r::Vec3f& vertice, const Transform3d& transform);
+    void applyTransform_vector(std::vector<Slic3r::Vec3f>& vertice, const Transform3d& transform);
+    void applyTransform_Vec3d(Slic3r::Vec3d& vertice, const Transform3d& transform);
+    void applyTransform_normal(Slic3r::Vec3f& vertice, const Transform3d& transform);
+
     void on_change_color_mode(bool is_dark);
     float m_scale = 1.0;
     void set_scale(float scale = 1.0);
@@ -890,6 +895,10 @@ public:
     void pop_combo_style();
 
 private:
+    double m_gantry_angle { 0.0 };
+    bool is_belt_printer { false };
+    Transform3d m_transform_matrix = Transform3d::Identity();
+
     void load_toolpaths(const GCodeProcessorResult& gcode_result, const BuildVolume& build_volume, const std::vector<BoundingBoxf3>& exclude_bounding_box);
     //BBS: always load shell at preview
     //void load_shells(const Print& print);

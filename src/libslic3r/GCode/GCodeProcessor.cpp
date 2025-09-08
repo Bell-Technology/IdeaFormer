@@ -1569,6 +1569,10 @@ void GCodeProcessor::process_gcode_line(const GCodeReader::GCodeLine& line, bool
             return;
         }
     }
+    const std::string &lineparse = line.raw();
+    if (lineparse.find("EXCLUDE_OBJECT_DEFINE") != std::string::npos) {
+        Analyzing_Gcode(lineparse);
+    }
 
     if (cmd.length() > 1) {
         // process command lines
@@ -3057,29 +3061,28 @@ void  GCodeProcessor::process_G2_G3(const GCodeReader::GCodeLine& line)
             return EMoveType::Extrude;
     };
 
-     auto arc_interpolation = [this](const Vec3f& start_pos, const Vec3f& end_pos, const Vec3f& center_pos, const bool is_ccw) {
-         float radius = ArcSegment::calc_arc_radius(start_pos, center_pos);
-         //BBS: radius is too small to draw
-         if (radius <= DRAW_ARC_TOLERANCE) {
-             m_interpolation_points.resize(0);
-             return;
-         }
-         float radian_step = 2 * acos((radius - DRAW_ARC_TOLERANCE) / radius);
-         float num = ArcSegment::calc_arc_radian(start_pos, end_pos, center_pos, is_ccw) / radian_step;
-         float z_step = (num < 1)? end_pos.z() - start_pos.z() : (end_pos.z() - start_pos.z()) / num;
-         radian_step = is_ccw ? radian_step : -radian_step;
-         int interpolation_num = floor(num);
-
-         m_interpolation_points.resize(interpolation_num, Vec3f::Zero());
-         Vec3f delta = start_pos - center_pos;
-         for (auto i = 0; i < interpolation_num; i++) {
-             float cos_val = cos((i+1) * radian_step);
-             float sin_val = sin((i+1) * radian_step);
-             m_interpolation_points[i] = Vec3f(center_pos.x() + delta.x() * cos_val - delta.y() * sin_val,
-                                               center_pos.y() + delta.x() * sin_val + delta.y() * cos_val,
-                                               start_pos.z() + (i + 1) * z_step);
-         }
-     };
+    auto arc_interpolation = [this](const Vec3f& start_pos, const Vec3f& end_pos, const Vec3f& center_pos, const bool is_ccw) {
+        float radius = ArcSegment::calc_arc_radius(start_pos, center_pos);
+        //BBS: radius is too small to draw
+        if (radius <= DRAW_ARC_TOLERANCE) {
+            m_interpolation_points.resize(0);
+            return;
+        }
+        float radian_step = 2 * acos((radius - DRAW_ARC_TOLERANCE) / radius);
+        float num = ArcSegment::calc_arc_radian(start_pos, end_pos, center_pos, is_ccw) / radian_step;
+        float z_step = (num < 1)? end_pos.z() - start_pos.z() : (end_pos.z() - start_pos.z()) / num;
+        radian_step = is_ccw ? radian_step : -radian_step;
+        int interpolation_num = floor(num);
+        m_interpolation_points.resize(interpolation_num, Vec3f::Zero());
+        Vec3f delta = start_pos - center_pos;
+        for (auto i = 0; i < interpolation_num; i++) {
+            float cos_val = cos((i+1) * radian_step);
+            float sin_val = sin((i+1) * radian_step);
+            m_interpolation_points[i] = Vec3f(center_pos.x() + delta.x() * cos_val - delta.y() * sin_val,
+                                              center_pos.y() + delta.x() * sin_val + delta.y() * cos_val,
+                                              start_pos.z() + (i + 1) * z_step);
+        }
+    };
 
     ++m_g1_line_id;
 
@@ -4769,6 +4772,45 @@ void GCodeProcessor::run_post_process()
             "Is " + out_path + " locked?" + '\n');
 }
 
+void GCodeProcessor::Analyzing_Gcode(const std::string& line){
+    BOOST_LOG_TRIVIAL(warning) << boost::format("Line %1%: %2%,line.length():%3%") % m_line_id % line%line.length();
+    
+    std::regex regex(R"(\[\s*(-?\d+\.?\d*),\s*(-?\d+\.?\d*)\s*\])");
+    double max_x = std::numeric_limits<double>::lowest();  // 初始化为最小的可能值
+    double min_x = std::numeric_limits<double>::max();     // 初始化为最大的可能值
+    double max_y = std::numeric_limits<double>::lowest();  // 初始化为最小的可能值
+    double min_y = std::numeric_limits<double>::max();     // 初始化为最大的可能值
+    
+    // 使用sregex_iterator迭代整个字符串，查找所有符合条件的点
+    auto polygon_start = std::sregex_iterator(line.begin(), line.end(), regex);
+    auto polygon_end = std::sregex_iterator();  // 正则表达式匹配的结束位置
+    
+    // 遍历每个匹配的点
+    for (auto it = polygon_start; it != polygon_end; ++it) {
+        // 提取y坐标并转化为double类型
+        double x = std::stod(it->str(1));
+        double y = std::stod(it->str(2));
+        
+        // 更新最大和最小x坐标
+        if (x > max_x) max_x = x;
+        if (x < min_x) min_x = x;
+        
+        // 更新最大和最小y坐标
+        if (y > max_y) {
+            max_y = y;
+        }
+        if (y < min_y) {
+            min_y = y;
+        }
+    }
+
+    // 计算y坐标的最大差值
+    float center_x = (max_x + min_x) / 2.0;
+    float center_y = (max_y + min_y) / 2.0;
+    m_result.m_bottom_layer_points={center_x,center_y,0.0f};
+    return;
+}
+
 void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
 {
     m_last_line_id = (type == EMoveType::Color_change || type == EMoveType::Pause_Print || type == EMoveType::Custom_GCode) ?
@@ -4785,7 +4827,7 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
                       m_processing_start_custom_gcode ? m_first_layer_height : m_interpolation_points[i].z()) +
                 m_extruder_offsets[m_extruder_id];
     }
-
+    
     m_result.moves.push_back({
         m_last_line_id,
         type,
