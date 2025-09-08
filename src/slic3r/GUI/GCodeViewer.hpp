@@ -897,11 +897,7 @@ public:
 private:
     double m_gantry_angle { 0.0 };
     bool is_belt_printer { false };
-
-        float m_Model_positioning= float(0.0);
-        Transform3d m_trafo_move_matrix = Transform3d::Identity();
-        Transform3d m_transform_matrix = Transform3d::Identity();
-        bool is_modifying_trafo_move_matrix{ false };
+    Transform3d m_transform_matrix = Transform3d::Identity();
 
     void load_toolpaths(const GCodeProcessorResult& gcode_result, const BuildVolume& build_volume, const std::vector<BoundingBoxf3>& exclude_bounding_box);
     //BBS: always load shell at preview

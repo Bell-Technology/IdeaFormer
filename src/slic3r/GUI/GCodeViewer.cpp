@@ -218,14 +218,8 @@ void GCodeViewer::TBuffer::reset()
     model.reset();
 }
 
-
-
 void GCodeViewer::TBuffer::add_path(const GCodeProcessorResult::MoveVertex& move, unsigned int b_id, size_t i_id, size_t s_id)
 {
-    Vec3f m = move.position;
-    double dy = 192.0;  // 向下移动 10 个单位
-    double dz = 353.0;  // 向下移动 10 个单位
-    // Path::Endpoint endpoint = { b_id, i_id, s_id, m };
     Path::Endpoint endpoint = { b_id, i_id, s_id, move.position };
     // use rounding to reduce the number of generated paths
     paths.push_back({ move.type, move.extrusion_role, move.delta_extruder,
@@ -939,11 +933,11 @@ void GCodeViewer::load(const GCodeProcessorResult& gcode_result, const Print& pr
                 const std::vector<BoundingBoxf3>& exclude_bounding_box, ConfigOptionMode mode, bool only_gcode)
 {
     // avoid processing if called with the same gcode_result
-    m_gantry_angle = print->config().gantry_angle.value;
+    m_gantry_angle = print.config().gantry_angle.value;
      try{
         std::string printer_model;
-        if (print->option("printer_model")) {
-            printer_model = print_config->printer_model;
+        if (print.option("printer_model")) {
+            printer_model = print.printer_model;
         }
         is_ideaformer = boost::algorithm::icontains(printer_model, "ideaformer");
         } catch (...) {
@@ -2094,7 +2088,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
 
     // format data into the buffers to be rendered as lines
     auto add_vertices_as_line = [this](const GCodeProcessorResult::MoveVertex& prev, const GCodeProcessorResult::MoveVertex& curr, VertexBuffer& vertices) {
-        auto add_vertex = [this,&vertices](const Vec3f& position) {
+        auto add_vertex = [this,&prev,&vertices](const Vec3f& position) {
             // add position
             Vec3f position_modify = position;
             if(prev.extrusion_role != ExtrusionRole::erCustom && is_belt_printer) 
@@ -2144,7 +2138,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
 
     // format data into the buffers to be rendered as solid.
     auto add_vertices_as_solid = [this](const GCodeProcessorResult::MoveVertex& prev, const GCodeProcessorResult::MoveVertex& curr, TBuffer& buffer, unsigned int vbuffer_id, VertexBuffer& vertices, size_t move_id) {
-        auto store_vertex = [this](VertexBuffer& vertices, const Vec3f& position, const Vec3f& normal) {
+        auto store_vertex = [this,&prev](VertexBuffer& vertices, const Vec3f& position, const Vec3f& normal) {
             // append position
             Vec3f position_modify = position;
             Vec3f normal_modify = normal;

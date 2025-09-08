@@ -2991,16 +2991,9 @@ void GCodeProcessor::process_G1(const GCodeReader::GCodeLine& line, const std::o
             const std::optional<Vec3f> first_vertex = m_seams_detector.get_first_vertex();
             // the threshold value = 0.0625f == 0.25 * 0.25 is arbitrary, we may find some smarter condition later
 
-            Vec3f m =0.5f * (new_pos + *first_vertex) + m_z_offset * Vec3f::UnitZ();
-            Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
-    // this->applyTransform1(m, transform);
             if ((new_pos - *first_vertex).squaredNorm() < 0.0625f) {
-                set_end_position(m);
-                // set_end_position(0.5f * (new_pos + *first_vertex) + m_z_offset * Vec3f::UnitZ());
+                set_end_position(0.5f * (new_pos + *first_vertex) + m_z_offset * Vec3f::UnitZ());
                 store_move_vertex(EMoveType::Seam);
-                Vec3f m2 = curr_pos;
-                this->applyTransform1(m2, transform);
-                // set_end_position(m2);
                 set_end_position(curr_pos);
             }
 
@@ -3433,10 +3426,6 @@ void  GCodeProcessor::process_G2_G3(const GCodeReader::GCodeLine& line)
             if ((new_pos - *first_vertex).squaredNorm() < 0.0625f) {
                 set_end_position(0.5f * (new_pos + *first_vertex));
                 store_move_vertex(EMoveType::Seam);
-                Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
-                Vec3f m2 = curr_pos;
-                this->applyTransform1(m2, transform);
-                //  set_end_position(m2);
                 set_end_position(curr_pos);
             }
 
@@ -4839,16 +4828,6 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
                 m_extruder_offsets[m_extruder_id];
     }
     
-    Vec3f o =    Vec3f(m_end_position[X],m_end_position[Y],m_end_position[Z]);
-    Vec3f o1 =    Vec3f(m_x_offset,m_y_offset,m_z_offset);
-    Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
-    // Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
-    if(m_extrusion_role != ExtrusionRole::erCustom)
-    {
-        // this->applyTransform1(o, transform);
-    }
-    this->applyTransform1(o1, transform);
-
     m_result.moves.push_back({
         m_last_line_id,
         type,
