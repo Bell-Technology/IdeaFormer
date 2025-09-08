@@ -792,8 +792,12 @@ mutable bool m_no_render_path { false };
 public:
     GCodeViewer();
     ~GCodeViewer();
-        static void applyTransform1(Slic3r::Vec3f& vertices, const Transform3d& transform) ;
 
+    Transform3d trafo_belt_transform_inverse_matrix();
+    void applyTransform_Vec3f(Slic3r::Vec3f& vertice, const Transform3d& transform);
+    void applyTransform_vector(std::vector<Slic3r::Vec3f>& vertice, const Transform3d& transform);
+    void applyTransform_Vec3d(Slic3r::Vec3d& vertice, const Transform3d& transform);
+    void applyTransform_normal(Slic3r::Vec3f& vertice, const Transform3d& transform);
 
     void on_change_color_mode(bool is_dark);
     float m_scale = 1.0;
@@ -891,6 +895,14 @@ public:
     void pop_combo_style();
 
 private:
+    double m_gantry_angle { 0.0 };
+    bool is_belt_printer { false };
+
+        float m_Model_positioning= float(0.0);
+        Transform3d m_trafo_move_matrix = Transform3d::Identity();
+        Transform3d m_transform_matrix = Transform3d::Identity();
+        bool is_modifying_trafo_move_matrix{ false };
+
     void load_toolpaths(const GCodeProcessorResult& gcode_result, const BuildVolume& build_volume, const std::vector<BoundingBoxf3>& exclude_bounding_box);
     //BBS: always load shell at preview
     //void load_shells(const Print& print);

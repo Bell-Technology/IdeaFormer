@@ -219,25 +219,12 @@ void GCodeViewer::TBuffer::reset()
 }
 
 
-void GCodeViewer::applyTransform1(Slic3r::Vec3f& vertices, const Transform3d& transform) {
-    // for (auto& v : vertices) {
-        
-    
-    Eigen::Vector3d pos(vertices.x(), vertices.y(), vertices.z());
-        Eigen::Vector3d transformed = transform * pos;
-        vertices = Slic3r::Vec3f(transformed.x(), transformed.y(), transformed.z());
-    
-    
-        // }
-}
 
 void GCodeViewer::TBuffer::add_path(const GCodeProcessorResult::MoveVertex& move, unsigned int b_id, size_t i_id, size_t s_id)
 {
     Vec3f m = move.position;
     double dy = 192.0;  // 向下移动 10 个单位
     double dz = 353.0;  // 向下移动 10 个单位
-    Transform3d translation(Eigen::Translation3d(0, dy, -dz));
-    GCodeViewer::applyTransform1(m, translation);
     // Path::Endpoint endpoint = { b_id, i_id, s_id, m };
     Path::Endpoint endpoint = { b_id, i_id, s_id, move.position };
     // use rounding to reduce the number of generated paths
@@ -952,6 +939,18 @@ void GCodeViewer::load(const GCodeProcessorResult& gcode_result, const Print& pr
                 const std::vector<BoundingBoxf3>& exclude_bounding_box, ConfigOptionMode mode, bool only_gcode)
 {
     // avoid processing if called with the same gcode_result
+    m_gantry_angle = print->config().gantry_angle.value;
+     try{
+        std::string printer_model;
+        if (print->option("printer_model")) {
+            printer_model = print_config->printer_model;
+        }
+        is_ideaformer = boost::algorithm::icontains(printer_model, "ideaformer");
+        } catch (...) {
+            // If any exception occurs, assume not ideaformer
+            is_belt_printer = false;
+        }
+
     if (m_last_result_id == gcode_result.id) {
         //BBS: add logs
         BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": the same id %1%, return directly, result %2% ") % m_last_result_id % (&gcode_result);
@@ -2030,6 +2029,45 @@ void GCodeViewer::export_toolpaths_to_obj(const char* filename) const
     fclose(fp);
 }
 
+Transform3d GCodeViewer::trafo_belt_transform_inverse_matrix()
+{
+    using Transform3dColMajor = Eigen::Transform<double, 3, Eigen::Affine>;
+    Transform3dColMajor belt_transform_inverse_matrix = Transform3dColMajor::Identity();
+    Transform3dColMajor other_matrix = Transform3dColMajor::Identity();
+    double angle_rad = Geometry::deg2rad(m_gantry_angle);
+    double cos_angle_val = std::cos(angle_rad);
+    double sec_angle = 1.0 / cos_angle_val;
+  
+    return Transform3d(other_matrix.matrix().inverse());
+}
+
+void GCodeViewer::applyTransform_Vec3f(Slic3r::Vec3f& vertice, const Transform3d& transform) {
+    Eigen::Vector3d pos(vertice.x(), vertice.y(), vertice.z());
+    Eigen::Vector3d transformed = transform * pos;
+    vertice = Slic3r::Vec3f(transformed.x(), transformed.y(), transformed.z());
+}
+void GCodeViewer::applyTransform_normal(Slic3r::Vec3f& vertice, const Transform3d& transform) {
+    Matrix3d normal_matrix = transform.linear().inverse().transpose();
+    Eigen::Vector3d pos(vertice.x(), vertice.y(), vertice.z());
+    Eigen::Vector3d transformed = normal_matrix * pos;
+    vertice = Slic3r::Vec3f(transformed.x(), transformed.y(), transformed.z());
+}
+
+void GCodeViewer::applyTransform_vector(std::vector<Slic3r::Vec3f>& vertice, const Transform3d& transform)
+{
+    for (auto& v : vertice) {
+        Eigen::Vector3d pos(v.x(), v.y(), v.z());
+        Eigen::Vector3d transformed = transform * pos;
+        v = Slic3r::Vec3f(transformed.x(), transformed.y(), transformed.z());
+    }
+}
+
+void GCodeViewer::applyTransform_Vec3d(Slic3r::Vec3d& vertice, const Transform3d& transform) {
+    Eigen::Vector3d pos(vertice.x(), vertice.y(), vertice.z());
+    Eigen::Vector3d transformed = transform * pos;
+    vertice = Slic3r::Vec3d(transformed.x(), transformed.y(), transformed.z());
+}
+
 void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const BuildVolume& build_volume, const std::vector<BoundingBoxf3>& exclude_bounding_box)
 {
     // max index buffer size, in bytes
@@ -2055,12 +2093,21 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     };
 
     // format data into the buffers to be rendered as lines
-    auto add_vertices_as_line = [](const GCodeProcessorResult::MoveVertex& prev, const GCodeProcessorResult::MoveVertex& curr, VertexBuffer& vertices) {
-        auto add_vertex = [&vertices](const Vec3f& position) {
+    auto add_vertices_as_line = [this](const GCodeProcessorResult::MoveVertex& prev, const GCodeProcessorResult::MoveVertex& curr, VertexBuffer& vertices) {
+        auto add_vertex = [this,&vertices](const Vec3f& position) {
             // add position
-            vertices.push_back(position.x());
-            vertices.push_back(position.y());
-            vertices.push_back(position.z());
+            Vec3f position_modify = position;
+            if(prev.extrusion_role != ExtrusionRole::erCustom && is_belt_printer) 
+            {
+                applyTransform_Vec3f(position_modify, m_transform_matrix);
+                vertices.push_back(position_modify.x());
+                vertices.push_back(position_modify.y());
+                vertices.push_back(position_modify.z());
+            }else{
+                vertices.push_back(position.x());
+                vertices.push_back(position.y());
+                vertices.push_back(position.z());
+            }
         };
         // x component of the normal to the current segment (the normal is parallel to the XY plane)
         //BBS: Has modified a lot for this function to support arc move
@@ -2096,16 +2143,31 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     };
 
     // format data into the buffers to be rendered as solid.
-    auto add_vertices_as_solid = [](const GCodeProcessorResult::MoveVertex& prev, const GCodeProcessorResult::MoveVertex& curr, TBuffer& buffer, unsigned int vbuffer_id, VertexBuffer& vertices, size_t move_id) {
-        auto store_vertex = [](VertexBuffer& vertices, const Vec3f& position, const Vec3f& normal) {
+    auto add_vertices_as_solid = [this](const GCodeProcessorResult::MoveVertex& prev, const GCodeProcessorResult::MoveVertex& curr, TBuffer& buffer, unsigned int vbuffer_id, VertexBuffer& vertices, size_t move_id) {
+        auto store_vertex = [this](VertexBuffer& vertices, const Vec3f& position, const Vec3f& normal) {
             // append position
-            vertices.push_back(position.x());
-            vertices.push_back(position.y());
-            vertices.push_back(position.z());
-            // append normal
-            vertices.push_back(normal.x());
-            vertices.push_back(normal.y());
-            vertices.push_back(normal.z());
+            Vec3f position_modify = position;
+            Vec3f normal_modify = normal;
+            applyTransform_Vec3f(position_modify, m_transform_matrix);
+            applyTransform_normal(normal_modify, m_transform_matrix);
+            
+            if(prev.extrusion_role != ExtrusionRole::erCustom && is_belt_printer)
+            {                
+                vertices.push_back(position_modify.x());
+                vertices.push_back(position_modify.y());
+                vertices.push_back(position_modify.z());                
+                // append normal
+                vertices.push_back(normal_modify.x());
+                vertices.push_back(normal_modify.y());
+                vertices.push_back(normal_modify.z());
+            }else{
+                vertices.push_back(position.x());
+                vertices.push_back(position.y());
+                vertices.push_back(position.z());
+                vertices.push_back(normal.x());
+                vertices.push_back(normal.y());
+                vertices.push_back(normal.z());
+            }
         };
 
         if (buffer.paths.empty() || prev.type != curr.type || !buffer.paths.back().matches(curr)) {
@@ -2459,6 +2521,125 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     std::vector<size_t> biased_seams_ids;
 
     // toolpaths data -> extract vertices from result
+    GCodeProcessorResult mutable_result ;
+    mutable_result= gcode_result;
+    Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
+
+    for (size_t i = 0; i < m_moves_count; ++i) {
+        this->applyTransform1(mutable_result.moves[i].position, transform);
+    }
+
+    float min_x = std::numeric_limits<float>::max();
+    float max_x = std::numeric_limits<float>::lowest();
+    float min_y = std::numeric_limits<float>::max();
+    float max_y = std::numeric_limits<float>::lowest();
+    float min_z = std::numeric_limits<float>::max();
+
+    for (const auto& move : mutable_result.moves) {
+        if (move.extrusion_role == ExtrusionRole::erPerimeter|| move.extrusion_role == ExtrusionRole::erBottomSurface) {
+            min_z = std::min(min_z, move.position.z());
+        }
+    }
+
+    float target_z =min_z;
+
+    auto role_name=[](ExtrusionRole role) {
+        switch (role) {
+            case erNone: return "None";
+            case erPerimeter: return "Perimeter";
+            case erExternalPerimeter: return "ExternalPerimeter";
+            case erOverhangPerimeter: return "OverhangPerimeter";
+            case erInternalInfill: return "InternalInfill";
+            case erSolidInfill: return "SolidInfill";
+            case erTopSolidInfill: return "TopSolidInfill";
+            case erBottomSurface: return "BottomSurface";
+            case erIroning: return "Ironing";
+            case erBridgeInfill: return "BridgeInfill";
+            case erInternalBridgeInfill: return "InternalBridgeInfill";
+            case erGapFill: return "GapFill";
+            case erSkirt: return "Skirt";
+            case erBrim: return "Brim";
+            case erSupportMaterial: return "SupportMaterial";
+            case erSupportMaterialInterface: return "SupportMaterialInterface";
+            case erSupportTransition: return "SupportTransition";
+            case erWipeTower: return "WipeTower";
+            case erCustom: return "Custom";
+            case erMixed: return "Mixed";
+            default: return "Unknown";
+        }
+    };
+
+    auto move_type_to_string =[](EMoveType type) {
+        switch (type) {
+            case EMoveType::Noop:             return "Noop";
+            case EMoveType::Retract:          return "Retract";
+            case EMoveType::Unretract:        return "Unretract";
+            case EMoveType::Seam:             return "Seam";
+            case EMoveType::Tool_change:      return "Tool_change";
+            case EMoveType::Color_change:     return "Color_change";
+            case EMoveType::Pause_Print:      return "Pause_Print";
+            case EMoveType::Custom_GCode:     return "Custom_GCode";
+            case EMoveType::Travel:           return "Travel";
+            case EMoveType::Wipe:             return "Wipe";
+            case EMoveType::Extrude:          return "Extrude";
+            case EMoveType::Count:            return "Count";
+            default:                          return "UnknownMoveType";
+        }
+    };
+
+    std::map<ExtrusionRole, std::vector<unsigned char>> role_to_colors;
+
+    for (const auto& mv : mutable_result.moves) {
+        role_to_colors[mv.extrusion_role].push_back(mv.cp_color_id);
+    }
+    for (const auto& mv : mutable_result.moves) {
+        std::string role_str = role_name(mv.extrusion_role);
+        std::string type_str = move_type_to_string(mv.type);
+        // BOOST_LOG_TRIVIAL(warning) << boost::format("MoveType: %-15s | Role: %-25s | cp_color_id: %d")
+        //                         % type_str % role_str % static_cast<int>(mv.cp_color_id);
+    }
+
+    for (const auto& [role, colors] : role_to_colors) {
+        // BOOST_LOG_TRIVIAL(warning) << boost::format("ExtrusionRole %-25s → cp_color_id: ") % role_name(role);
+        std::string line;
+        for (unsigned char cid : colors) {
+            line += boost::str(boost::format("cp_color_id :%3d ") % static_cast<int>(cid));
+        }
+        // BOOST_LOG_TRIVIAL(warning) << line;
+    }
+
+    for (const auto& mv : mutable_result.moves) {
+        if (( mv.extrusion_role == ExtrusionRole::erInternalInfill||mv.extrusion_role == ExtrusionRole::erSolidInfill||mv.extrusion_role == ExtrusionRole::erInternalBridgeInfill|| mv.extrusion_role == ExtrusionRole::erBridgeInfill||mv.extrusion_role == ExtrusionRole::erExternalPerimeter||mv.extrusion_role == ExtrusionRole::erOverhangPerimeter ||mv.extrusion_role == ExtrusionRole::erPerimeter )) {
+            min_x = std::min(min_x, mv.position[0]);
+            max_x = std::max(max_x, mv.position[0]);
+            min_y = std::min(min_y, mv.position[1]);
+            max_y = std::max(max_y, mv.position[1]);
+        }
+    }
+
+    Vec3f bbox_center((min_x + max_x) / 2.0f, (min_y + max_y) / 2.0f, target_z);
+    Vec3f model_position = gcode_result.m_bottom_layer_points;
+    double dx = 0; 
+    double dy = model_position[1]-bbox_center[1];
+    double dz = model_position[2]-bbox_center[2];
+    BOOST_LOG_TRIVIAL(warning) << boost::format("dx dy dz = (%.3f, %.3f, %.3f)") % dx % dy % dz;
+    BOOST_LOG_TRIVIAL(warning) << boost::format("m[0] m[1] m[2] = (%.3f, %.3f, %.3f)") % model_position[0] % model_position[1] % model_position[2];
+    BOOST_LOG_TRIVIAL(warning) << boost::format("bbox_center[0] bbox_center[1] bbox_center[2] = (%.3f, %.3f, %.3f)") % bbox_center[0] % bbox_center[1] % bbox_center[2];
+    BOOST_LOG_TRIVIAL(warning) << boost::format(
+    "AABB corners: \n"
+    "  Bottom-left:  (%.3f, %.3f)\n"
+    "  Bottom-right: (%.3f, %.3f)\n"
+    "  Top-right:    (%.3f, %.3f)\n"
+    "  Top-left:     (%.3f, %.3f)"
+    ) % min_x % min_y
+      % max_x % min_y
+      % max_x % max_y
+      % min_x % max_y;
+
+    Transform3d translation(Eigen::Translation3d(dx, dy, dz));
+
+    m_transform_matrix = translation * transform;
+
     for (size_t i = 0; i < m_moves_count; ++i) {
         const GCodeProcessorResult::MoveVertex& curr = gcode_result.moves[i];
         if (curr.type == EMoveType::Seam) {
@@ -2783,6 +2964,18 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     for (VertexBuffer& v_buffer : wipe_vertices) {
         for (size_t i = 2; i < v_buffer.size(); i += 3) {
             v_buffer[i] += 0.5f * GCodeProcessor::Wipe_Height;
+        }
+    }
+    MultiVertexBuffer& saem_vertices = vertices[buffer_id(EMoveType::Seam)];
+    for (VertexBuffer& v_buffer : saem_vertices) {
+        for (size_t i = 0; i + 2 < v_buffer.size(); i += 6) {
+            // BOOST_LOG_TRIVIAL(warning) << boost::format("Vertex #%d → x: %.3f, y: %.3f, z: %.3f")
+            //                 % (i / 6) % v_buffer[i + 0] % v_buffer[i + 1] % v_buffer[i + 2];
+            Vec3f position_modify(v_buffer[i + 0], v_buffer[i + 1], v_buffer[i + 2]);
+            applyTransform_Vec3f(position_modify, m_transform_matrix);
+            v_buffer[i + 0] = position_modify.x();
+            v_buffer[i + 1] = position_modify.y();
+            v_buffer[i + 2] = position_modify.z();
         }
     }
 

@@ -1569,6 +1569,10 @@ void GCodeProcessor::process_gcode_line(const GCodeReader::GCodeLine& line, bool
             return;
         }
     }
+    const std::string &lineparse = line.raw();
+    if (lineparse.find("EXCLUDE_OBJECT_DEFINE") != std::string::npos) {
+        Analyzing_Gcode(lineparse);
+    }
 
     if (cmd.length() > 1) {
         // process command lines
@@ -3064,29 +3068,28 @@ void  GCodeProcessor::process_G2_G3(const GCodeReader::GCodeLine& line)
             return EMoveType::Extrude;
     };
 
-     auto arc_interpolation = [this](const Vec3f& start_pos, const Vec3f& end_pos, const Vec3f& center_pos, const bool is_ccw) {
-         float radius = ArcSegment::calc_arc_radius(start_pos, center_pos);
-         //BBS: radius is too small to draw
-         if (radius <= DRAW_ARC_TOLERANCE) {
-             m_interpolation_points.resize(0);
-             return;
-         }
-         float radian_step = 2 * acos((radius - DRAW_ARC_TOLERANCE) / radius);
-         float num = ArcSegment::calc_arc_radian(start_pos, end_pos, center_pos, is_ccw) / radian_step;
-         float z_step = (num < 1)? end_pos.z() - start_pos.z() : (end_pos.z() - start_pos.z()) / num;
-         radian_step = is_ccw ? radian_step : -radian_step;
-         int interpolation_num = floor(num);
-
-         m_interpolation_points.resize(interpolation_num, Vec3f::Zero());
-         Vec3f delta = start_pos - center_pos;
-         for (auto i = 0; i < interpolation_num; i++) {
-             float cos_val = cos((i+1) * radian_step);
-             float sin_val = sin((i+1) * radian_step);
-             m_interpolation_points[i] = Vec3f(center_pos.x() + delta.x() * cos_val - delta.y() * sin_val,
-                                               center_pos.y() + delta.x() * sin_val + delta.y() * cos_val,
-                                               start_pos.z() + (i + 1) * z_step);
-         }
-     };
+    auto arc_interpolation = [this](const Vec3f& start_pos, const Vec3f& end_pos, const Vec3f& center_pos, const bool is_ccw) {
+        float radius = ArcSegment::calc_arc_radius(start_pos, center_pos);
+        //BBS: radius is too small to draw
+        if (radius <= DRAW_ARC_TOLERANCE) {
+            m_interpolation_points.resize(0);
+            return;
+        }
+        float radian_step = 2 * acos((radius - DRAW_ARC_TOLERANCE) / radius);
+        float num = ArcSegment::calc_arc_radian(start_pos, end_pos, center_pos, is_ccw) / radian_step;
+        float z_step = (num < 1)? end_pos.z() - start_pos.z() : (end_pos.z() - start_pos.z()) / num;
+        radian_step = is_ccw ? radian_step : -radian_step;
+        int interpolation_num = floor(num);
+        m_interpolation_points.resize(interpolation_num, Vec3f::Zero());
+        Vec3f delta = start_pos - center_pos;
+        for (auto i = 0; i < interpolation_num; i++) {
+            float cos_val = cos((i+1) * radian_step);
+            float sin_val = sin((i+1) * radian_step);
+            m_interpolation_points[i] = Vec3f(center_pos.x() + delta.x() * cos_val - delta.y() * sin_val,
+                                              center_pos.y() + delta.x() * sin_val + delta.y() * cos_val,
+                                              start_pos.z() + (i + 1) * z_step);
+        }
+    };
 
     ++m_g1_line_id;
 
@@ -4780,122 +4783,43 @@ void GCodeProcessor::run_post_process()
             "Is " + out_path + " locked?" + '\n');
 }
 
-void GCodeProcessor::trafo_move_matrix(Slic3r::Vec3f& before_vertices,Slic3r::Vec3f& after_vertices){
-    Transform3d a = this->trafo_belt_transform_inverse_matrix();
-    double dx = before_vertices[0]-after_vertices[0];  // 向下移动 10 个单位
-    double dy = before_vertices[1]-after_vertices[1]+24.709+0.4;  // 向下移动 10 个单位
-    double dz = before_vertices[2]-after_vertices[2]-20.534;  // 向下移动 10 个单位
-    Transform3d translation(Eigen::Translation3d(dx, dy, dz));
-    Transform3d transformed = translation * a;
-    if(!is_modifying_trafo_move_matrix){
-        m_trafo_move_matrix = translation;
-        // m_trafo_move_matrix = transformed;
-    // this->applyTransform1(after_vertices, m_trafo_move_matrix);
-    // this->applyTransform1(after_vertices, m_trafo_move_matrix);
-        is_modifying_trafo_move_matrix = true;
-
-
+void GCodeProcessor::Analyzing_Gcode(const std::string& line){
+    BOOST_LOG_TRIVIAL(warning) << boost::format("Line %1%: %2%,line.length():%3%") % m_line_id % line%line.length();
+    
+    std::regex regex(R"(\[\s*(-?\d+\.?\d*),\s*(-?\d+\.?\d*)\s*\])");
+    double max_x = std::numeric_limits<double>::lowest();  // 初始化为最小的可能值
+    double min_x = std::numeric_limits<double>::max();     // 初始化为最大的可能值
+    double max_y = std::numeric_limits<double>::lowest();  // 初始化为最小的可能值
+    double min_y = std::numeric_limits<double>::max();     // 初始化为最大的可能值
+    
+    // 使用sregex_iterator迭代整个字符串，查找所有符合条件的点
+    auto polygon_start = std::sregex_iterator(line.begin(), line.end(), regex);
+    auto polygon_end = std::sregex_iterator();  // 正则表达式匹配的结束位置
+    
+    // 遍历每个匹配的点
+    for (auto it = polygon_start; it != polygon_end; ++it) {
+        // 提取y坐标并转化为double类型
+        double x = std::stod(it->str(1));
+        double y = std::stod(it->str(2));
+        
+        // 更新最大和最小x坐标
+        if (x > max_x) max_x = x;
+        if (x < min_x) min_x = x;
+        
+        // 更新最大和最小y坐标
+        if (y > max_y) {
+            max_y = y;
+        }
+        if (y < min_y) {
+            min_y = y;
+        }
     }
-    this->applyTransform1(after_vertices, m_trafo_move_matrix);
 
-
-    // return translation;
+    // 计算y坐标的最大差值
+    float center_x = (max_x + min_x) / 2.0;
+    float center_y = (max_y + min_y) / 2.0;
+    m_result.m_bottom_layer_points={center_x,center_y,0.0f};
     return;
-    // return transformed;
-
-
-}
-// void GCodeProcessor::applyTransform2_trafo(std::vector<Slic3r::Vec3f>& before_vertices, std::vector<Slic3r::Vec3f>& after_vertices){
-
-
-
-
-// }
-
-
-
-
-Transform3d GCodeProcessor::trafo_belt_transform_inverse_matrix()
-{
-    using Transform3dColMajor = Eigen::Transform<double, 3, Eigen::Affine/* , Eigen::RowMajor */>;
-    Transform3dColMajor belt_transform_inverse_matrix = Transform3dColMajor::Identity();
-    Transform3dColMajor other_matrix = Transform3dColMajor::Identity();
-    double angle_rad = Geometry::deg2rad(45.0);
-    double cos_angle_val = std::cos(angle_rad);
-    double sec_angle = 1.0 / cos_angle_val;  // secant of the angle
-  
-    belt_transform_inverse_matrix.matrix() <<
-    1.000000,  0.000000,       0.000000,    0.000000,
-    0.000000,  1.000000,      -sec_angle,    0.000000,
-    0.000000,  1.000000,       0.000000,    0.000000,
-    0.000000,  0.000000,       0.000000,    1.000000;
-
-    double tx = 40.0; // X方向平移10单位
-    double ty = 5.0;  // Y方向平移5单位
-    double tz = 2.0;  // Z方向平移2单位
-
-    // Eigen::Matrix4d translation_matrix;
-    other_matrix.matrix() <<
-    1.000000,  0.000000,  0.000000,    0.000000,
-    0.000000,  0.000000,  sec_angle,   0.000000,
-    0.000000, -1.000000,  1.000000,    0.000000,
-    0.000000,  0.000000,  0.000000,    1.000000;
-
-    // Transform3d m.matrix() = other_matrix.matrix().inverse();
-    Transform3d m = Transform3d(other_matrix.matrix().inverse());
-
-    // 1.0, 0.0, 0.0, tx,
-    // 0.0, 1.0, 0.0, ty,
-    // 0.0, 0.0, 1.0, tz,
-    // 0.0, 0.0, 0.0, 1.0;
-    double dy = 192.4;  // 向下移动 10 个单位
-    double dz = 353.0;  // 向下移动 10 个单位
-
-    Transform3d translation(Eigen::Translation3d(0, dy, -dz));
-    Transform3d transformed = translation * m;
-
-
-
-    Transform3d t = belt_transform_inverse_matrix ;
-    // Transform3d t = belt_transform_inverse_matrix ;
-    // return t;
-    // return transformed;
-    return m;
-
-    
-}
-
-void GCodeProcessor::applyTransform1(Slic3r::Vec3f& vertices, const Transform3d& transform) {
-    // for (auto& v : vertices) {
-        
-    
-    Eigen::Vector3d pos(vertices.x(), vertices.y(), vertices.z());
-        Eigen::Vector3d transformed = transform * pos;
-        vertices = Slic3r::Vec3f(transformed.x(), transformed.y(), transformed.z());
-    
-    
-        // }
-}
-
-void GCodeProcessor::applyTransform2(std::vector<Slic3r::Vec3f>& vertices, const Transform3d& transform)
-{
-    for (auto& v : vertices) {
-        Eigen::Vector3d pos(v.x(), v.y(), v.z());
-        Eigen::Vector3d transformed = transform * pos;
-        v = Slic3r::Vec3f(transformed.x(), transformed.y(), transformed.z());
-    }
-}
-
-void GCodeProcessor::applyTransform1d(Slic3r::Vec3d& vertices, const Transform3d& transform) {
-    // for (auto& v : vertices) {
-        
-    
-    Eigen::Vector3d pos(vertices.x(), vertices.y(), vertices.z());
-        Eigen::Vector3d transformed = transform * pos;
-        vertices = Slic3r::Vec3d(transformed.x(), transformed.y(), transformed.z());
-    
-    
-        // }
 }
 
 void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
@@ -4924,30 +4848,6 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
         // this->applyTransform1(o, transform);
     }
     this->applyTransform1(o1, transform);
-    // Vec3f m =    Vec3f(o[0] + o1[0], o[1]  + o1[1], m_processing_start_custom_gcode ? m_first_layer_height : o[2] - o1[2]) + m_extruder_offsets[m_extruder_id];
-    Vec3f m =    Vec3f(o[0] + m_x_offset, o[1]  + m_y_offset, m_processing_start_custom_gcode ? m_first_layer_height : o[2] - m_z_offset) + m_extruder_offsets[m_extruder_id];
-    // Vec3f m =    Vec3f(m_end_position[X] + m_x_offset, m_end_position[Y] + m_y_offset, m_processing_start_custom_gcode ? m_first_layer_height : m_end_position[Z]- m_z_offset) + m_extruder_offsets[m_extruder_id];
-    Vec3f b =         Vec3f(m_arc_center(0, 0) + m_x_offset, m_arc_center(1, 0) + m_y_offset, m_arc_center(2, 0)) + m_extruder_offsets[m_extruder_id];
-    std::vector<Vec3f> n =m_interpolation_points;
-    
-    // this->applyTransform1(o, transform);
-    // if(m_extrusion_role != ExtrusionRole::erCustom)
-    {
-        Vec3f m_ =  m;
-        Vec3f b_ =  b;
-        std::vector<Vec3f> n_ =  n;
-        this->applyTransform1(m, transform);
-        this->applyTransform1(b, transform);
-        this->applyTransform2(n, transform);
-        this->trafo_move_matrix(m_,m);
-        // this->trafo_move_matrix(b_,b);
-        // this->applyTransform1(b, m_trafo_move_matrix);
-        // this->applyTransform2(n, m_trafo_move_matrix);
-
-        // Transform3d& transform = this->trafo_move_matrix(m_,m);
-        // this->applyTransform1(m, m_trafo_move_matrix);
-
-    }
 
     m_result.moves.push_back({
         m_last_line_id,
@@ -4956,8 +4856,7 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
         m_extruder_id,
         m_cp_color.current,
         //BBS: add plate's offset to the rendering vertices
-        // Vec3f(m_end_position[X] + m_x_offset, m_end_position[Y] + m_y_offset, m_processing_start_custom_gcode ? m_first_layer_height : m_end_position[Z]- m_z_offset) + m_extruder_offsets[m_extruder_id],
-        m,
+        Vec3f(m_end_position[X] + m_x_offset, m_end_position[Y] + m_y_offset, m_processing_start_custom_gcode ? m_first_layer_height : m_end_position[Z]- m_z_offset) + m_extruder_offsets[m_extruder_id],
         static_cast<float>(m_end_position[E] - m_start_position[E]),
         m_feedrate,
         m_width,
@@ -4970,10 +4869,8 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
         static_cast<float>(m_layer_id), //layer_duration: set later
         //BBS: add arc move related data
         path_type,
-        // Vec3f(m_arc_center(0, 0) + m_x_offset, m_arc_center(1, 0) + m_y_offset, m_arc_center(2, 0)) + m_extruder_offsets[m_extruder_id],
-        b,
-        // m_interpolation_points,
-        n,
+        Vec3f(m_arc_center(0, 0) + m_x_offset, m_arc_center(1, 0) + m_y_offset, m_arc_center(2, 0)) + m_extruder_offsets[m_extruder_id],
+        m_interpolation_points,
     });
 
     if (type == EMoveType::Seam) {
