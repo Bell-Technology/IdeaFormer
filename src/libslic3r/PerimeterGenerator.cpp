@@ -459,7 +459,7 @@ struct PerimeterGeneratorArachneExtrusion
     bool is_contour = false;
 };
 
-std::atomic<double> bottom_y{std::numeric_limits<double>::quiet_NaN()};
+// std::atomic<double> bottom_y{std::numeric_limits<double>::quiet_NaN()};
 
 static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& perimeter_generator, std::vector<PerimeterGeneratorArachneExtrusion>& pg_extrusions,
     bool &steep_overhang_contour, bool &steep_overhang_hole)
@@ -494,7 +494,7 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                 extrusion_path_bbox.merge(Point(ej.p.x(), ej.p.y()));
                 sum += ej.p.y();
             }
-            if(perimeter_generator.layer_id == FIRSTLAYER){
+            // if(perimeter_generator.layer_id == FIRSTLAYER){
                 mean_value = sum / extrusion->junctions.size();
                 if(mean_value > 320004 || mean_value < 300000)
                 {
@@ -503,7 +503,7 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                 BOOST_LOG_TRIVIAL(warning)
                 << __FUNCTION__ << " (" << __FILE__ << ":" << __LINE__ << ") "
                 << boost::format("mean_value = (%.3f)")% mean_value;
-            }
+            // }
 
             ClipperLib_Z::Paths y0_segments;
             ClipperLib_Z::Paths noy0_segments;
@@ -536,26 +536,27 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                 }
 
                 if (perimeter_generator.layer_id == FIRSTLAYER) {
-                    bottom_y.store(mean_value, std::memory_order_release);
-                    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<" (" << __FILE__ << ":" << __LINE__ << ")"<< boost::format("bottom_y = %.3f")% bottom_y;
+                    // bottom_y.store(mean_value, std::memory_order_release);
+                    // BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<" (" << __FILE__ << ":" << __LINE__ << ")"<< boost::format("bottom_y = %.3f")% bottom_y;
                 }
             
                 // Wait for bottom_y to be set with timeout to prevent infinite loop
                 int timeout_count = 0;
-                while (std::isnan(bottom_y.load(std::memory_order_acquire)) && timeout_count < 1000) {
-                    std::this_thread::yield();
-                    ++timeout_count;
-                }
+                // while (std::isnan(bottom_y.load(std::memory_order_acquire)) && timeout_count < 1000) {
+                //     std::this_thread::yield();
+                //     ++timeout_count;
+                // }
                 
                 // If timeout, use a default value
-                if (std::isnan(bottom_y.load(std::memory_order_acquire))) {
-                    BOOST_LOG_TRIVIAL(warning) << "Timeout waiting for bottom_y, using min_y as fallback";
-                }
-                double value = bottom_y.load(std::memory_order_acquire);
+                // if (std::isnan(bottom_y.load(std::memory_order_acquire))) {
+                //     BOOST_LOG_TRIVIAL(warning) << "Timeout waiting for bottom_y, using min_y as fallback";
+                // }
+                // double value = bottom_y.load(std::memory_order_acquire);
 
                 bool in_min_y_segment = false;
                 for (const auto& pt : extrusion_path_debug) {
-                    if (pt.y() <= bottom_y.load(std::memory_order_acquire)) {
+                    if (pt.y() <= mean_value) {
+                    // if (pt.y() <= bottom_y.load(std::memory_order_acquire)) {
                         if (!in_min_y_segment && !other_segment.empty()) {
                             noy0_segments.emplace_back(std::move(other_segment));
                             other_segment.clear();
