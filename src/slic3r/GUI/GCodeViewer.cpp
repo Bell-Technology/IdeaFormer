@@ -1,5 +1,6 @@
 #include "libslic3r/libslic3r.h"
 #include "GCodeViewer.hpp"
+#include "libslic3r/BeltPrinterHelper.hpp"
 
 #include "libslic3r/BuildVolume.hpp"
 #include "libslic3r/ClipperUtils.hpp"
@@ -934,22 +935,7 @@ void GCodeViewer::load(const GCodeProcessorResult& gcode_result, const Print& pr
 {
     // avoid processing if called with the same gcode_result
     m_gantry_angle = print.config().gantry_angle.value;
-     try{
-            std::string printer_model;
-            if (print.config().option("printer_model")) {
-                printer_model = print.config().printer_model;
-            }
-            is_belt_printer = boost::algorithm::icontains(printer_model, "ideaformer");
-        } catch (...) {
-            // If any exception occurs, assume not ideaformer
-            is_belt_printer = false;
-        }
-
-    if (m_last_result_id == gcode_result.id) {
-        //BBS: add logs
-        BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": the same id %1%, return directly, result %2% ") % m_last_result_id % (&gcode_result);
-        return;
-    }
+    is_belt_printer = BeltPrinterHelper::needs_belt_transformation(m_gantry_angle);
 
     //BBS: add logs
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": gcode result %1%, new id %2%, gcode file %3% ") % (&gcode_result) % m_last_result_id % gcode_result.filename;
@@ -2028,15 +2014,7 @@ Transform3d GCodeViewer::trafo_belt_transform_inverse_matrix()
     using Transform3dColMajor = Eigen::Transform<double, 3, Eigen::Affine>;
     Transform3dColMajor other_matrix = Transform3dColMajor::Identity();
     if (std::abs(m_gantry_angle) > EPSILON) {
-        double angle_rad = Geometry::deg2rad(m_gantry_angle);
-        double cos_angle_val = std::cos(angle_rad);
-        double sec_angle = 1.0 / cos_angle_val;
-
-        other_matrix.matrix() <<
-            1.000000,  0.000000,  0.000000,    0.000000,
-            0.000000,  0.000000,  sec_angle,   0.000000,
-            0.000000, -1.000000,  1.000000,    0.000000,
-            0.000000,  0.000000,  0.000000,    1.000000;
+        other_matrix = BeltPrinterHelper::create_belt_transform_matrix(m_gantry_angle);
     }
     return Transform3d(other_matrix.matrix().inverse());
 }
@@ -2595,17 +2573,13 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     for (const auto& mv : mutable_result.moves) {
         std::string role_str = role_name(mv.extrusion_role);
         std::string type_str = move_type_to_string(mv.type);
-        // BOOST_LOG_TRIVIAL(warning) << boost::format("MoveType: %-15s | Role: %-25s | cp_color_id: %d")
-        //                         % type_str % role_str % static_cast<int>(mv.cp_color_id);
     }
 
     for (const auto& [role, colors] : role_to_colors) {
-        // BOOST_LOG_TRIVIAL(warning) << boost::format("ExtrusionRole %-25s → cp_color_id: ") % role_name(role);
         std::string line;
         for (unsigned char cid : colors) {
             line += boost::str(boost::format("cp_color_id :%3d ") % static_cast<int>(cid));
         }
-        // BOOST_LOG_TRIVIAL(warning) << line;
     }
 
     for (const auto& mv : mutable_result.moves) {
@@ -2970,8 +2944,6 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     MultiVertexBuffer& saem_vertices = vertices[buffer_id(EMoveType::Seam)];
     for (VertexBuffer& v_buffer : saem_vertices) {
         for (size_t i = 0; i + 2 < v_buffer.size(); i += 6) {
-            // BOOST_LOG_TRIVIAL(warning) << boost::format("Vertex #%d → x: %.3f, y: %.3f, z: %.3f")
-            //                 % (i / 6) % v_buffer[i + 0] % v_buffer[i + 1] % v_buffer[i + 2];
             Vec3f position_modify(v_buffer[i + 0], v_buffer[i + 1], v_buffer[i + 2]);
             applyTransform_Vec3f(position_modify, m_transform_matrix);
             v_buffer[i + 0] = position_modify.x();
