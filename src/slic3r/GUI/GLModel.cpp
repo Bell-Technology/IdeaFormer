@@ -937,7 +937,6 @@ GLModel::Geometry stilized_arrow_angle(const double &gantry_angle ,unsigned int 
     data.add_vertex(rotate_y((Vec3f)Vec3f::Zero()), rotate_y((Vec3f)(-Vec3f::UnitZ())));
     for (unsigned int i = 0; i < resolution; ++i) {
         data.add_vertex(rotate_y(Vec3f(stem_radius * sines[i], stem_radius * cosines[i], 0.0f)), rotate_y((Vec3f)(-Vec3f::UnitZ())));
-        // data.add_vertex(Vec3f(stem_radius * sines[i], stem_radius * cosines[i], 0.0f), (Vec3f)(-Vec3f::UnitZ()));
     }
 
     // stem cap triangles
