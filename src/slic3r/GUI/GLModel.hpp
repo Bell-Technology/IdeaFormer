@@ -216,6 +216,7 @@ namespace GUI {
     // the origin of the arrow is in the center of the stem cap
     // the arrow has its axis of symmetry along the Z axis and is pointing upward
     // used to render bed axes and sequential marker
+    GLModel::Geometry stilized_arrow_angle(const double &gantry_angle ,unsigned int resolution, float tip_radius, float tip_height, float stem_radius, float stem_height);
     GLModel::Geometry stilized_arrow(unsigned int resolution, float tip_radius, float tip_height, float stem_radius, float stem_height);
 
     // create an arrow whose stem is a quarter of circle, with the given dimensions and resolution

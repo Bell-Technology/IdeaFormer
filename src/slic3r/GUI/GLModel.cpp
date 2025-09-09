@@ -847,6 +847,111 @@ bool contains(const BuildVolume& volume, const GLModel& model, bool ignore_botto
     }
 }
 
+GLModel::Geometry stilized_arrow_angle(const double &gantry_angle ,unsigned int resolution, float tip_radius, float tip_height, float stem_radius, float stem_height)
+{
+    // bool is_Belt_print = std::abs(m_gantry_angle) > EPSILON;
+
+    const float rotation_angle_rad = gantry_angle * float(PI) / 180.0f;
+    const float cos_r = std::cos(rotation_angle_rad);
+    const float sin_r = std::sin(rotation_angle_rad);
+
+    // 箭头顶点位置作为旋转轴上的参考点
+    const Vec3f rotation_axis_origin(0.0f, 0.0f, tip_height + stem_height);
+
+    auto rotate_y = [&](const Vec3f& v) -> Vec3f {
+        Vec3f local = v - rotation_axis_origin;
+        Vec3f rotated(
+            local.x(),
+            local.y() * cos_r - local.z() * sin_r,
+            local.y() * sin_r + local.z() * cos_r
+        );
+        return rotated + rotation_axis_origin;
+    };
+
+
+    resolution = std::max<unsigned int>(4, resolution);
+
+    GLModel::Geometry data;
+    data.format = { GLModel::Geometry::EPrimitiveType::Triangles, GLModel::Geometry::EVertexLayout::P3N3 };
+    data.reserve_vertices(6 * resolution + 2);
+    data.reserve_indices(6 * resolution * 3);
+
+    const float angle_step = 2.0f * float(PI) / float(resolution);
+    std::vector<float> cosines(resolution);
+    std::vector<float> sines(resolution);
+
+    for (unsigned int i = 0; i < resolution; ++i) {
+        const float angle = angle_step * float(i);
+        cosines[i] = ::cos(angle);
+        sines[i] = -::sin(angle);
+    }
+
+    const float total_height = tip_height + stem_height;
+
+    // tip vertices/normals
+    data.add_vertex(rotate_y(Vec3f(0.0f, 0.0f, total_height)), rotate_y((Vec3f)Vec3f::UnitZ()));
+    for (unsigned int i = 0; i < resolution; ++i) {
+        data.add_vertex(rotate_y(Vec3f(tip_radius * sines[i], tip_radius * cosines[i], stem_height)), rotate_y(Vec3f(sines[i], cosines[i], 0.0f)));
+    }
+
+    // tip triangles
+    for (unsigned int i = 0; i < resolution; ++i) {
+        const unsigned int v3 = (i < resolution - 1) ? i + 2 : 1;
+        data.add_triangle(0, i + 1, v3);
+    }
+
+    // tip cap outer perimeter vertices
+    for (unsigned int i = 0; i < resolution; ++i) {
+        data.add_vertex(rotate_y(Vec3f(tip_radius * sines[i], tip_radius * cosines[i], stem_height)), rotate_y((Vec3f)(-Vec3f::UnitZ())));
+    }
+
+    // tip cap inner perimeter vertices
+    for (unsigned int i = 0; i < resolution; ++i) {
+        data.add_vertex(rotate_y(Vec3f(stem_radius * sines[i], stem_radius * cosines[i], stem_height)), rotate_y((Vec3f)(-Vec3f::UnitZ())));
+    }
+
+    // tip cap triangles
+    for (unsigned int i = 0; i < resolution; ++i) {
+        const unsigned int v2 = (i < resolution - 1) ? i + resolution + 2 : resolution + 1;
+        const unsigned int v3 = (i < resolution - 1) ? i + 2 * resolution + 2 : 2 * resolution + 1;
+        data.add_triangle(i + resolution + 1, v3, v2);
+        data.add_triangle(i + resolution + 1, i + 2 * resolution + 1, v3);
+    }
+
+    // stem bottom vertices
+    for (unsigned int i = 0; i < resolution; ++i) {
+        data.add_vertex(rotate_y(Vec3f(stem_radius * sines[i], stem_radius * cosines[i], stem_height)), rotate_y(Vec3f(sines[i], cosines[i], 0.0f)));
+    }
+
+    // stem top vertices
+    for (unsigned int i = 0; i < resolution; ++i) {
+        data.add_vertex(rotate_y(Vec3f(stem_radius * sines[i], stem_radius * cosines[i], 0.0f)), rotate_y(Vec3f(sines[i], cosines[i], 0.0f)));
+    }
+
+    // stem triangles
+    for (unsigned int i = 0; i < resolution; ++i) {
+        const unsigned int v2 = (i < resolution - 1) ? i + 3 * resolution + 2 : 3 * resolution + 1;
+        const unsigned int v3 = (i < resolution - 1) ? i + 4 * resolution + 2 : 4 * resolution + 1;
+        data.add_triangle(i + 3 * resolution + 1, v3, v2);
+        data.add_triangle(i + 3 * resolution + 1, i + 4 * resolution + 1, v3);
+    }
+
+    // stem cap vertices
+    data.add_vertex(rotate_y((Vec3f)Vec3f::Zero()), rotate_y((Vec3f)(-Vec3f::UnitZ())));
+    for (unsigned int i = 0; i < resolution; ++i) {
+        data.add_vertex(rotate_y(Vec3f(stem_radius * sines[i], stem_radius * cosines[i], 0.0f)), rotate_y((Vec3f)(-Vec3f::UnitZ())));
+        // data.add_vertex(Vec3f(stem_radius * sines[i], stem_radius * cosines[i], 0.0f), (Vec3f)(-Vec3f::UnitZ()));
+    }
+
+    // stem cap triangles
+    for (unsigned int i = 0; i < resolution; ++i) {
+        const unsigned int v3 = (i < resolution - 1) ? i + 5 * resolution + 3 : 5 * resolution + 2;
+        data.add_triangle(5 * resolution + 1, v3, i + 5 * resolution + 2);
+    }
+
+    return data;
+}
+
 GLModel::Geometry stilized_arrow(unsigned int resolution, float tip_radius, float tip_height, float stem_radius, float stem_height)
 {
     resolution = std::max<unsigned int>(4, resolution);

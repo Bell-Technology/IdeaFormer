@@ -1572,6 +1572,16 @@ void GCodeProcessor::process_gcode_line(const GCodeReader::GCodeLine& line, bool
     const std::string &lineparse = line.raw();
     if (lineparse.find("EXCLUDE_OBJECT_DEFINE") != std::string::npos) {
         Analyzing_Gcode(lineparse);
+    }else{
+        for (PrintObject* object : m_print->objects()) {
+            // object->set_id(object_id++);
+            size_t inst_id = 0;
+            for (PrintInstance& inst : object->instances()) {
+                auto bbox      = inst.get_bounding_box();
+                auto center    = m_print->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
+                m_result.m_bottom_layer_points = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
+            }
+        }
     }
 
     if (cmd.length() > 1) {
