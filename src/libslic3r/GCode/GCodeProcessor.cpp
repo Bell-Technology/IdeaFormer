@@ -1574,7 +1574,6 @@ void GCodeProcessor::process_gcode_line(const GCodeReader::GCodeLine& line, bool
         Analyzing_Gcode(lineparse);
     }else{
         for (PrintObject* object : m_print->objects()) {
-            // object->set_id(object_id++);
             size_t inst_id = 0;
             for (PrintInstance& inst : object->instances()) {
                 auto bbox      = inst.get_bounding_box();

@@ -849,8 +849,6 @@ bool contains(const BuildVolume& volume, const GLModel& model, bool ignore_botto
 
 GLModel::Geometry stilized_arrow_angle(const double &gantry_angle ,unsigned int resolution, float tip_radius, float tip_height, float stem_radius, float stem_height)
 {
-    // bool is_Belt_print = std::abs(m_gantry_angle) > EPSILON;
-
     const float rotation_angle_rad = gantry_angle * float(PI) / 180.0f;
     const float cos_r = std::cos(rotation_angle_rad);
     const float sin_r = std::sin(rotation_angle_rad);
