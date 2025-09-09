@@ -1510,7 +1510,7 @@ void GCode::do_export(Print* print, const char* path, GCodeProcessorResult* resu
     }
     file.close();
     m_processor.setResultBottomCenter(m_bottom_layer_points);
-    const auto& pt = m_result.m_bottom_layer_points;
+    const auto& pt = m_bottom_layer_points;
     BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(": bottom_layer_point = (%.3f, %.3f, %.3f)")
         % pt.x() % pt.y() % pt.z();
     check_placeholder_parser_failed();
