@@ -291,7 +291,9 @@ void GCodeViewer::setMarkerParam(bool &belt_printer, double &gantry_angle) {
 
 void GCodeViewer::SequentialView::Marker::init(std::string filename)
 {
-    if (filename.empty()) {
+    if (is_belt_printer) {
+        m_model.init_from(stilized_arrow_angle(m_gantry_angle, 16, 1.5f, 3.0f, 0.8f, 3.0f));
+    }else if(filename.empty()) {
         m_model.init_from(stilized_arrow(16, 1.5f, 3.0f, 0.8f, 3.0f));
     } else {
         m_model.init_from_file(filename);
@@ -314,19 +316,6 @@ void GCodeViewer::SequentialView::Marker::render(int canvas_width, int canvas_he
 {
     if (!m_visible)
         return;
-    // if (!is_reset)
-    {
-        m_model.reset();
-        // is_reset = true;
-        if (is_belt_printer) {
-            m_model.init_from(stilized_arrow_angle(m_gantry_angle, 16, 1.5f, 3.0f, 0.8f, 3.0f));
-        }else if (m_marker_filename.empty()) {
-            m_model.init_from(stilized_arrow(16, 1.5f, 3.0f, 0.8f, 3.0f));
-        } else {
-            m_model.init_from_file(m_marker_filename);
-        }
-        m_model.set_color({ 1.0f, 1.0f, 1.0f, 0.5f });
-    }
 
     GLShaderProgram* shader = wxGetApp().get_shader("gouraud_light");
     if (shader == nullptr)
@@ -956,6 +945,8 @@ void GCodeViewer::load(const GCodeProcessorResult& gcode_result, const Print& pr
     m_gantry_angle = print.config().gantry_angle.value;
     is_belt_printer = BeltPrinterHelper::needs_belt_transformation(m_gantry_angle);
     setMarkerParam(is_belt_printer, m_gantry_angle);
+    m_sequential_view.marker.resetModel();
+    m_sequential_view.marker.init(m_marker_filename); 
 
     //BBS: add logs
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": gcode result %1%, new id %2%, gcode file %3% ") % (&gcode_result) % m_last_result_id % gcode_result.filename;

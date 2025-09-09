@@ -628,6 +628,7 @@ public:
             double m_gantry_angle { 0.0 };
             bool is_belt_printer { false };
             void init(std::string filename);
+            void resetModel() { m_model.reset(); };
 
             const BoundingBoxf3& get_bounding_box() const { return m_model.get_bounding_box(); }
 
