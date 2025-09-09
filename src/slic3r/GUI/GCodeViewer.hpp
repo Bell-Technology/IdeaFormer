@@ -623,6 +623,7 @@ public:
             bool m_is_dark = false;
 
         public:
+            std::string m_marker_filename;
             float m_scale = 1.0f;
             double m_gantry_angle { 0.0 };
             bool is_belt_printer { false };
@@ -730,6 +731,7 @@ public:
     //BBS
     ConflictResultOpt m_conflict_result;
 private:
+    std::string m_marker_filename;
     std::vector<int> m_plater_extruder;
     bool m_gl_data_initialized{ false };
     unsigned int m_last_result_id{ 0 };

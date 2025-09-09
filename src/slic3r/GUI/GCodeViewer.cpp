@@ -286,6 +286,7 @@ void GCodeViewer::SequentialRangeCap::reset() {
 void GCodeViewer::setMarkerParam(bool &belt_printer, double &gantry_angle) {
     this->m_sequential_view.marker.is_belt_printer = belt_printer;
     this->m_sequential_view.marker.m_gantry_angle = gantry_angle;
+    this->m_sequential_view.marker.m_marker_filename = m_marker_filename;
 }
 
 void GCodeViewer::SequentialView::Marker::init(std::string filename)
@@ -313,9 +314,17 @@ void GCodeViewer::SequentialView::Marker::render(int canvas_width, int canvas_he
 {
     if (!m_visible)
         return;
-    if (is_belt_printer) {
+    // if (!is_reset)
+    {
         m_model.reset();
-        m_model.init_from(stilized_arrow_angle(m_gantry_angle, 16, 1.5f, 3.0f, 0.8f, 3.0f));
+        // is_reset = true;
+        if (is_belt_printer) {
+            m_model.init_from(stilized_arrow_angle(m_gantry_angle, 16, 1.5f, 3.0f, 0.8f, 3.0f));
+        }else if (m_marker_filename.empty()) {
+            m_model.init_from(stilized_arrow(16, 1.5f, 3.0f, 0.8f, 3.0f));
+        } else {
+            m_model.init_from_file(m_marker_filename);
+        }
         m_model.set_color({ 1.0f, 1.0f, 1.0f, 0.5f });
     }
 
@@ -863,7 +872,7 @@ void GCodeViewer::init(ConfigOptionMode mode, PresetBundle* preset_bundle)
     }
 
     m_sequential_view.marker.init(filename);
-
+    m_marker_filename = filename;
     // initializes point sizes
     std::array<int, 2> point_sizes;
     ::glGetIntegerv(GL_ALIASED_POINT_SIZE_RANGE, point_sizes.data());
@@ -2510,121 +2519,124 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     std::vector<size_t> biased_seams_ids;
 
     // toolpaths data -> extract vertices from result
-    GCodeProcessorResult mutable_result ;
-    mutable_result= gcode_result;
-    Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
+    if(is_belt_printer)
+    {
+        GCodeProcessorResult mutable_result ;
+        mutable_result= gcode_result;
+        Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
 
-    for (size_t i = 0; i < m_moves_count; ++i) {
-        this->applyTransform_Vec3f(mutable_result.moves[i].position, transform);
-    }
-
-    float min_x = std::numeric_limits<float>::max();
-    float max_x = std::numeric_limits<float>::lowest();
-    float min_y = std::numeric_limits<float>::max();
-    float max_y = std::numeric_limits<float>::lowest();
-    float min_z = std::numeric_limits<float>::max();
-
-    for (const auto& move : mutable_result.moves) {
-        if (move.extrusion_role == ExtrusionRole::erExternalPerimeter || move.extrusion_role == ExtrusionRole::erBottomSurface) {
-            min_z = std::min(min_z, move.position.z());
+        for (size_t i = 0; i < m_moves_count; ++i) {
+            this->applyTransform_Vec3f(mutable_result.moves[i].position, transform);
         }
-    }
 
-    float target_z =min_z;
+        float min_x = std::numeric_limits<float>::max();
+        float max_x = std::numeric_limits<float>::lowest();
+        float min_y = std::numeric_limits<float>::max();
+        float max_y = std::numeric_limits<float>::lowest();
+        float min_z = std::numeric_limits<float>::max();
 
-    auto role_name=[](ExtrusionRole role) {
-        switch (role) {
-            case erNone: return "None";
-            case erPerimeter: return "Perimeter";
-            case erExternalPerimeter: return "ExternalPerimeter";
-            case erOverhangPerimeter: return "OverhangPerimeter";
-            case erInternalInfill: return "InternalInfill";
-            case erSolidInfill: return "SolidInfill";
-            case erTopSolidInfill: return "TopSolidInfill";
-            case erBottomSurface: return "BottomSurface";
-            case erIroning: return "Ironing";
-            case erBridgeInfill: return "BridgeInfill";
-            case erInternalBridgeInfill: return "InternalBridgeInfill";
-            case erGapFill: return "GapFill";
-            case erSkirt: return "Skirt";
-            case erBrim: return "Brim";
-            case erSupportMaterial: return "SupportMaterial";
-            case erSupportMaterialInterface: return "SupportMaterialInterface";
-            case erSupportTransition: return "SupportTransition";
-            case erWipeTower: return "WipeTower";
-            case erCustom: return "Custom";
-            case erMixed: return "Mixed";
-            default: return "Unknown";
+        for (const auto& move : mutable_result.moves) {
+            if (move.extrusion_role == ExtrusionRole::erExternalPerimeter || move.extrusion_role == ExtrusionRole::erBottomSurface) {
+                min_z = std::min(min_z, move.position.z());
+            }
         }
-    };
 
-    auto move_type_to_string =[](EMoveType type) {
-        switch (type) {
-            case EMoveType::Noop:             return "Noop";
-            case EMoveType::Retract:          return "Retract";
-            case EMoveType::Unretract:        return "Unretract";
-            case EMoveType::Seam:             return "Seam";
-            case EMoveType::Tool_change:      return "Tool_change";
-            case EMoveType::Color_change:     return "Color_change";
-            case EMoveType::Pause_Print:      return "Pause_Print";
-            case EMoveType::Custom_GCode:     return "Custom_GCode";
-            case EMoveType::Travel:           return "Travel";
-            case EMoveType::Wipe:             return "Wipe";
-            case EMoveType::Extrude:          return "Extrude";
-            case EMoveType::Count:            return "Count";
-            default:                          return "UnknownMoveType";
+        float target_z =min_z;
+
+        auto role_name=[](ExtrusionRole role) {
+            switch (role) {
+                case erNone: return "None";
+                case erPerimeter: return "Perimeter";
+                case erExternalPerimeter: return "ExternalPerimeter";
+                case erOverhangPerimeter: return "OverhangPerimeter";
+                case erInternalInfill: return "InternalInfill";
+                case erSolidInfill: return "SolidInfill";
+                case erTopSolidInfill: return "TopSolidInfill";
+                case erBottomSurface: return "BottomSurface";
+                case erIroning: return "Ironing";
+                case erBridgeInfill: return "BridgeInfill";
+                case erInternalBridgeInfill: return "InternalBridgeInfill";
+                case erGapFill: return "GapFill";
+                case erSkirt: return "Skirt";
+                case erBrim: return "Brim";
+                case erSupportMaterial: return "SupportMaterial";
+                case erSupportMaterialInterface: return "SupportMaterialInterface";
+                case erSupportTransition: return "SupportTransition";
+                case erWipeTower: return "WipeTower";
+                case erCustom: return "Custom";
+                case erMixed: return "Mixed";
+                default: return "Unknown";
+            }
+        };
+
+        auto move_type_to_string =[](EMoveType type) {
+            switch (type) {
+                case EMoveType::Noop:             return "Noop";
+                case EMoveType::Retract:          return "Retract";
+                case EMoveType::Unretract:        return "Unretract";
+                case EMoveType::Seam:             return "Seam";
+                case EMoveType::Tool_change:      return "Tool_change";
+                case EMoveType::Color_change:     return "Color_change";
+                case EMoveType::Pause_Print:      return "Pause_Print";
+                case EMoveType::Custom_GCode:     return "Custom_GCode";
+                case EMoveType::Travel:           return "Travel";
+                case EMoveType::Wipe:             return "Wipe";
+                case EMoveType::Extrude:          return "Extrude";
+                case EMoveType::Count:            return "Count";
+                default:                          return "UnknownMoveType";
+            }
+        };
+
+        std::map<ExtrusionRole, std::vector<unsigned char>> role_to_colors;
+
+        for (const auto& mv : mutable_result.moves) {
+            role_to_colors[mv.extrusion_role].push_back(mv.cp_color_id);
         }
-    };
-
-    std::map<ExtrusionRole, std::vector<unsigned char>> role_to_colors;
-
-    for (const auto& mv : mutable_result.moves) {
-        role_to_colors[mv.extrusion_role].push_back(mv.cp_color_id);
-    }
-    for (const auto& mv : mutable_result.moves) {
-        std::string role_str = role_name(mv.extrusion_role);
-        std::string type_str = move_type_to_string(mv.type);
-    }
-
-    for (const auto& [role, colors] : role_to_colors) {
-        std::string line;
-        for (unsigned char cid : colors) {
-            line += boost::str(boost::format("cp_color_id :%3d ") % static_cast<int>(cid));
+        for (const auto& mv : mutable_result.moves) {
+            std::string role_str = role_name(mv.extrusion_role);
+            std::string type_str = move_type_to_string(mv.type);
         }
-    }
 
-    for (const auto& mv : mutable_result.moves) {
-        if ((mv.extrusion_role == ExtrusionRole::erExternalPerimeter||mv.extrusion_role == ExtrusionRole::erOverhangPerimeter ||mv.extrusion_role == ExtrusionRole::erPerimeter)&& mv.type == EMoveType::Extrude) {
-            min_x = std::min(min_x, mv.position[0]);
-            max_x = std::max(max_x, mv.position[0]);
-            min_y = std::min(min_y, mv.position[1]);
-            max_y = std::max(max_y, mv.position[1]);
+        for (const auto& [role, colors] : role_to_colors) {
+            std::string line;
+            for (unsigned char cid : colors) {
+                line += boost::str(boost::format("cp_color_id :%3d ") % static_cast<int>(cid));
+            }
         }
+
+        for (const auto& mv : mutable_result.moves) {
+            if ((mv.extrusion_role == ExtrusionRole::erExternalPerimeter||mv.extrusion_role == ExtrusionRole::erOverhangPerimeter ||mv.extrusion_role == ExtrusionRole::erPerimeter)&& mv.type == EMoveType::Extrude) {
+                min_x = std::min(min_x, mv.position[0]);
+                max_x = std::max(max_x, mv.position[0]);
+                min_y = std::min(min_y, mv.position[1]);
+                max_y = std::max(max_y, mv.position[1]);
+            }
+        }
+
+        Vec3f bbox_center((min_x + max_x) / 2.0f, (min_y + max_y) / 2.0f, target_z);
+        Vec3f model_position = gcode_result.m_bottom_layer_points;
+        double dx = 0; 
+        double dy = model_position[1]-bbox_center[1];
+        double dz = model_position[2]-bbox_center[2];
+        BOOST_LOG_TRIVIAL(warning) << boost::format("dx dy dz = (%.3f, %.3f, %.3f)") % dx % dy % dz;
+        BOOST_LOG_TRIVIAL(warning) << boost::format("m[0] m[1] m[2] = (%.3f, %.3f, %.3f)") % model_position[0] % model_position[1] % model_position[2];
+        BOOST_LOG_TRIVIAL(warning) << boost::format("bbox_center[0] bbox_center[1] bbox_center[2] = (%.3f, %.3f, %.3f)") % bbox_center[0] % bbox_center[1] % bbox_center[2];
+        BOOST_LOG_TRIVIAL(warning) << boost::format(
+        "AABB corners: \n"
+        "  Bottom-left:  (%.3f, %.3f)\n"
+        "  Bottom-right: (%.3f, %.3f)\n"
+        "  Top-right:    (%.3f, %.3f)\n"
+        "  Top-left:     (%.3f, %.3f)"
+        ) % min_x % min_y
+          % max_x % min_y
+          % max_x % max_y
+          % min_x % max_y;
+        BOOST_LOG_TRIVIAL(warning) << boost::format("is_belt_printer = (%.3f)") % is_belt_printer;
+
+        Transform3d translation(Eigen::Translation3d(dx, dy, dz));
+
+        m_transform_matrix = translation * transform;
     }
-
-    Vec3f bbox_center((min_x + max_x) / 2.0f, (min_y + max_y) / 2.0f, target_z);
-    Vec3f model_position = gcode_result.m_bottom_layer_points;
-    double dx = 0; 
-    double dy = model_position[1]-bbox_center[1];
-    double dz = model_position[2]-bbox_center[2];
-    BOOST_LOG_TRIVIAL(warning) << boost::format("dx dy dz = (%.3f, %.3f, %.3f)") % dx % dy % dz;
-    BOOST_LOG_TRIVIAL(warning) << boost::format("m[0] m[1] m[2] = (%.3f, %.3f, %.3f)") % model_position[0] % model_position[1] % model_position[2];
-    BOOST_LOG_TRIVIAL(warning) << boost::format("bbox_center[0] bbox_center[1] bbox_center[2] = (%.3f, %.3f, %.3f)") % bbox_center[0] % bbox_center[1] % bbox_center[2];
-    BOOST_LOG_TRIVIAL(warning) << boost::format(
-    "AABB corners: \n"
-    "  Bottom-left:  (%.3f, %.3f)\n"
-    "  Bottom-right: (%.3f, %.3f)\n"
-    "  Top-right:    (%.3f, %.3f)\n"
-    "  Top-left:     (%.3f, %.3f)"
-    ) % min_x % min_y
-      % max_x % min_y
-      % max_x % max_y
-      % min_x % max_y;
-    BOOST_LOG_TRIVIAL(warning) << boost::format("is_belt_printer = (%.3f)") % is_belt_printer;
-
-    Transform3d translation(Eigen::Translation3d(dx, dy, dz));
-
-    m_transform_matrix = translation * transform;
 
     for (size_t i = 0; i < m_moves_count; ++i) {
         const GCodeProcessorResult::MoveVertex& curr = gcode_result.moves[i];
@@ -2952,14 +2964,17 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
             v_buffer[i] += 0.5f * GCodeProcessor::Wipe_Height;
         }
     }
-    MultiVertexBuffer& saem_vertices = vertices[buffer_id(EMoveType::Seam)];
-    for (VertexBuffer& v_buffer : saem_vertices) {
-        for (size_t i = 0; i + 2 < v_buffer.size(); i += 6) {
-            Vec3f position_modify(v_buffer[i + 0], v_buffer[i + 1], v_buffer[i + 2]);
-            applyTransform_Vec3f(position_modify, m_transform_matrix);
-            v_buffer[i + 0] = position_modify.x();
-            v_buffer[i + 1] = position_modify.y();
-            v_buffer[i + 2] = position_modify.z();
+    if(is_belt_printer)
+    {
+        MultiVertexBuffer& saem_vertices = vertices[buffer_id(EMoveType::Seam)];
+        for (VertexBuffer& v_buffer : saem_vertices) {
+            for (size_t i = 0; i + 2 < v_buffer.size(); i += 6) {
+                Vec3f position_modify(v_buffer[i + 0], v_buffer[i + 1], v_buffer[i + 2]);
+                applyTransform_Vec3f(position_modify, m_transform_matrix);
+                v_buffer[i + 0] = position_modify.x();
+                v_buffer[i + 1] = position_modify.y();
+                v_buffer[i + 2] = position_modify.z();
+            }
         }
     }
 
