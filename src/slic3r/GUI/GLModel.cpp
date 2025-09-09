@@ -866,7 +866,6 @@ GLModel::Geometry stilized_arrow_angle(const double &gantry_angle ,unsigned int 
         return rotated + rotation_axis_origin;
     };
 
-
     resolution = std::max<unsigned int>(4, resolution);
 
     GLModel::Geometry data;
