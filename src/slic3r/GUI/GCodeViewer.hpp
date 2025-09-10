@@ -623,9 +623,12 @@ public:
             bool m_is_dark = false;
 
         public:
+            std::string m_marker_filename;
             float m_scale = 1.0f;
-
+            double m_gantry_angle { 0.0 };
+            bool is_belt_printer { false };
             void init(std::string filename);
+            void resetModel() { m_model.reset(); };
 
             const BoundingBoxf3& get_bounding_box() const { return m_model.get_bounding_box(); }
 
@@ -729,6 +732,7 @@ public:
     //BBS
     ConflictResultOpt m_conflict_result;
 private:
+    std::string m_marker_filename;
     std::vector<int> m_plater_extruder;
     bool m_gl_data_initialized{ false };
     unsigned int m_last_result_id{ 0 };
@@ -792,7 +796,7 @@ mutable bool m_no_render_path { false };
 public:
     GCodeViewer();
     ~GCodeViewer();
-
+    void setMarkerParam(bool &belt_printer, double &gantry_angle);
     Transform3d trafo_belt_transform_inverse_matrix();
     void applyTransform_Vec3f(Slic3r::Vec3f& vertice, const Transform3d& transform);
     void applyTransform_vector(std::vector<Slic3r::Vec3f>& vertice, const Transform3d& transform);

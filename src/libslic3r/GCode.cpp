@@ -1509,7 +1509,10 @@ void GCode::do_export(Print* print, const char* path, GCodeProcessorResult* resu
         throw;
     }
     file.close();
-
+    m_processor.setResultBottomCenter(m_bottom_layer_points);
+    const auto& pt = m_bottom_layer_points;
+    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(": bottom_layer_point = (%.3f, %.3f, %.3f)")
+        % pt.x() % pt.y() % pt.z();
     check_placeholder_parser_failed();
 
 #if ORCA_CHECK_GCODE_PLACEHOLDERS
@@ -2031,7 +2034,11 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
 
     // SoftFever
     if( m_enable_exclude_object)
+    {
         file.write(set_object_info(&print));
+    }else{
+        set_object_info(&print);
+    }
 
     // adds tags for time estimators
     file.write_format(";%s\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::First_Line_M73_Placeholder).c_str());
@@ -6717,6 +6724,7 @@ std::string GCode::set_object_info(Print *print) {
                 auto bbox      = inst.get_bounding_box();
                 auto center    = print->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
                 auto inst_name = get_instance_name(object, inst);
+                m_bottom_layer_points = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
                 if (gflavor == gcfKlipper) {
                     gcode << "EXCLUDE_OBJECT_DEFINE NAME=" << inst_name << " CENTER=" << center.x() << "," << center.y()
                           << " POLYGON=" << polygon_to_string(inst.get_convex_hull_2d(), print) << "\n";

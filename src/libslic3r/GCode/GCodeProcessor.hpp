@@ -547,6 +547,7 @@ class Print;
         };
 
     public:
+        void setResultBottomCenter(Vec3f& bottom_layer_points) { m_result.m_bottom_layer_points = bottom_layer_points;};
         class SeamsDetector
         {
             bool m_active{ false };
