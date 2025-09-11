@@ -3434,6 +3434,8 @@ void ClipperOffset::AddPath(const Path& path, JoinType joinType, EndType endType
 
 void ClipperOffset::FixOrientations()
 {
+  //fixup orientations of all closed paths if the orientation of the
+  //closed path with the lowermost vertex is wrong ...
   if (m_lowest.x() >= 0 && 
     !Orientation(m_polyNodes.Childs[(int)m_lowest.x()]->Contour))
   {
@@ -3443,14 +3445,15 @@ void ClipperOffset::FixOrientations()
       if (node.m_endtype == etClosedPolygon ||
         (node.m_endtype == etClosedLine && Orientation(node.Contour)))
           ReversePath(node.Contour);
-           }
+    }
   } else
   {
-    for (int i = 0; i < m_polyNodes.ChildCount(); ++i) {
+    for (int i = 0; i < m_polyNodes.ChildCount(); ++i)
+    {
       PolyNode& node = *m_polyNodes.Childs[i];
       if (node.m_endtype == etClosedLine && !Orientation(node.Contour))
         ReversePath(node.Contour);
-         }
+    }
   }
 }
 
