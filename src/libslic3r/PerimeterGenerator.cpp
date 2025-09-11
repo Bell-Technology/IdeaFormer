@@ -459,6 +459,64 @@ struct PerimeterGeneratorArachneExtrusion
     bool is_contour = false;
 };
 
+[[nodiscard("必须检查返回值以确保操作成功")]]
+bool safe_execute_offset(ClipperLib_Z::ClipperOffset& offset,
+                         ClipperLib_Z::Paths& result,
+                         const ClipperLib_Z::Paths& input,
+                         coord_t delta,
+                         ClipperLib_Z::JoinType jt = ClipperLib_Z::jtMiter,
+                         ClipperLib_Z::EndType et_default = ClipperLib_Z::etClosedPolygon,
+                         double miter_limit = 2.0,
+                         double arc_tolerance = 0.25)
+{
+    if (input.empty()) {
+        BOOST_LOG_TRIVIAL(warning) << "[safe_execute_offset] 输入路径为空，跳过偏移";
+        return false;
+    }
+
+    offset.Clear();
+    offset.MiterLimit = miter_limit;
+    offset.ArcTolerance = arc_tolerance;
+
+    // 遍历每条路径，自动选择 EndType
+    for (size_t i = 0; i < input.size(); ++i) {
+        const auto& path = input[i];
+
+        if (path.size() < 2) {
+            BOOST_LOG_TRIVIAL(warning)
+                << boost::format("[safe_execute_offset] 路径 #%1% 点数不足 2 个，跳过") % i;
+            continue;
+        }
+
+        ClipperLib_Z::EndType et = et_default;
+
+        if (path.size() == 2) {
+            et = ClipperLib_Z::etClosedLine; // 自动切换到线段模式
+            BOOST_LOG_TRIVIAL(info)
+                << boost::format("[safe_execute_offset] 路径 #%1% 检测到 2 点，使用 etClosedLine 偏移") % i;
+        }
+
+        offset.AddPath(path, jt, et);
+    }
+
+    try {
+        offset.Execute(result, delta);
+    }
+    catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error)
+            << boost::format("[safe_execute_offset] 执行偏移时异常: %1%") % e.what();
+        return false;
+    }
+
+    if (result.empty()) {
+        BOOST_LOG_TRIVIAL(warning) << "[safe_execute_offset] 偏移结果为空";
+        return false;
+    }
+
+    return true;
+}
+
+
 static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& perimeter_generator, std::vector<PerimeterGeneratorArachneExtrusion>& pg_extrusions,
     bool &steep_overhang_contour, bool &steep_overhang_hole)
 {
@@ -561,6 +619,7 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
             Flow bottom_flow;
             if (y0_segments.size() != 0)
             {
+                ClipperLib_Z::Paths y0_segments_move = y0_segments;
                 bottom_flow = perimeter_generator.overhang_flow;
                 
                 // Add safety check for belt printer flow calculations
@@ -582,108 +641,33 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
                         bottom_flow = bottom_flow.with_flow_ratio(flow_ratio);
                     }
                     
-                    extrusion_paths_append(paths, std::move(y0_segments), erBottomSurface, bottom_flow);
+                    extrusion_paths_append(paths, std::move(y0_segments_move), erBottomSurface, bottom_flow);
                 } catch (const std::exception& e) {
                     BOOST_LOG_TRIVIAL(warning) << "Flow calculation failed in traverse_extrusions: " << e.what() << ", using default flow";
                     // Fallback to perimeter flow if bottom flow calculation fails
-                    extrusion_paths_append(paths, std::move(y0_segments), erBottomSurface, perimeter_generator.perimeter_flow);
+                    extrusion_paths_append(paths, std::move(y0_segments_move), erBottomSurface, perimeter_generator.perimeter_flow);
                 }
             }
 
             ClipperLib_Z::ClipperOffset offset;
-            
-            // Filter out invalid paths before adding to Clipper with enhanced validation
-            ClipperLib_Z::Paths valid_segments;
-            
-            // Thread-safe validation of y0_segments
-            if (!y0_segments.empty()) {
-                valid_segments.reserve(y0_segments.size());
-                
-                for (const auto& segment : y0_segments) {
-                    if (segment.size() >= 2) {
-                        bool is_valid = true;
-                        
-                        // Validate each point in the segment
-                        for (const auto& point : segment) {
-                            if (!std::isfinite(point.x()) || !std::isfinite(point.y()) || !std::isfinite(point.z()) ||
-                                std::abs(point.x()) > 1e10 || std::abs(point.y()) > 1e10) {
-                                is_valid = false;
-                                break;
-                            }
-                        }
-                        
-                        // Additional validation: check for degenerate segments
-                        if (is_valid && segment.size() >= 2) {
-                            bool has_distinct_points = false;
-                            for (size_t i = 1; i < segment.size(); ++i) {
-                                if (std::abs(segment[i].x() - segment[i-1].x()) > 1e-6 ||
-                                    std::abs(segment[i].y() - segment[i-1].y()) > 1e-6) {
-                                    has_distinct_points = true;
-                                    break;
-                                }
-                            }
-                            if (!has_distinct_points) {
-                                is_valid = false;
-                            }
-                        }
-                        
-                        if (is_valid) {
-                            valid_segments.push_back(segment);
-                        }
-                    }
-                }
-            }
-            
-            if (!valid_segments.empty()) {
-                offset.AddPaths(valid_segments, ClipperLib_Z::jtRound, ClipperLib_Z::etOpenRound);
-            }
             ClipperLib_Z::Paths closed_regions;
-            
-            // Add comprehensive safety check before executing Clipper operations
-            try {
-                if (!valid_segments.empty()) {
-                    // Additional validation before Clipper execution
-                    bool clipper_ready = true;
-                    
-                    // Verify that valid_segments is still valid (not corrupted by another thread)
-                    for (const auto& path : valid_segments) {
-                        if (path.empty()) {
-                            clipper_ready = false;
-                            break;
-                        }
-                        // Quick sanity check on first and last points
-                        if (!std::isfinite(path.front().x()) || !std::isfinite(path.front().y()) ||
-                            !std::isfinite(path.back().x()) || !std::isfinite(path.back().y())) {
-                            clipper_ready = false;
-                            break;
-                        }
-                    }
-                    
-                    if (clipper_ready) {
-                        offset.Execute(closed_regions, coord_t(500));
-                        
-                        // Validate the output
-                        for (auto it = closed_regions.begin(); it != closed_regions.end();) {
-                            if (it->empty()) {
-                                it = closed_regions.erase(it);
-                            } else {
-                                ++it;
-                            }
-                        }
-                    } else {
-                        BOOST_LOG_TRIVIAL(warning) << "Clipper input validation failed, skipping offset operation";
-                        closed_regions.clear();
-                    }
-                }
-            } catch (const std::exception& e) {
-                // Log error and continue with empty regions
-                BOOST_LOG_TRIVIAL(warning) << "Clipper offset failed: " << e.what();
-                closed_regions.clear();
-            } catch (...) {
-                // Catch any other exceptions (including access violations)
-                BOOST_LOG_TRIVIAL(error) << "Unknown exception in Clipper offset operation";
-                closed_regions.clear();
-            } 
+            BOOST_LOG_TRIVIAL(warning)
+                << boost::format("[DEBUG] y0_segments.size()=%1%") % y0_segments.size();
+
+            for (size_t i = 0; i < y0_segments.size(); ++i) {
+                BOOST_LOG_TRIVIAL(warning)
+                    << boost::format("[DEBUG] path #%1% 点数=%2%") % i % y0_segments[i].size();
+            }
+
+            bool ok = safe_execute_offset(offset,
+                              closed_regions,
+                              y0_segments,
+                              coord_t(500),
+                              ClipperLib_Z::jtMiter,
+                              ClipperLib_Z::etClosedLine);
+
+            BOOST_LOG_TRIVIAL(warning)
+                << boost::format("[safe_execute_offset] 返回值 = %1%") % ok;
             ClipperLib_Z::Paths intersected_paths = clip_extrusion(
                 extrusion_path,
                 lower_slices_paths,

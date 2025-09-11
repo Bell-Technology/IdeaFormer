@@ -3434,52 +3434,24 @@ void ClipperOffset::AddPath(const Path& path, JoinType joinType, EndType endType
 
 void ClipperOffset::FixOrientations()
 {
-    // 没有子节点直接返回
-    const int child_count = m_polyNodes.ChildCount();
-    if (child_count == 0)
-        return;
-
-    // m_lowest.x() 必须是有效索引
-    const int lowest_idx = static_cast<int>(m_lowest.x());
-    if (lowest_idx < 0 || lowest_idx >= child_count)
-        return;
-
-    // 取最低点所在的 PolyNode
-    PolyNode* lowest_node = m_polyNodes.Childs[lowest_idx];
-    if (!lowest_node)
-        return;
-
-    // 如果最低点路径方向不符合预期，修正所有闭合路径
-    if (!Orientation(lowest_node->Contour))
+  if (m_lowest.x() >= 0 && 
+    !Orientation(m_polyNodes.Childs[(int)m_lowest.x()]->Contour))
+  {
+    for (int i = 0; i < m_polyNodes.ChildCount(); ++i)
     {
-        for (int i = 0; i < child_count; ++i)
-        {
-            PolyNode* node_ptr = m_polyNodes.Childs[i];
-            if (!node_ptr) continue;
-
-            PolyNode& node = *node_ptr;
-            if (node.m_endtype == etClosedPolygon ||
-                (node.m_endtype == etClosedLine && Orientation(node.Contour)))
-            {
-                ReversePath(node.Contour);
-            }
-        }
-    }
-    else
-    {
-        // 否则只修正方向错误的闭合线
-        for (int i = 0; i < child_count; ++i)
-        {
-            PolyNode* node_ptr = m_polyNodes.Childs[i];
-            if (!node_ptr) continue;
-
-            PolyNode& node = *node_ptr;
-            if (node.m_endtype == etClosedLine && !Orientation(node.Contour))
-            {
-                ReversePath(node.Contour);
-            }
-        }
-    }
+      PolyNode& node = *m_polyNodes.Childs[i];
+      if (node.m_endtype == etClosedPolygon ||
+        (node.m_endtype == etClosedLine && Orientation(node.Contour)))
+          ReversePath(node.Contour);
+           }
+  } else
+  {
+    for (int i = 0; i < m_polyNodes.ChildCount(); ++i) {
+      PolyNode& node = *m_polyNodes.Childs[i];
+      if (node.m_endtype == etClosedLine && !Orientation(node.Contour))
+        ReversePath(node.Contour);
+         }
+  }
 }
 
 //------------------------------------------------------------------------------
