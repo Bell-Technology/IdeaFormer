@@ -4807,7 +4807,7 @@ void GCodeProcessor::Analyzing_Gcode(const std::string& line){
     // 计算y坐标的最大差值
     float center_x = (max_x + min_x) / 2.0;
     float center_y = (max_y + min_y) / 2.0;
-    m_result.m_bottom_layer_points={center_x,center_y,0.0f};
+    m_result.m_bottom_layer_points.emplace_back({center_x,center_y,0.0f});
     return;
 }
 

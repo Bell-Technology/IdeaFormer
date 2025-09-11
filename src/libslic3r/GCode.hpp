@@ -277,7 +277,7 @@ public:
     };
 
 private:
-    Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
+    // Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
     class GCodeOutputStream {
     public:
         GCodeOutputStream(FILE *f, GCodeProcessor &processor) : f(f), m_processor(processor) {}
