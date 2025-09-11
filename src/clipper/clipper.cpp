@@ -3456,7 +3456,6 @@ void ClipperOffset::FixOrientations()
     }
   }
 }
-
 //------------------------------------------------------------------------------
 
 void ClipperOffset::Execute(Paths& solution, double delta)
