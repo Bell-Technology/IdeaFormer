@@ -947,7 +947,6 @@ GLModel::Geometry stilized_arrow_angle(const double &gantry_angle ,unsigned int 
             local.y() * cos_r - local.z() * sin_r,
             local.y() * sin_r + local.z() * cos_r
         );
-        // return rotated + rotation_axis_origin;
         // 箭头旋转后的朝向向量（这里假设原始朝向是 +Z 轴）
         Vec3f forward(0.0f, 0.0f, 1.0f);
         Vec3f rotated_forward(
