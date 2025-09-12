@@ -1,5 +1,5 @@
-#ifndef slic3r_BeltPrintPerimeterGenerator_hpp_
-#define slic3r_BeltPrintPerimeterGenerator_hpp_
+#ifndef SLIC3R_BELTPRINTPERIMETERGENERATOR_HPP_
+#define SLIC3R_BELTPRINTPERIMETERGENERATOR_HPP_
 
 #include "PerimeterGenerator.hpp"
 
@@ -63,4 +63,4 @@ private:
 };
 }
 
-#endif
+#endif // SLIC3R_BELTPRINTPERIMETERGENERATOR_HPP_
