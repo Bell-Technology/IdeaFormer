@@ -3,6 +3,8 @@
 #include "ClipperUtils.hpp"
 #include "Geometry.hpp"
 #include "PerimeterGenerator.hpp"
+#include "BeltPrintPerimeterGenerator.hpp"
+#include "BeltPrinterHelper.hpp"
 #include "Print.hpp"
 #include "Surface.hpp"
 #include "BoundingBox.hpp"
@@ -81,46 +83,69 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
         //FIXME account for raft layers.
         (this->layer()->id() >= size_t(region_config.bottom_shell_layers.value) &&
          this->layer()->print_z >= region_config.bottom_shell_thickness - EPSILON);
+    double gantry_angle = print_config.gantry_angle.value;
+    bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
+    BOOST_LOG_TRIVIAL(warning)
+    << __FUNCTION__
+    << (boost::format(": is_belt_printer = %1%") 
+        % (is_belt_printer ? "true" : "false")).str();
+    std::unique_ptr<PerimeterGenerator> g;
 
-    PerimeterGenerator g(
-        // input:
-        &slices,
-        &compatible_regions,
-        this->layer()->height,
-        this->layer()->slice_z,
-        this->flow(frPerimeter),
-        &region_config,
-        &this->layer()->object()->config(),
-        &print_config,
-        spiral_mode,
-        
-        // output:
-        &this->perimeters,
-        &this->thin_fills,
-        fill_surfaces,
-        //BBS
-        fill_no_overlap
-    );
+    if (is_belt_printer) {
+        g = std::make_unique<BeltPrintPerimeterGenerator>(
+            &slices,
+            &compatible_regions,
+            this->layer()->height,
+            this->layer()->slice_z,
+            this->flow(frPerimeter),
+            &region_config,
+            &this->layer()->object()->config(),
+            &print_config,
+            spiral_mode,
+            &this->perimeters,
+            &this->thin_fills,
+            fill_surfaces,
+            fill_no_overlap
+        );
+    } else {
+        g = std::make_unique<PerimeterGenerator>(
+            &slices,
+            &compatible_regions,
+            this->layer()->height,
+            this->layer()->slice_z,
+            this->flow(frPerimeter),
+            &region_config,
+            &this->layer()->object()->config(),
+            &print_config,
+            spiral_mode,
+            &this->perimeters,
+            &this->thin_fills,
+            fill_surfaces,
+            fill_no_overlap
+        );
+    }
+
+
     
     if (this->layer()->lower_layer != nullptr)
         // Cummulative sum of polygons over all the regions.
-        g.lower_slices = &this->layer()->lower_layer->lslices;
+        g->lower_slices = &this->layer()->lower_layer->lslices;
     if (this->layer()->upper_layer != NULL)
-        g.upper_slices = &this->layer()->upper_layer->lslices;
+        g->upper_slices = &this->layer()->upper_layer->lslices;
 
     int region_id = this->region().print_object_region_id();
     if (this->layer()->upper_layer != NULL)
-        g.upper_slices_same_region = &this->layer()->upper_layer->get_region(region_id)->slices;
+        g->upper_slices_same_region = &this->layer()->upper_layer->get_region(region_id)->slices;
 
-    g.layer_id              = (int)this->layer()->id();
-    g.ext_perimeter_flow    = this->flow(frExternalPerimeter);
-    g.overhang_flow         = this->bridging_flow(frPerimeter, object_config.thick_bridges);
-    g.solid_infill_flow     = this->flow(frSolidInfill);
+    g->layer_id              = (int)this->layer()->id();
+    g->ext_perimeter_flow    = this->flow(frExternalPerimeter);
+    g->overhang_flow         = this->bridging_flow(frPerimeter, object_config.thick_bridges);
+    g->solid_infill_flow     = this->flow(frSolidInfill);
 
     if (this->layer()->object()->config().wall_generator.value == PerimeterGeneratorType::Arachne && !spiral_mode)
-        g.process_arachne();
+        g->process_arachne();
     else
-        g.process_classic();
+        g->process_classic();
 }
 
 #if 1
