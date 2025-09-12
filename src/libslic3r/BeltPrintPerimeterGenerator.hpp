@@ -1,15 +1,7 @@
 #ifndef slic3r_BeltPrintPerimeterGenerator_hpp_
 #define slic3r_BeltPrintPerimeterGenerator_hpp_
 
-// #include "libslic3r.h"
 #include "PerimeterGenerator.hpp"
-// #include <vector>
-// #include "Layer.hpp"
-// #include "Flow.hpp"
-// #include "Polygon.hpp"
-// #include "PrintConfig.hpp"
-// #include "SurfaceCollection.hpp"
-
 
 namespace Slic3r {
 
@@ -51,7 +43,6 @@ public:
 
     // 虚析构，保证多态删除安全
     ~BeltPrintPerimeterGenerator() override = default;
-    // void isIdeaformer();
     void split_top_surfaces(const ExPolygons &orig_polygons, ExPolygons &top_fills,
                                             ExPolygons &non_top_polygons, ExPolygons &fill_clip) const override;
     void apply_extra_perimeters(ExPolygons &infill_area)override;

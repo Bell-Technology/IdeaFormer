@@ -185,7 +185,7 @@ static ExtrusionEntityCollection traverse_loops_belt(const BeltPrintPerimeterGen
         const Polygon polygon = apply_fuzzy_skin(loop.polygon, perimeter_generator, loop.depth, loop.is_contour);
         
         ExtrusionPaths paths;
-        /* if(perimeter_generator.is_ideaformer)  */{
+        {
 
             Polylines imitated_bottom_surface_polylines = extract_y0_segments(polygon);
 
@@ -581,7 +581,7 @@ static ExtrusionEntityCollection traverse_extrusions_belt(const BeltPrintPerimet
                 }
             }
 
-            /* if(perimeter_generator.is_ideaformer) */ {
+            {
                 ClipperLib_Z::Path extrusion_path_debug;
 
                 extrusion_path_debug.reserve(extrusion->size());
@@ -780,7 +780,7 @@ static ExtrusionEntityCollection traverse_extrusions_belt(const BeltPrintPerimet
             ClipperLib_Z::Path other_segment;
             double min_y = std::numeric_limits<double>::max();
             
-            /* if(perimeter_generator.is_ideaformer) */ {
+            {
                 ClipperLib_Z::Path extrusion_path_debug;
 
                 extrusion_path_debug.reserve(extrusion->size());
@@ -874,20 +874,6 @@ static ExtrusionEntityCollection traverse_extrusions_belt(const BeltPrintPerimet
 
     return extrusion_coll;
 }
-
-// void BeltPrintPerimeterGenerator::isIdeaformer(){
-//     try {
-//             std::string printer_model;
-//             if (print_config->option("printer_model")) {
-//                 printer_model = print_config->printer_model;
-//             }
-            
-//             is_ideaformer = boost::algorithm::icontains(printer_model, "ideaformer");
-//         } catch (...) {
-//             // If any exception occurs, assume not ideaformer
-//             is_ideaformer = false;
-//         }
-// }
 
 void BeltPrintPerimeterGenerator::split_top_surfaces(const ExPolygons &orig_polygons, ExPolygons &top_fills,
                                             ExPolygons &non_top_polygons, ExPolygons &fill_clip) const {
