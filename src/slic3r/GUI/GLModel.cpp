@@ -517,6 +517,90 @@ void GLModel::init_from(const Polygons& polygons, float z)
     }
 }
 
+bool GLModel::init_from_file_angle(const double &gantry_angle ,const std::string& filename)
+{
+    if (!boost::filesystem::exists(filename))
+        return false;
+
+    if (!boost::algorithm::iends_with(filename, ".stl"))
+        return false;
+
+    Model model;
+    try {
+        model = Model::read_from_file(filename);
+    }
+    catch (std::exception&) {
+        return false;
+    }
+
+    // 定义旋转和平移
+    float rotation_angle_rad = gantry_angle * float(PI) / 180.0f;
+    float cos_r = std::cos(rotation_angle_rad);
+    float sin_r = std::sin(rotation_angle_rad);
+
+    // 先算 X/Y 中心
+    float min_x = std::numeric_limits<float>::max();
+    float max_x = std::numeric_limits<float>::lowest();
+    float min_y = std::numeric_limits<float>::max();
+    float max_y = std::numeric_limits<float>::lowest();
+    auto& mesh = model.mesh();
+    auto& vertices = mesh.its.vertices;
+    for (const auto& v : vertices) {
+        min_x = std::min(min_x, v.x());
+        max_x = std::max(max_x, v.x());
+        min_y = std::min(min_y, v.y());
+        max_y = std::max(max_y, v.y());
+    }
+    float min_z = std::numeric_limits<float>::max();
+    for (const auto& v : vertices) {
+        if (v.z() < min_z) min_z = v.z();
+    }
+
+    // 箭头那样的旋转轴参考点
+    Vec3f rotation_axis_origin(0.0f, 0.0f, min_z);
+
+    // 箭头那样的旋转 + 平移函数
+    auto transform_vertex = [&](const Vec3f& v) -> Vec3f {
+        Vec3f local = v - rotation_axis_origin;
+        Vec3f rotated(
+            local.x(),
+            local.y() * cos_r - local.z() * sin_r,
+            local.y() * sin_r + local.z() * cos_r
+        );
+        // 旋转后沿方向平移 2 个单位
+        Vec3f forward(0.0f, 0.0f, 1.0f);
+        Vec3f rotated_forward(
+            forward.x(),
+            forward.y() * cos_r - forward.z() * sin_r,
+            forward.y() * sin_r + forward.z() * cos_r
+        );
+        // 在 Y 轴负方向平移 5 个单位
+        Vec3f y_negative_offset(0.0f, -10.0f, 0.0f);
+        return rotated + rotation_axis_origin - y_negative_offset;
+    };
+
+    // 对 mesh 顶点批量处理
+    for (auto& v : vertices) {
+        v = transform_vertex(v);
+    }
+
+    // 法线也要旋转（但不平移）
+    auto transform_normal = [&](const Vec3f& n) -> Vec3f {
+        return Vec3f(
+            n.x(),
+            n.y() * cos_r - n.z() * sin_r,
+            n.y() * sin_r + n.z() * cos_r
+        ).normalized();
+    };
+
+    // 再用处理后的 mesh 初始化
+    init_from(mesh);
+
+    m_filename = filename;
+
+    return true;
+}
+
 bool GLModel::init_from_file(const std::string& filename)
 {
     if (!boost::filesystem::exists(filename))
@@ -863,7 +947,17 @@ GLModel::Geometry stilized_arrow_angle(const double &gantry_angle ,unsigned int 
             local.y() * cos_r - local.z() * sin_r,
             local.y() * sin_r + local.z() * cos_r
         );
-        return rotated + rotation_axis_origin;
+        // return rotated + rotation_axis_origin;
+        // 箭头旋转后的朝向向量（这里假设原始朝向是 +Z 轴）
+        Vec3f forward(0.0f, 0.0f, 1.0f);
+        Vec3f rotated_forward(
+            forward.x(),
+            forward.y() * cos_r - forward.z() * sin_r,
+            forward.y() * sin_r + forward.z() * cos_r
+        );
+
+        // 沿旋转后方向平移 2 个单位
+        return rotated + rotation_axis_origin - rotated_forward.normalized() * 2.0f;
     };
 
     resolution = std::max<unsigned int>(4, resolution);
