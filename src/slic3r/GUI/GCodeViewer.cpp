@@ -291,12 +291,24 @@ void GCodeViewer::setMarkerParam(bool &belt_printer, double &gantry_angle) {
 
 void GCodeViewer::SequentialView::Marker::init(std::string filename)
 {
+    std::filesystem::path p = filename;
+    bool file_exists = std::filesystem::exists(p);
+    if (file_exists) {
+        BOOST_LOG_TRIVIAL(warning) << "File exists : " << p.string();
+    }
+    
     if (is_belt_printer) {
-        m_model.init_from(stilized_arrow_angle(m_gantry_angle, 16, 1.5f, 3.0f, 0.8f, 3.0f));
-    }else if(filename.empty()) {
-        m_model.init_from(stilized_arrow(16, 1.5f, 3.0f, 0.8f, 3.0f));
-    } else {
-        m_model.init_from_file(filename);
+        if(filename.empty() || !std::filesystem::exists(filename)) {
+            m_model.init_from(stilized_arrow_angle(m_gantry_angle, 16, 1.5f, 3.0f, 0.8f, 3.0f));
+        } else {
+            m_model.init_from_file_angle(m_gantry_angle,filename);
+        }
+    }else{
+        if(filename.empty() || !std::filesystem::exists(filename)) {
+            m_model.init_from(stilized_arrow(16, 1.5f, 3.0f, 0.8f, 3.0f));
+        } else {
+            m_model.init_from_file(filename);
+        }
     }
     m_model.set_color({ 1.0f, 1.0f, 1.0f, 0.5f });
 }
