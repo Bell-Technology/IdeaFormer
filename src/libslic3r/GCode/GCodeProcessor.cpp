@@ -2598,6 +2598,20 @@ void GCodeProcessor::process_G0(const GCodeReader::GCodeLine& line)
 void GCodeProcessor::process_G1(const GCodeReader::GCodeLine& line, const std::optional<unsigned int>& remaining_internal_g1_lines)
 {
     float filament_diameter = (static_cast<size_t>(m_extruder_id) < m_result.filament_diameters.size()) ? m_result.filament_diameters[m_extruder_id] : m_result.filament_diameters.back();
+    // float filament_diameter = 0.0f;
+
+    // if (!m_result.filament_diameters.empty()) {
+    //     if (static_cast<size_t>(m_extruder_id) < m_result.filament_diameters.size()) {
+    //         filament_diameter = m_result.filament_diameters[m_extruder_id];
+    //     } else {
+    //         filament_diameter = 1.75f;
+    //         // filament_diameter = m_result.filament_diameters.back();
+    //     }
+    // } else {
+    //     // 这里可以设置一个安全的默认值，或者抛出异常
+    //     filament_diameter = 1.75f; // 假设默认耗材直径
+    // }
+
     float filament_radius = 0.5f * filament_diameter;
     float area_filament_cross_section = static_cast<float>(M_PI) * sqr(filament_radius);
     auto absolute_position = [this, area_filament_cross_section](Axis axis, const GCodeReader::GCodeLine& lineG1) {
@@ -3015,8 +3029,24 @@ void GCodeProcessor::process_G1(const GCodeReader::GCodeLine& line, const std::o
                 m_result.spiral_vase_layers.back().first = std::max(m_result.spiral_vase_layers.back().first, current_z);
             }
         }
-        if (!m_result.moves.empty())
+        if (!m_result.moves.empty()){
+            // if (m_result.spiral_vase_layers.empty()) {
+            //     // m_result.spiral_vase_layers.emplace_back(
+            //     //     /* first */ {}, 
+            //     //     /* second */ std::make_pair(0, 0)
+            //     // );
+            //     m_result.spiral_vase_layers.emplace_back(
+            //         0.0f, 
+            //         std::make_pair<size_t, size_t>(0, 0)
+            //     );
+
+            // }
+            // m_result.spiral_vase_layers.back().second.second =
+            // m_result.moves.size() - 1 - m_seams_count;
             m_result.spiral_vase_layers.back().second.second = m_result.moves.size() - 1 - m_seams_count;
+
+        }
+            // m_result.spiral_vase_layers.back().second.second = m_result.moves.size() - 1 - m_seams_count;
     }
 
     // store move
@@ -4807,7 +4837,7 @@ void GCodeProcessor::Analyzing_Gcode(const std::string& line){
     // 计算y坐标的最大差值
     float center_x = (max_x + min_x) / 2.0;
     float center_y = (max_y + min_y) / 2.0;
-    m_result.m_bottom_layer_points.emplace_back({center_x,center_y,0.0f});
+    m_result.m_bottom_layer_points.emplace_back(center_x,center_y,0.0f);
     return;
 }
 

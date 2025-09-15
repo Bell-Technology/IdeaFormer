@@ -1991,6 +1991,32 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
         }
     }
 
+    size_t object_id = 0;
+    for (PrintObject* object : need_slicing_objects) {
+        // object->set_id(object_id++);
+        // size_t inst_id = 0;
+        for (PrintInstance& inst : object->instances()) {
+            // inst.unique_id = unique_id++;
+            // inst.id        = inst_id++;
+            auto bbox      = inst.get_bounding_box();
+            auto center    = this->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
+            m_object_max_map.try_emplace(object_id, bbox.max);
+            auto a = bbox.max.x();
+            auto b = bbox.max.y();
+            BOOST_LOG_TRIVIAL(warning)
+            << boost::format("bbox.max: (%.3f, %.3f) ,object_id: %d")
+               % bbox.max.x() % bbox.max.y() % object_id;
+            BOOST_LOG_TRIVIAL(warning)
+            << boost::format("Center point in print space: (%.3f, %.3f) ,object_id: %d")
+               % center.x() % center.y() % object_id;
+            // auto inst_name = get_instance_name(object, inst);
+            Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
+            m_bottom_center_map.try_emplace(object_id, bottom_layer_point);
+            // m_processor.setResultBottomCenter(bottom_layer_point);
+        }
+        object_id++;
+    }
+
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": total object counts %1% in current print, need to slice %2%")%m_objects.size()%need_slicing_objects.size();
     BOOST_LOG_TRIVIAL(info) << "Starting the slicing process." << log_memory_info();
     if (!use_cache) {
@@ -3076,6 +3102,12 @@ std::string PrintStatistics::finalize_output_path(const std::string &path_in) co
         final_path = path_in;
     }
     return final_path;
+}
+
+bool &Print::is_Belt_printer() {
+    double gantry_angle = this->config().gantry_angle.value;
+    m_isBeltPrinter = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
+    return m_isBeltPrinter;
 }
 
 // Orca: Implement prusa's filament shrink compensation approach

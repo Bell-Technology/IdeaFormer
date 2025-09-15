@@ -278,6 +278,8 @@ public:
 
 private:
     // Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
+    bool is_belt_printer {false};
+    static std::map<size_t, Slic3r::Vec3d> m_object_max_map;
     class GCodeOutputStream {
     public:
         GCodeOutputStream(FILE *f, GCodeProcessor &processor) : f(f), m_processor(processor) {}

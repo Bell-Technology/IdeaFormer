@@ -89,6 +89,8 @@ namespace Slic3r {
 static const float g_min_purge_volume = 100.f;
 static const float g_purge_volume_one_time = 135.f;
 static const int g_max_flush_count = 4;
+std::map<size_t, Slic3r::Vec3d> GCode::m_object_max_map;
+
 // static const size_t g_max_label_object = 64;
 
 Vec2d travel_point_1;
@@ -1265,8 +1267,27 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
     std::vector<OrderingItem>               ordering;
 
     std::vector<Slic3r::SlicingError> errors;
+    std::map<size_t, double> object_y_distance{};
+
+    // for (const auto& obj : print.objects()){
+    for (size_t object_id = 0; object_id < print.objects().size(); ++object_id) {
+        // size_t object_id = obj.get_id();
+        if (m_object_max_map.find(object_id) != m_object_max_map.end()) {
+            double coordinate_y = m_object_max_map[object_id].y();
+            object_y_distance.try_emplace(object_id, coordinate_y);
+        BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("coordinate_y = (%.3f)") % coordinate_y;
+
+        }
+    }
 
     for (size_t i = 0; i < print.objects().size(); ++i) {
+        double y_distance = 0.0;
+        if(i > 0){
+            if (object_y_distance.find(i) != object_y_distance.end()) {
+                y_distance = object_y_distance[i] - object_y_distance[i - 1];
+            }
+        }
+        BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("y_distance = (%.3f)") % y_distance;
         try {
             per_object[i] = collect_layers_to_print(*print.objects()[i]);
         } catch (const Slic3r::SlicingError &e) {
@@ -1278,6 +1299,8 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
         ordering.reserve(ordering.size() + per_object[i].size());
         const LayerToPrint& front = per_object[i].front();
         for (const LayerToPrint& ltp : per_object[i]) {
+            // ordering_item.print_z = ltp.print_z() + std::abs(y_distance);
+            // ordering_item.print_z = ltp.print_z() + y_distance;
             ordering_item.print_z = ltp.print_z();
             ordering_item.layer_idx = &ltp - &front;
             ordering.emplace_back(ordering_item);
@@ -1308,6 +1331,8 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
         }
         layers_to_print.emplace_back(std::move(merged));
     }
+    auto m= layers_to_print.size();
+     BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("for (size_t i = 0; i < ordering.size();) {layers_to_print.size() = (%.3f)") % layers_to_print.size();
 
     return layers_to_print;
 }
@@ -1831,6 +1856,8 @@ static BambuBedType to_bambu_bed_type(BedType type)
 
 void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGeneratorCallback thumbnail_cb)
 {
+    is_belt_printer = print.is_Belt_printer();
+    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("is_belt_printer = (%.3f)") % is_belt_printer;
     PROFILE_FUNC();
 
     // modifies m_silent_time_estimator_enabled
@@ -2767,6 +2794,7 @@ void GCode::process_layers(
     GCodeOutputStream                                                   &output_stream)
 {
     // The pipeline is variable: The vase mode filter is optional.
+    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("layers_to_print.size() = (%.3f)") % layers_to_print.size();
     size_t layer_to_print_idx = 0;
     const auto generator = tbb::make_filter<void, LayerResult>(slic3r_tbb_filtermode::serial_in_order,
         [this, &print, &tool_ordering, &print_object_instances_ordering, &layers_to_print, &layer_to_print_idx](tbb::flow_control& fc) -> LayerResult {
@@ -6701,6 +6729,7 @@ std::string GCode::set_object_info(Print *print) {
         return "";
     std::ostringstream gcode;
     size_t object_id = 0;
+    
     // Orca: check if we are in pa calib mode
     if (print->calib_mode() == CalibMode::Calib_PA_Line || print->calib_mode() == CalibMode::Calib_PA_Pattern) {
         BoundingBoxf bbox_bed(print->config().printable_area.values);
@@ -6723,9 +6752,16 @@ std::string GCode::set_object_info(Print *print) {
                 inst.id        = inst_id++;
                 auto bbox      = inst.get_bounding_box();
                 auto center    = print->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
+                // m_object_max_map.insert({object_id, bbox.max});
+                m_object_max_map.try_emplace(object_id-1, bbox.max);
+                auto a = bbox.max.x();
+                auto b = bbox.max.y();
                 BOOST_LOG_TRIVIAL(warning)
-                << boost::format("Center point in print space: (%.3f, %.3f)")
-                   % center.x() % center.y();
+                << boost::format("bbox.max: (%.3f, %.3f) ,object_id: %d")
+                   % bbox.max.x() % bbox.max.y() % object_id;
+                BOOST_LOG_TRIVIAL(warning)
+                << boost::format("Center point in print space: (%.3f, %.3f) ,object_id: %d")
+                   % center.x() % center.y() % object_id;
                 auto inst_name = get_instance_name(object, inst);
                 Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
                 m_processor.setResultBottomCenter(bottom_layer_point);

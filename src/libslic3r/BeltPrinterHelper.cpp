@@ -156,9 +156,12 @@ SlicingParameters BeltPrinterHelper::get_belt_slicing_parameters(
                 // 应用带式打印机变换矩阵
                 Transform3d belt_trafo = trafo_centered_for_angled_printer_by_volume(
                     gantry_angle, first_volume, Transform3d::Identity());
-                
+
+                Transform3d translation(Eigen::Translation3d(0, 50, 50));
+                Transform3d m = translation * belt_trafo;
                 // 计算变换后的包围盒
-                auto transformed_bbox = first_volume->mesh().transformed_bounding_box(belt_trafo);
+                auto transformed_bbox = first_volume->mesh().transformed_bounding_box(m);
+                // auto transformed_bbox = first_volume->mesh().transformed_bounding_box(belt_trafo);
                 transformed_object_height = transformed_bbox.size().z();
                 
                 BOOST_LOG_TRIVIAL(debug) << "Original object height: " << model_object->raw_mesh_bounding_box().size().z();
