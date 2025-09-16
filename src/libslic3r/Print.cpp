@@ -2017,6 +2017,44 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
         object_id++;
     }
 
+    double first_coordinate_y = 0.0;
+    double object_y_distance = 0.0;
+    double first_center_y = 0.0;
+    double object_y_distance_center = 0.0;
+    // for (size_t object_id = 0; object_id < need_slicing_objects.size(); ++object_id) {
+    size_t object_id_ = 0;
+
+for (PrintObject* object : need_slicing_objects) {
+
+        // size_t object_id = obj.get_id();
+        if (m_object_max_map.find(object_id_) != m_object_max_map.end()) {
+            if(object_id_ == 0)
+                first_coordinate_y = m_object_max_map[object_id_].y();
+            else
+                object_y_distance = m_object_max_map[object_id_].y() - first_coordinate_y;//平移矩阵的z值
+        // BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("coordinate_y = (%.3f)") % coordinate_y;
+
+        }
+        if (m_bottom_center_map.find(object_id_) != m_bottom_center_map.end()) {
+            if(object_id_ == 0)
+                first_center_y = m_bottom_center_map[object_id_].y();
+            else
+                object_y_distance_center = m_bottom_center_map[object_id_].y() - first_center_y;//平移矩阵的y值
+        // BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("coordinate_y = (%.3f)") % coordinate_y;
+
+        }
+        if(object_id_ > 0) {
+            Vec3d t(0, -std::abs(object_y_distance_center), std::abs(object_y_distance));
+            // need_slicing_objects[object_id_]->set_translation(t);
+            if (need_slicing_objects.find(object) != need_slicing_objects.end()) {
+                // object->set_translation(t);
+                BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("object_id = %.3f, translation = (%.3f, %.3f, %.3f)") % object_id_ % t[0] % t[1] % t[2];
+            }
+
+        }
+        object_id_++;
+    }
+
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": total object counts %1% in current print, need to slice %2%")%m_objects.size()%need_slicing_objects.size();
     BOOST_LOG_TRIVIAL(info) << "Starting the slicing process." << log_memory_info();
     if (!use_cache) {

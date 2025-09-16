@@ -317,6 +317,7 @@ private: // Prevents erroneous use by other classes.
 
 public:
     // Size of an object: XYZ in scaled coordinates. The size might not be quite snug in XY plane.
+    void                         set_translation(const Vec3d& t) { m_translation_trafo = Transform3d(Eigen::Translation3d(t[0], t[1], t[2])); }
     const Vec3crd&               size() const			{ return m_size; }
     const PrintObjectConfig&     config() const         { return m_config; }
     void                         configBrimWidth(double m)      {m_config.brim_width.value = m; }
@@ -531,6 +532,7 @@ private:
     PrintObjectConfig                       m_config;
     // Translation in Z + Rotation + Scaling / Mirroring.
     Transform3d                             m_trafo = Transform3d::Identity();
+    Transform3d                             m_translation_trafo = Transform3d::Identity();
     // Slic3r::Point objects in scaled G-code coordinates
     std::vector<PrintInstance>              m_instances;
     // The mesh is being centered before thrown to Clipper, so that the Clipper's fixed coordinates require less bits.

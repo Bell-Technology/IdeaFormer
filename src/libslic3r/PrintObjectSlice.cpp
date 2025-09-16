@@ -122,6 +122,7 @@ static std::vector<VolumeSlices> slice_volumes_inner(
     const PrintConfig                                        &print_config,
     const PrintObjectConfig                                  &print_object_config,
     const Transform3d                                        &object_trafo,
+    const Transform3d                                        &translation_trafo,
     ModelVolumePtrs                                           model_volumes,
     const std::vector<PrintObjectRegions::LayerRangeRegions> &layer_ranges,
     const std::vector<float>                                 &zs,
@@ -173,8 +174,8 @@ static std::vector<VolumeSlices> slice_volumes_inner(
                 // need the same belt printer transformation to work together correctly
                 Transform3d belt_trafo = BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
                     gantry_angle, model_volume, object_trafo);
-                    Transform3d translation(Eigen::Translation3d(0, 50, 40));
-                Transform3d m = translation * belt_trafo;
+                    // Transform3d translation(Eigen::Translation3d(0, 50, 40));
+                Transform3d m = translation_trafo * belt_trafo;
                 params.trafo = m;
                 // params.trafo = belt_trafo;
                 
@@ -1202,7 +1203,7 @@ void PrintObject::slice_volumes()
     std::vector<VolumeSlices> objSliceByVolume;
     if (!slice_zs.empty()) {
         objSliceByVolume = slice_volumes_inner(
-            print->config(), this->config(), this->trafo_centered(),
+            print->config(), this->config(), this->trafo_centered(),this->m_translation_trafo,
             this->model_object()->volumes, m_shared_regions->layer_ranges, slice_zs, throw_on_cancel_callback);
     }
 

@@ -279,7 +279,12 @@ public:
 private:
     // Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
     bool is_belt_printer {false};
-    static std::map<size_t, Slic3r::Vec3d> m_object_max_map;
+    using InstanceMap = std::map<size_t, Slic3r::Vec3d>;
+    using CenterMap = std::map<size_t, Slic3r::Vec2d>;
+
+    static std::map<size_t, InstanceMap> m_object_max_map;
+    static InstanceMap m_object_instance_max_map;
+    static CenterMap m_object_instance_center_map;
     class GCodeOutputStream {
     public:
         GCodeOutputStream(FILE *f, GCodeProcessor &processor) : f(f), m_processor(processor) {}
@@ -309,7 +314,7 @@ private:
     };
     void            _do_export(Print &print, GCodeOutputStream &file, ThumbnailsGeneratorCallback thumbnail_cb);
 
-    static std::vector<LayerToPrint>        		                   collect_layers_to_print(const PrintObject &object);
+    static std::vector<LayerToPrint>        		                   collect_layers_to_print(const PrintObject &object,const double& z_resolution);
     static std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> collect_layers_to_print(const Print &print);
 
     std::string generate_skirt(const Print &print,
@@ -338,7 +343,8 @@ private:
         // Otherwise print a single copy of a single object.
         const size_t                     single_object_idx = size_t(-1),
         // BBS
-        const bool                       prime_extruder = false);
+        const bool                       prime_extruder = false,
+        double                                      distance_y = 0.0);
     // Process all layers of all objects (non-sequential mode) with a parallel pipeline:
     // Generate G-code, run the filters (vase mode, cooling buffer), run the G-code analyser
     // and export G-code into file.
@@ -358,7 +364,9 @@ private:
         const size_t                             single_object_idx,
         GCodeOutputStream                       &output_stream,
         // BBS
-        const bool                               prime_extruder = false);
+        const bool                               prime_extruder = false,
+        double                                  distance_y = 0.0);
+
 
     //BBS
     void check_placeholder_parser_failed();
