@@ -28,6 +28,8 @@
 #include <iostream>
 #include <math.h>
 #include <stdlib.h>
+#include <set>
+#include <map>
 #include <string>
 #include <utility>
 #include <string_view>
@@ -1140,7 +1142,8 @@ void GCode::PlaceholderParserIntegration::validate_output_vector_variables()
 
 // Collect pairs of object_layer + support_layer sorted by print_z.
 // object_layer & support_layer are considered to be on the same print_z, if they are not further than EPSILON.
-std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObject& object,const double& z_resolution)
+// y_distance: offset to be added to print_z for this object's layers (used to add Y distance for objects after the first)
+std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObject& object,const double& y_distance)
 {
     std::vector<GCode::LayerToPrint> layers_to_print;
     layers_to_print.reserve(object.layers().size() + object.support_layers().size());
@@ -1173,7 +1176,12 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
         if (idx_object_layer < object.layers().size()) {
             layer_to_print.object_layer = object.layers()[idx_object_layer++];
             Layer* mutable_layer = const_cast<Layer*>(layer_to_print.object_layer);
-            mutable_layer->print_z += z_resolution;
+            double original_print_z = mutable_layer->print_z;
+            
+            // Only modify print_z if y_distance is not zero
+            if (y_distance != 0.0) {
+                mutable_layer->print_z += y_distance;
+            }
 
             // layer_to_print.object_layer->print_z = layer_to_print.object_layer->print_z + z_resolution;
             print_z_min = std::min(print_z_min, layer_to_print.object_layer->print_z);
@@ -1182,7 +1190,7 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
         if (idx_support_layer < object.support_layers().size()) {
             layer_to_print.support_layer = object.support_layers()[idx_support_layer++];
             SupportLayer* mutable_layer = const_cast<SupportLayer*>(layer_to_print.support_layer);
-            mutable_layer->print_z += z_resolution;
+            mutable_layer->print_z += y_distance;
 
             // layer_to_print.support_layer->print_z =  layer_to_print.support_layer->print_z + z_resolution;
             
@@ -1280,6 +1288,34 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
     std::vector<Slic3r::SlicingError> errors;
     std::map<size_t, double> object_y_distance{};
 
+    // Ensure m_object_instance_max_map is populated before calculating distances
+    if (m_object_instance_max_map.empty()) {
+        size_t unique_id = 0;
+        size_t object_id = 0;
+        for (PrintObject* object : print.objects()) {
+            object->set_id(object_id++);
+            size_t inst_id = 0;
+            for (PrintInstance& inst : object->instances()) {
+                inst.unique_id = unique_id++;
+                inst.id        = inst_id++;
+                auto bbox      = inst.get_bounding_box();
+                m_object_instance_max_map.try_emplace(inst.unique_id, bbox.max);
+            }
+        }
+    }
+
+    // Calculate Y distances for each object relative to the first object's first instance
+    for (size_t object_id = 0; object_id < print.objects().size(); ++object_id) {
+        const PrintObject* obj = print.objects()[object_id];
+        if (!obj->instances().empty()) {
+            size_t inst_id = obj->instances().front().unique_id;
+            auto it = m_object_instance_max_map.find(inst_id);
+            if (it != m_object_instance_max_map.end()) {
+                object_y_distance.emplace(object_id, it->second(1)); // Y component
+            }
+        }
+    }
+
     // for (const auto& obj : print.objects()){
     // for (size_t object_id = 0; object_id < print.objects().size(); ++object_id) {
     //     // size_t object_id = obj.get_id();
@@ -1300,7 +1336,10 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
         // }
         // BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("y_distance = (%.3f)") % y_distance;
         try {
-            per_object[i] = collect_layers_to_print(*print.objects()[i],0);
+            double y_dist = 0.0;
+            if (i > 0 && object_y_distance.find(0) != object_y_distance.end() && object_y_distance.find(i) != object_y_distance.end())
+                y_dist = object_y_distance[i] - object_y_distance[0];
+            per_object[i] = collect_layers_to_print(*print.objects()[i], y_dist);
         } catch (const Slic3r::SlicingError &e) {
             errors.push_back(e);
             continue;
@@ -1309,9 +1348,11 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
         ordering_item.object_idx = i;
         ordering.reserve(ordering.size() + per_object[i].size());
         const LayerToPrint& front = per_object[i].front();
+        double y_dist_for_order = 0.0;
+        if (i > 0 && object_y_distance.find(0) != object_y_distance.end() && object_y_distance.find(i) != object_y_distance.end())
+            y_dist_for_order = object_y_distance[i] - object_y_distance[0];
         for (const LayerToPrint& ltp : per_object[i]) {
-            // ordering_item.print_z = ltp.print_z() + std::abs(y_distance);
-            // ordering_item.print_z = ltp.print_z() + y_distance;
+            // Use the modified print_z from the layer (which already includes y_distance)
             ordering_item.print_z = ltp.print_z();
             ordering_item.layer_idx = &ltp - &front;
             ordering.emplace_back(ordering_item);
