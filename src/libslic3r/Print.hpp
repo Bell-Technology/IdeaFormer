@@ -472,6 +472,8 @@ public:
   private:
     // to be called from Print only.
     friend class Print;
+    // Allow GCode to access move constructor for creating instance-specific copies
+    friend class GCode;
 
 	PrintObject(Print* print, ModelObject* model_object, const Transform3d& trafo, PrintInstances&& instances);
 	~PrintObject();

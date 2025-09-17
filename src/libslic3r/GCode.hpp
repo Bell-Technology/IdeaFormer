@@ -37,6 +37,11 @@ namespace Slic3r {
 
 // Forward declarations.
 class GCode;
+class Print;
+class PrintObject;
+class ModelObject;
+typedef std::vector<Layer*> LayerPtrs;
+typedef std::vector<SupportLayer*> SupportLayerPtrs;
 
 namespace { struct Item; }
 struct PrintInstance;
@@ -160,6 +165,25 @@ struct LayerResult {
 };
 
 class GCode {
+public:
+    // Custom deleters for Layer, SupportLayer and LayerRegion to access protected destructors
+    struct LayerDeleter {
+        void operator()(Layer* ptr) const { delete ptr; }
+    };
+    struct SupportLayerDeleter {
+        void operator()(SupportLayer* ptr) const { delete ptr; }
+    };
+    struct LayerRegionDeleter {
+        void operator()(LayerRegion* ptr) const { delete ptr; }
+    };
+
+    // PrintObjectProxy that can be safely cast to PrintObject*
+    class PrintObjectProxy;
+
+    // Deep copy functions for Layer and SupportLayer
+    static std::unique_ptr<LayerRegion, LayerRegionDeleter> deep_copy_layer_region(const LayerRegion* original, Layer* new_layer);
+    static std::unique_ptr<Layer, LayerDeleter> deep_copy_layer(const Layer* original, PrintObjectProxy* proxy_object);
+    static std::unique_ptr<SupportLayer, SupportLayerDeleter> deep_copy_support_layer(const SupportLayer* original, PrintObjectProxy* proxy_object);
 
 public:
     GCode() :
@@ -314,7 +338,7 @@ private:
     };
     void            _do_export(Print &print, GCodeOutputStream &file, ThumbnailsGeneratorCallback thumbnail_cb);
 
-    static std::vector<LayerToPrint>                  		                   collect_layers_to_print(const PrintObject &object,const double& y_distance);
+    static std::vector<LayerToPrint>                  		                   collect_layers_to_print(const PrintObject &object, const double& y_distance);
     static std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> collect_layers_to_print(const Print &print);
 
     std::string generate_skirt(const Print &print,
@@ -493,6 +517,15 @@ private:
     bool                                m_align_to_first_object_y { false };
     // Whether the first object's Y position has been recorded
     bool                                m_first_object_y_recorded { false };
+    // Store the first object's rightmost Y coordinate (bbox.max.y())
+    double                              m_first_object_max_y { 0.0 };
+    // Map to store Z offset for each instance based on Y distance from first object
+    // Using compound key: (object_id << 32) | instance_unique_id to avoid conflicts
+    std::map<uint64_t, double>          m_instance_z_offsets;
+    // Store the compound key of the global first instance (should always have 0 offset)
+    uint64_t                            m_global_first_instance_key { 0 };
+    // Current instance Z offset for use in change_layer function
+    double                              m_current_instance_z_offset { 0.0 };
     FullPrintConfig                     m_config;
     DynamicConfig                       m_calib_config;
     // scaled G-code resolution

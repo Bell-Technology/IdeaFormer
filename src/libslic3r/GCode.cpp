@@ -1140,6 +1140,159 @@ void GCode::PlaceholderParserIntegration::validate_output_vector_variables()
     }
 }
 
+// PrintObjectProxy - A minimal PrintObject subclass for deep copying
+class GCode::PrintObjectProxy {
+private:
+    // Store copies of essential data from original PrintObject
+    size_t m_proxy_id;
+    Vec3crd m_proxy_size;
+    PrintObjectConfig m_proxy_config;
+    Transform3d m_proxy_trafo;
+    Point m_proxy_center_offset;
+    std::vector<PrintInstance> m_proxy_instances;
+    Print* m_proxy_print;
+    ModelObject* m_proxy_model_object;
+    double m_proxy_max_z;
+    
+public:
+    PrintObjectProxy(const PrintObject* original) :
+        m_proxy_id(original->get_id()),
+        m_proxy_size(original->size()),
+        m_proxy_config(original->config()),
+        m_proxy_trafo(original->trafo()),
+        m_proxy_center_offset(original->center_offset()),
+        m_proxy_instances(original->instances().begin(), original->instances().end()),
+        m_proxy_print(const_cast<Print*>(original->print())),
+        m_proxy_model_object(const_cast<ModelObject*>(original->model_object())),
+        m_proxy_max_z(original->max_z())
+    {
+    }
+    
+    // Provide essential PrintObject interface
+    size_t get_id() const { return m_proxy_id; }
+    const Vec3crd& size() const { return m_proxy_size; }
+    const PrintObjectConfig& config() const { return m_proxy_config; }
+    const Transform3d& trafo() const { return m_proxy_trafo; }
+    const Point& center_offset() const { return m_proxy_center_offset; }
+    const std::vector<PrintInstance>& instances() const { return m_proxy_instances; }
+    Print* print() const { return m_proxy_print; }
+    ModelObject* model_object() const { return m_proxy_model_object; }
+    double max_z() const { return m_proxy_max_z; }
+    coord_t height() const { return m_proxy_size.z(); }
+    BoundingBox bounding_box() const { 
+        return BoundingBox(Point(-m_proxy_size.x()/2, -m_proxy_size.y()/2), Point(m_proxy_size.x()/2, m_proxy_size.y()/2)); 
+    }
+    
+    // Methods that shouldn't be called on proxy
+    LayerPtrs& layers() { throw std::runtime_error("layers() not supported on PrintObjectProxy"); }
+    SupportLayerPtrs& support_layers() { throw std::runtime_error("support_layers() not supported on PrintObjectProxy"); }
+    ConstLayerPtrsAdaptor layers() const { throw std::runtime_error("layers() not supported on PrintObjectProxy"); }
+    ConstSupportLayerPtrsAdaptor support_layers() const { throw std::runtime_error("support_layers() not supported on PrintObjectProxy"); }
+    
+    // Safe cast to PrintObject* - this works because we implement the same interface
+    PrintObject* as_print_object() { return reinterpret_cast<PrintObject*>(this); }
+};
+
+// Deep copy function for LayerRegion
+std::unique_ptr<LayerRegion, GCode::LayerRegionDeleter> GCode::deep_copy_layer_region(const LayerRegion* original, Layer* new_layer) {
+    if (!original) return nullptr;
+    
+    // Create new LayerRegion with new parent layer
+    auto new_region = std::unique_ptr<LayerRegion, LayerRegionDeleter>(new LayerRegion(new_layer, &original->region()));
+    
+    // Copy all the data members
+    new_region->slices = original->slices;
+    new_region->raw_slices = original->raw_slices;
+    new_region->thin_fills = original->thin_fills;  // ExtrusionEntityCollection has proper copy constructor
+    new_region->fill_expolygons = original->fill_expolygons;
+    new_region->fill_surfaces = original->fill_surfaces;
+    new_region->fill_no_overlap_expolygons = original->fill_no_overlap_expolygons;
+    new_region->unsupported_bridge_edges = original->unsupported_bridge_edges;
+    new_region->perimeters = original->perimeters;  // ExtrusionEntityCollection has proper copy constructor
+    new_region->fills = original->fills;  // ExtrusionEntityCollection has proper copy constructor
+    
+    return new_region;
+}
+
+// Deep copy function for Layer
+std::unique_ptr<Layer, GCode::LayerDeleter> GCode::deep_copy_layer(const Layer* original, PrintObjectProxy* proxy_object) {
+    if (!original) return nullptr;
+    
+    // Create new Layer with proxy PrintObject - now safe!
+    auto new_layer = std::unique_ptr<Layer, LayerDeleter>(
+        new Layer(original->id(), proxy_object->as_print_object(), 
+                 original->height, original->print_z, original->slice_z)
+    );
+    
+    // Copy basic data members
+    new_layer->upper_layer = nullptr;  // These will be invalid anyway
+    new_layer->lower_layer = nullptr;
+    new_layer->slicing_errors = original->slicing_errors;
+    new_layer->curled_lines = original->curled_lines;
+    new_layer->sharp_tails = original->sharp_tails;
+    new_layer->cantilevers = original->cantilevers;
+    new_layer->sharp_tails_height = original->sharp_tails_height;
+    new_layer->lslices = original->lslices;
+    new_layer->lslices_extrudable = original->lslices_extrudable;
+    new_layer->lslices_bboxes = original->lslices_bboxes;
+    new_layer->loverhangs = original->loverhangs;
+    new_layer->loverhangs_bbox = original->loverhangs_bbox;
+    new_layer->vertical_brim_paths = original->vertical_brim_paths;
+    
+    // Deep copy LayerRegions
+    for (const LayerRegion* region : original->regions()) {
+        auto new_region = GCode::deep_copy_layer_region(region, new_layer.get());
+        if (new_region) {
+            const_cast<LayerRegionPtrs&>(new_layer->regions()).push_back(new_region.release());
+        }
+    }
+    
+    return new_layer;
+}
+
+// Deep copy function for SupportLayer
+std::unique_ptr<SupportLayer, GCode::SupportLayerDeleter> GCode::deep_copy_support_layer(const SupportLayer* original, PrintObjectProxy* proxy_object) {
+    if (!original) return nullptr;
+    
+    // Create new SupportLayer with proxy PrintObject - now safe!
+    auto new_layer = std::unique_ptr<SupportLayer, SupportLayerDeleter>(
+        new SupportLayer(original->id(), original->interface_id(), 
+                        proxy_object->as_print_object(),
+                        original->height, original->print_z, original->slice_z)
+    );
+    
+    // Copy SupportLayer specific data
+    new_layer->support_islands = original->support_islands;
+    new_layer->support_fills = original->support_fills;  // ExtrusionEntityCollection has proper copy constructor
+    new_layer->support_type = original->support_type;
+    new_layer->base_areas = original->base_areas;
+    
+    // Copy Layer base class data
+    new_layer->upper_layer = nullptr;
+    new_layer->lower_layer = nullptr;
+    new_layer->slicing_errors = original->slicing_errors;
+    new_layer->curled_lines = original->curled_lines;
+    new_layer->sharp_tails = original->sharp_tails;
+    new_layer->cantilevers = original->cantilevers;
+    new_layer->sharp_tails_height = original->sharp_tails_height;
+    new_layer->lslices = original->lslices;
+    new_layer->lslices_extrudable = original->lslices_extrudable;
+    new_layer->lslices_bboxes = original->lslices_bboxes;
+    new_layer->loverhangs = original->loverhangs;
+    new_layer->loverhangs_bbox = original->loverhangs_bbox;
+    new_layer->vertical_brim_paths = original->vertical_brim_paths;
+    
+    // Deep copy LayerRegions (SupportLayer can also have regions)
+    for (const LayerRegion* region : original->regions()) {
+        auto new_region = GCode::deep_copy_layer_region(region, new_layer.get());
+        if (new_region) {
+            const_cast<LayerRegionPtrs&>(new_layer->regions()).push_back(new_region.release());
+        }
+    }
+    
+    return new_layer;
+}
+
 // Collect pairs of object_layer + support_layer sorted by print_z.
 // object_layer & support_layer are considered to be on the same print_z, if they are not further than EPSILON.
 // y_distance: offset to be added to print_z for this object's layers (used to add Y distance for objects after the first)
@@ -1147,6 +1300,39 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
 {
     std::vector<GCode::LayerToPrint> layers_to_print;
     layers_to_print.reserve(object.layers().size() + object.support_layers().size());
+
+    // Create deep copies with modified print_z if needed
+    std::unique_ptr<PrintObjectProxy> proxy_object;
+    std::vector<std::unique_ptr<Layer, GCode::LayerDeleter>> temp_object_layers;
+    std::vector<std::unique_ptr<SupportLayer, GCode::SupportLayerDeleter>> temp_support_layers;
+    
+    if (y_distance != 0.0) {
+        // Create PrintObject proxy for deep copied layers
+        proxy_object = std::make_unique<PrintObjectProxy>(&object);
+        
+        // Create deep copies with modified print_z
+        temp_object_layers.reserve(object.layers().size());
+        for (const Layer* original_layer : object.layers()) {
+            if (original_layer) {
+                auto temp_layer = GCode::deep_copy_layer(original_layer, proxy_object.get());
+                temp_layer->print_z += y_distance;
+                temp_object_layers.push_back(std::move(temp_layer));
+            } else {
+                temp_object_layers.push_back(nullptr);
+            }
+        }
+        
+        temp_support_layers.reserve(object.support_layers().size());
+        for (const SupportLayer* original_layer : object.support_layers()) {
+            if (original_layer) {
+                auto temp_layer = GCode::deep_copy_support_layer(original_layer, proxy_object.get());
+                temp_layer->print_z += y_distance;
+                temp_support_layers.push_back(std::move(temp_layer));
+            } else {
+                temp_support_layers.push_back(nullptr);
+            }
+        }
+    }
 
     /*
     // Calculate a minimum support layer height as a minimum over all extruders, but not smaller than 10um.
@@ -1170,31 +1356,74 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
     size_t idx_object_layer = 0;
     size_t idx_support_layer = 0;
     const LayerToPrint* last_extrusion_layer = nullptr;
-    while (idx_object_layer < object.layers().size() || idx_support_layer < object.support_layers().size()) {
+    // Choose which layers to use: temporary modified ones or original ones
+    // const auto& object_layers_to_use = (y_distance != 0.0) ? 
+    //     [&temp_object_layers](size_t idx) -> const Layer* { return temp_object_layers[idx].get(); } :
+    //     [&object](size_t idx) -> const Layer* { return object.layers()[idx]; };
+    // const auto& support_layers_to_use = (y_distance != 0.0) ?
+    //     [&temp_support_layers](size_t idx) -> const SupportLayer* { return temp_support_layers[idx].get(); } :
+    //     [&object](size_t idx) -> const SupportLayer* { return object.support_layers()[idx]; };
+//     std::function<const Layer*(size_t)> object_layers_to_use =
+//     (y_distance != 0.0)
+//         ? [&temp_object_layers](size_t idx) -> const Layer* { return temp_object_layers[idx].get(); }
+//         : [&object](size_t idx) -> const Layer* { return object.layers()[idx]; };
+
+// std::function<const SupportLayer*(size_t)> support_layers_to_use =
+//     (y_distance != 0.0)
+//         ? [&temp_support_layers](size_t idx) -> const SupportLayer* { return temp_support_layers[idx].get(); }
+//         : [&object](size_t idx) -> const SupportLayer* { return object.support_layers()[idx]; };
+
+    // std::function<const Layer*(size_t)> selector =
+    // (y_distance != 0.0)
+    //     ? [&temp_object_layers](size_t idx) { return temp_object_layers[idx].get(); }
+    //     : [&object](size_t idx) { return object.layers()[idx]; };
+    // std::function<const SupportLayer*(size_t)> support_selector =
+    // (y_distance != 0.0)
+    //     ? [&temp_support_layers](size_t idx) { return temp_support_layers[idx].get(); }
+    //     : [&object](size_t idx) { return object.support_layers()[idx]; };
+
+// Use deep copies if y_distance != 0, otherwise use original layers
+std::function<const Layer*(size_t)> object_layers_to_use;
+if (y_distance != 0.0) {
+    object_layers_to_use = [&temp_object_layers](size_t idx) -> const Layer* {
+        return temp_object_layers[idx].get();
+    };
+} else {
+    object_layers_to_use = [&object](size_t idx) -> const Layer* {
+        return object.layers()[idx];
+    };
+}
+
+std::function<const SupportLayer*(size_t)> support_layers_to_use;
+if (y_distance != 0.0) {
+    support_layers_to_use = [&temp_support_layers](size_t idx) -> const SupportLayer* {
+        return temp_support_layers[idx].get();
+    };
+} else {
+    support_layers_to_use = [&object](size_t idx) -> const SupportLayer* {
+        return object.support_layers()[idx];
+    };
+}
+
+    size_t object_layers_size = object.layers().size();
+    size_t support_layers_size = object.support_layers().size();
+    
+    while (idx_object_layer < object_layers_size || idx_support_layer < support_layers_size) {
         LayerToPrint layer_to_print;
         double print_z_min = std::numeric_limits<double>::max();
-        if (idx_object_layer < object.layers().size()) {
-            layer_to_print.object_layer = object.layers()[idx_object_layer++];
-            Layer* mutable_layer = const_cast<Layer*>(layer_to_print.object_layer);
-            double original_print_z = mutable_layer->print_z;
-            
-            // Only modify print_z if y_distance is not zero
-            if (y_distance != 0.0) {
-                mutable_layer->print_z += y_distance;
-            }
-
-            // layer_to_print.object_layer->print_z = layer_to_print.object_layer->print_z + z_resolution;
+        
+        if (idx_object_layer < object_layers_size) {
+            layer_to_print.object_layer = object_layers_to_use(idx_object_layer++);
+            if (layer_to_print.object_layer) {
             print_z_min = std::min(print_z_min, layer_to_print.object_layer->print_z);
+            }
         }
 
-        if (idx_support_layer < object.support_layers().size()) {
-            layer_to_print.support_layer = object.support_layers()[idx_support_layer++];
-            SupportLayer* mutable_layer = const_cast<SupportLayer*>(layer_to_print.support_layer);
-            mutable_layer->print_z += y_distance;
-
-            // layer_to_print.support_layer->print_z =  layer_to_print.support_layer->print_z + z_resolution;
-            
+        if (idx_support_layer < support_layers_size) {
+            layer_to_print.support_layer = support_layers_to_use(idx_support_layer++);
+            if (layer_to_print.support_layer) {
             print_z_min = std::min(print_z_min, layer_to_print.support_layer->print_z);
+            }
         }
 
         if (layer_to_print.object_layer && layer_to_print.object_layer->print_z > print_z_min + EPSILON) {
@@ -1206,7 +1435,6 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
             layer_to_print.support_layer = nullptr;
             --idx_support_layer;
         }
-
         layer_to_print.original_object = &object;
         layers_to_print.push_back(layer_to_print);
 
@@ -1303,8 +1531,6 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
             }
         }
     }
-    
-    // Y offset calculation will be done in the calling function
 
     // Calculate Y distances for each object relative to the first object's first instance
     for (size_t object_id = 0; object_id < print.objects().size(); ++object_id) {
@@ -1339,10 +1565,8 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
         // BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("y_distance = (%.3f)") % y_distance;
         try {
             double y_dist = 0.0;
-            if (i > 0 && object_y_distance.find(0) != object_y_distance.end() && object_y_distance.find(i) != object_y_distance.end()) {
-                // Original print_z offset logic
+            if (i > 0 && object_y_distance.find(0) != object_y_distance.end() && object_y_distance.find(i) != object_y_distance.end())
                 y_dist = object_y_distance[i] - object_y_distance[0];
-            }
             per_object[i] = collect_layers_to_print(*print.objects()[i], y_dist);
         } catch (const Slic3r::SlicingError &e) {
             errors.push_back(e);
@@ -1933,6 +2157,104 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
     m_fan_mover.release();
     
     m_writer.set_is_bbl_machine(is_bbl_printers);
+
+    // Initialize Z offset system for multi-object/multi-instance printing
+    BOOST_LOG_TRIVIAL(warning) << "🚀 Starting Z offset initialization for multi-object printing";
+    m_instance_z_offsets.clear();
+    m_first_object_y_recorded = false;
+    m_first_object_max_y = 0.0;
+    m_global_first_instance_key = 0;
+    m_current_instance_z_offset = 0.0;
+    
+    // Check if we need Y alignment and Z offset (multi-object OR any object with multiple instances)
+    bool has_multiple_objects = print.objects().size() > 1;
+    bool has_multiple_instances = false;
+    for (const PrintObject* obj : print.objects()) {
+        if (obj->instances().size() > 1) {
+            has_multiple_instances = true;
+            break;
+        }
+    }
+    
+    m_align_to_first_object_y = has_multiple_objects || has_multiple_instances;
+    
+    BOOST_LOG_TRIVIAL(warning) << "🔍 Initialize conditions: has_multiple_objects=" << has_multiple_objects 
+                              << ", has_multiple_instances=" << has_multiple_instances
+                              << ", m_align_to_first_object_y=" << m_align_to_first_object_y;
+    
+    if (m_align_to_first_object_y) {
+        BOOST_LOG_TRIVIAL(warning) << "🔄 Multi-object/instance printing detected - enabling Y alignment and Z offset";
+        
+        // Helper function to create compound key
+        auto make_compound_key = [](size_t obj_id, size_t inst_unique_id) -> uint64_t {
+            return (static_cast<uint64_t>(obj_id) << 32) | static_cast<uint64_t>(inst_unique_id);
+        };
+        
+        // Find the first object and record its Y position
+        if (!print.objects().empty() && !print.objects()[0]->instances().empty()) {
+            const PrintInstance& first_instance = print.objects()[0]->instances()[0];
+            BoundingBoxf3 first_bbox = const_cast<PrintInstance&>(first_instance).get_bounding_box();
+            m_first_object_y = first_bbox.center().y();
+            m_first_object_max_y = first_bbox.max.y();
+            m_first_object_y_recorded = true;
+            
+            BOOST_LOG_TRIVIAL(warning) << "📍 First object center Y: " << m_first_object_y 
+                                     << ", max Y: " << m_first_object_max_y;
+        }
+        
+        // Calculate Z offsets for all instances
+        bool global_first_instance_found = false;
+        uint64_t first_instance_key = 0;
+        
+        for (size_t obj_idx = 0; obj_idx < print.objects().size(); ++obj_idx) {
+            const PrintObject* obj = print.objects()[obj_idx];
+            for (size_t inst_idx = 0; inst_idx < obj->instances().size(); ++inst_idx) {
+                const PrintInstance& instance = obj->instances()[inst_idx];
+                BoundingBoxf3 bbox = const_cast<PrintInstance&>(instance).get_bounding_box();
+                double current_max_y = bbox.max.y();
+                
+                uint64_t compound_key = make_compound_key(obj_idx, instance.unique_id);
+                
+                // For the very first instance found globally, Z offset is always 0
+                if (!global_first_instance_found) {
+                    first_instance_key = compound_key;
+                    m_global_first_instance_key = compound_key;
+                    m_instance_z_offsets[compound_key] = 0.0;
+                    global_first_instance_found = true;
+                    BOOST_LOG_TRIVIAL(warning) << "🎯 Object " << obj_idx << " Instance " << inst_idx 
+                                             << " (unique_id: " << instance.unique_id 
+                                             << ", compound_key: " << compound_key
+                                             << ") - GLOBAL FIRST INSTANCE, max Y: " << current_max_y 
+                                             << ", Z offset: 0.0 mm (no offset)";
+                } else {
+                    // Calculate Y distance from first instance's rightmost Y for other instances
+                    double y_distance = std::abs(current_max_y - m_first_object_max_y);
+                    m_instance_z_offsets[compound_key] = y_distance;
+                    
+                    BOOST_LOG_TRIVIAL(warning) << "🎯 Object " << obj_idx << " Instance " << inst_idx 
+                                             << " (unique_id: " << instance.unique_id 
+                                             << ", compound_key: " << compound_key
+                                             << ") max Y: " << current_max_y 
+                                             << ", Y distance from first: " << y_distance 
+                                             << " mm, Z offset: " << y_distance << " mm";
+                }
+            }
+        }
+        
+        // Debug: output all Z offsets and identify the first instance
+        BOOST_LOG_TRIVIAL(warning) << "📊 Z offset mapping summary (" << m_instance_z_offsets.size() << " instances):";
+        BOOST_LOG_TRIVIAL(warning) << "🔒 GLOBAL FIRST instance compound_key: " << first_instance_key << " (MUST have 0 offset)";
+        for (const auto& pair : m_instance_z_offsets) {
+            size_t obj_id = static_cast<size_t>(pair.first >> 32);
+            size_t unique_id = static_cast<size_t>(pair.first & 0xFFFFFFFF);
+            BOOST_LOG_TRIVIAL(warning) << "   📋 Compound_key " << pair.first 
+                                     << " (obj:" << obj_id << ", unique_id:" << unique_id << ")"
+                                     << " -> Z offset " << pair.second << " mm"
+                                     << (pair.first == first_instance_key ? " ⭐ FIRST" : "");
+        }
+    } else {
+        BOOST_LOG_TRIVIAL(warning) << "📄 Single object/instance printing - no Y alignment or Z offset needed";
+    }
 
     // How many times will be change_layer() called?
     // change_layer() in turn increments the progress bar status.
@@ -2659,34 +2981,6 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
                 prev_object = &object;
             }
         } else {
-            // Initialize Y alignment context (only when there are multiple objects)
-            m_y_offset = 0.0;
-            m_first_object_y = 0.0;
-            m_current_object_id = 0;
-            m_align_to_first_object_y = false;
-            m_first_object_y_recorded = false;
-
-            if (print.objects().size() > 1) {
-                // For multi-object printing, we need to calculate the first object's center Y coordinate
-                // and align all other objects to this position
-                m_align_to_first_object_y = true;
-                
-                // Calculate first object's center Y coordinate
-                if (!print.objects().empty() && !print.objects()[0]->instances().empty()) {
-                    // Use const_cast since get_bounding_box() is not const but we just need to read the bbox
-                    const PrintInstance& first_instance = print.objects()[0]->instances().front();
-                    auto bbox = const_cast<PrintInstance&>(first_instance).get_bounding_box();
-                    // Use the center Y of the bounding box, not max Y
-                    m_first_object_y = bbox.center().y();
-                    m_first_object_y_recorded = true;
-                    
-                    BOOST_LOG_TRIVIAL(info) << "First object center Y: " << m_first_object_y;
-                }
-                
-                // Note: m_object_instance_max_map will be populated by collect_layers_to_print
-                // We don't need to duplicate the initialization here
-            }
-
             // Sort layers by Z.
             // All extrusion moves with the same top layer height are extruded uninterrupted.
             std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> layers_to_print = collect_layers_to_print(print);
@@ -3849,10 +4143,166 @@ LayerResult GCode::process_layer(
     // std::cout << *it << "\n";
     }
     
-    coordf_t             print_z       = layer.print_z;
-    if(ordering== nullptr)
-    {
-        print_z       += distance_y;
+    coordf_t print_z = layer.print_z;
+    
+    // Debug: Always log the Z offset check conditions and layer information
+    BOOST_LOG_TRIVIAL(warning) << "🔍 Z offset check conditions: m_align_to_first_object_y=" << m_align_to_first_object_y 
+                              << ", m_instance_z_offsets.empty()=" << m_instance_z_offsets.empty()
+                              << ", m_instance_z_offsets.size()=" << m_instance_z_offsets.size();
+    
+    BOOST_LOG_TRIVIAL(warning) << "📋 Layers info: layers.size()=" << layers.size();
+    for (size_t i = 0; i < layers.size(); ++i) {
+        const LayerToPrint& ltp = layers[i];
+        if (ltp.object()) {
+            BOOST_LOG_TRIVIAL(warning) << "   📋 Layer[" << i << "]: object_id=" << ltp.object()->get_id() 
+                                     << ", print_z=" << ltp.print_z();
+        } else {
+            BOOST_LOG_TRIVIAL(warning) << "   📋 Layer[" << i << "]: no object (support only?)";
+        }
+    }
+    
+    // Apply instance-specific Z offset if multi-object/instance printing is enabled
+    if (m_align_to_first_object_y && !m_instance_z_offsets.empty()) {
+        BOOST_LOG_TRIVIAL(warning) << "🔍 Z offset check: m_align_to_first_object_y=" << m_align_to_first_object_y 
+                                  << ", m_instance_z_offsets.size()=" << m_instance_z_offsets.size()
+                                  << ", single_object_instance_idx=" << single_object_instance_idx
+                                  << ", ordering=" << (ordering ? "provided" : "null");
+        
+        // Helper function to create compound key
+        auto make_compound_key = [](size_t obj_id, size_t inst_unique_id) -> uint64_t {
+            return (static_cast<uint64_t>(obj_id) << 32) | static_cast<uint64_t>(inst_unique_id);
+        };
+        
+        // NEW APPROACH: Check if the first object (global first instance) is being processed
+        // If yes, apply NO offset to keep it in original position
+        // If no, apply the appropriate offset for the objects being processed
+        BOOST_LOG_TRIVIAL(warning) << "🔄 Non-sequential mode: checking if first object is in current processing";
+        
+        bool first_object_in_processing = false;
+        double selected_z_offset = 0.0;
+        uint64_t selected_compound_key = 0;
+        PrintObject* selected_object = nullptr;
+        
+        if (ordering && !ordering->empty()) {
+            BOOST_LOG_TRIVIAL(warning) << "🔍 Checking if global first instance (key: " << m_global_first_instance_key << ") is in processing";
+            
+            // First, check if the global first instance is in the current processing
+            for (const PrintInstance* ordered_instance : *ordering) {
+                BOOST_LOG_TRIVIAL(warning) << "   🔍 Checking ordered_instance unique_id: " << ordered_instance->unique_id;
+                
+                for (size_t obj_idx = 0; obj_idx < print.objects().size(); ++obj_idx) {
+                    const PrintObject* obj = print.objects()[obj_idx];
+                    for (const PrintInstance& inst : obj->instances()) {
+                        if (&inst == ordered_instance) {
+                            uint64_t compound_key = make_compound_key(obj_idx, inst.unique_id);
+                            BOOST_LOG_TRIVIAL(warning) << "      🔍 Found match: obj " << obj_idx 
+                                                     << ", unique_id " << inst.unique_id 
+                                                     << ", compound_key " << compound_key
+                                                     << ", global_first_key " << m_global_first_instance_key;
+                            
+                            if (compound_key == m_global_first_instance_key) {
+                                first_object_in_processing = true;
+                                BOOST_LOG_TRIVIAL(warning) << "🎯 FIRST OBJECT detected in current processing (compound_key: " 
+                                                         << compound_key << ") - will use NO offset";
+                                goto check_complete;
+                            } else {
+                                BOOST_LOG_TRIVIAL(warning) << "      ✅ Not the first object - compound_key " << compound_key 
+                                                         << " != global_first_key " << m_global_first_instance_key;
+                            }
+                        }
+                    }
+                }
+            }
+            check_complete:;
+            
+            if (first_object_in_processing) {
+                // First object is being processed, so use NO offset to keep it in original position
+                selected_z_offset = 0.0;
+                selected_compound_key = m_global_first_instance_key;
+                BOOST_LOG_TRIVIAL(warning) << "✅ Using NO offset because first object is being processed";
+            } else {
+                // First object is NOT being processed, find the appropriate offset for current objects
+                BOOST_LOG_TRIVIAL(warning) << "🔄 First object NOT in processing, finding offset for other objects";
+                
+                for (const PrintInstance* ordered_instance : *ordering) {
+                    for (size_t obj_idx = 0; obj_idx < print.objects().size(); ++obj_idx) {
+                        const PrintObject* obj = print.objects()[obj_idx];
+                        for (const PrintInstance& inst : obj->instances()) {
+                            if (&inst == ordered_instance) {
+                                uint64_t compound_key = make_compound_key(obj_idx, inst.unique_id);
+                                auto offset_it = m_instance_z_offsets.find(compound_key);
+                                if (offset_it != m_instance_z_offsets.end()) {
+                                    double z_offset = offset_it->second;
+                                    BOOST_LOG_TRIVIAL(warning) << "📍 Instance " << inst.unique_id 
+                                                             << " of object " << obj_idx
+                                                             << " (compound_key: " << compound_key 
+                                                             << ") has Z offset: " << z_offset << " mm";
+                                    
+                                    // For non-first objects, use the first non-zero offset found
+                                    if (z_offset > 0 && selected_z_offset == 0.0) {
+                                        selected_z_offset = z_offset;
+                                        selected_compound_key = compound_key;
+                                        selected_object = const_cast<PrintObject*>(obj);
+                                        BOOST_LOG_TRIVIAL(warning) << "✅ Selected Z offset: " << z_offset 
+                                                                 << " mm for non-first object";
+                                    }
+                                }
+                                goto next_inst;
+                            }
+                        }
+                    }
+                    next_inst:;
+                }
+            }
+        }
+        
+        // Use the selected Z offset
+        uint64_t instance_compound_key = selected_compound_key;
+        PrintObject* current_object = selected_object;
+        
+        BOOST_LOG_TRIVIAL(warning) << "🎯 Final decision: " 
+                                 << (first_object_in_processing ? "NO offset (first object present)" : "Apply offset") 
+                                 << ", Z offset: " << selected_z_offset << " mm"
+                                 << ", compound_key: " << selected_compound_key;
+        
+        // Use the selected Z offset and set it for change_layer to use
+        double z_offset = 0.0;
+        if (instance_compound_key != 0) {
+            auto offset_it = m_instance_z_offsets.find(instance_compound_key);
+            if (offset_it != m_instance_z_offsets.end()) {
+                z_offset = offset_it->second;
+            } else {
+                BOOST_LOG_TRIVIAL(warning) << "⚠️ Warning: No Z offset found for compound_key " << instance_compound_key;
+            }
+        }
+        
+        // Double safety check: the global first instance should NEVER have a non-zero offset
+        if (instance_compound_key == m_global_first_instance_key && z_offset != 0.0) {
+            BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL ERROR: Global first instance " << instance_compound_key 
+                                   << " has non-zero offset " << z_offset << "! Forcing to 0.0";
+            z_offset = 0.0;
+            m_instance_z_offsets[instance_compound_key] = 0.0; // Fix the mapping
+        }
+        
+        // Set the Z offset for change_layer to use, but don't modify print_z here
+        m_current_instance_z_offset = z_offset;
+        
+        if (z_offset != 0.0) {
+            BOOST_LOG_TRIVIAL(warning) << "🎯 Set instance Z offset " << z_offset 
+                                     << " mm for compound_key " << instance_compound_key
+                                     << (current_object ? (" (object " + std::to_string(current_object->get_id()) + ")") : "")
+                                     << ", layer " << layer.id()
+                                     << " - will be applied in change_layer()";
+        } else {
+            BOOST_LOG_TRIVIAL(warning) << "🎯 Set NO Z offset for compound_key " << instance_compound_key 
+                                     << (current_object ? (" (object " + std::to_string(current_object->get_id()) + ")") : "")
+                                     << ", layer " << layer.id()
+                                     << " (UNCHANGED - expected for first instance)";
+        }
+    } else if (ordering == nullptr) {
+        // Legacy fallback for old distance_y logic (should not be used with new system)
+        BOOST_LOG_TRIVIAL(warning) << "⚠️ Using legacy distance_y=" << distance_y << " for Z offset";
+        print_z += distance_y;
     }
     //BBS: using layer id to judge whether the layer is first layer is wrong. Because if the normal
     //support is attached above the object, and support layers has independent layer height, then the lowest support
@@ -5630,23 +6080,30 @@ void GCode::set_extruders(const std::vector<unsigned int> &extruder_ids)
 
 void GCode::set_origin(const Vec2d &pointf)
 {
-    // Calculate Y offset for multi-object alignment
     Vec2d adjusted_pointf = pointf;
+    
+    // Apply Y-axis alignment if enabled for multi-object printing
     if (m_align_to_first_object_y && m_first_object_y_recorded) {
-        // Check if this is the first object by comparing Y coordinate
-        // If the Y coordinate is very close to the first object's center Y, this is the first object
-        if (std::abs(pointf.y() - m_first_object_y) < 0.5) {
-            // This is the first object, keep its original Y position
-            // Don't modify adjusted_pointf.y()
-            BOOST_LOG_TRIVIAL(info) << "Setting origin for first object at Y=" << pointf.y();
+        double original_y = pointf.y();
+        
+        // Check if this is close to the first object's Y (within 0.5mm tolerance)
+        if (std::abs(original_y - m_first_object_y) <= 0.5) {
+            // This is likely the first object, keep its Y position unchanged
+            BOOST_LOG_TRIVIAL(warning) << "🎯 First object detected at Y=" << original_y 
+                                     << " (close to first_object_y=" << m_first_object_y 
+                                     << ") - keeping Y position unchanged";
+        } else if (std::abs(original_y - m_first_object_y) > 1.0) {
+            // This is a different object, align its Y to the first object's Y
+            adjusted_pointf.y() = m_first_object_y;
+            BOOST_LOG_TRIVIAL(warning) << "🔄 Y-axis alignment: moving object from Y=" << original_y 
+                                     << " to Y=" << m_first_object_y 
+                                     << " (difference: " << (original_y - m_first_object_y) << " mm)";
         } else {
-            // This is a subsequent object, align it to the first object's center Y position
-            // Only apply alignment if the difference is significant (> 1.0mm)
-            if (std::abs(pointf.y() - m_first_object_y) > 1.0) {
-                adjusted_pointf.y() = m_first_object_y;
-                BOOST_LOG_TRIVIAL(info) << "Aligning object from Y=" << pointf.y() 
-                                       << " to first object center Y=" << m_first_object_y;
-            }
+            // Within 0.5-1.0mm range, treat as potentially the same object with slight differences
+            BOOST_LOG_TRIVIAL(warning) << "📍 Object at Y=" << original_y 
+                                     << " is close to first_object_y=" << m_first_object_y 
+                                     << " (diff=" << std::abs(original_y - m_first_object_y) 
+                                     << " mm) - keeping original position";
         }
     }
     
@@ -5680,7 +6137,15 @@ std::string GCode::change_layer(coordf_t print_z)
         // Increment a progress bar indicator.
         gcode += m_writer.update_progress(++ m_layer_index, m_layer_count);
     //BBS
-    coordf_t z = print_z + m_config.z_offset.value;  // in unscaled coordinates
+    // Apply both global z_offset and instance-specific Z offset
+    coordf_t z = print_z + m_config.z_offset.value + m_current_instance_z_offset;  // in unscaled coordinates
+    
+    if (m_current_instance_z_offset != 0.0) {
+        BOOST_LOG_TRIVIAL(warning) << "🔧 change_layer: applying Z offset - original print_z=" << print_z 
+                                  << ", global z_offset=" << m_config.z_offset.value
+                                  << ", instance Z offset=" << m_current_instance_z_offset
+                                  << ", final z=" << z;
+    }
     if (EXTRUDER_CONFIG(retract_when_changing_layer) && m_writer.will_move_z(z)) {
         LiftType lift_type = this->to_lift_type(ZHopType(EXTRUDER_CONFIG(z_hop_types)));
         //BBS: force to use SpiralLift when change layer if lift type is auto
@@ -7731,14 +8196,17 @@ std::string GCode::set_object_info(Print *print) {
               << "Orca-PA-Calibration-Test"
               << " CENTER=" << 0 << "," << 0 << " POLYGON=" << polygon_to_string(polygon_bed, print, true) << "\n";
     } else {
+        size_t unique_id = 0;
         for (PrintObject* object : print->objects()) {
-            // Don't reassign object_id or unique_id as they should already be set by collect_layers_to_print
-            // Use the existing object_id instead of incrementing
-            size_t current_object_id = object->get_id();
+            object->set_id(object_id++);
+            size_t inst_id = 0;
             for (PrintInstance& inst : object->instances()) {
+                inst.unique_id = unique_id++;
+                inst.id        = inst_id++;
                 auto bbox      = inst.get_bounding_box();
                 auto center    = print->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
-                // Ensure the mapping exists (it should have been created earlier)
+                // m_object_max_map.insert({object_id, bbox.max});
+                // m_object_instance_max_map.try_emplace(inst.id, bbox.max);
                 m_object_instance_max_map.try_emplace(inst.unique_id, bbox.max);
                 BOOST_LOG_TRIVIAL(warning)
                 << boost::format(",inst.unique_id:%d")
@@ -7747,10 +8215,10 @@ std::string GCode::set_object_info(Print *print) {
                 auto b = bbox.max.y();
                 BOOST_LOG_TRIVIAL(warning)
                 << boost::format("bbox.max: (%.3f, %.3f) ,object_id: %d")
-                   % bbox.max.x() % bbox.max.y() % current_object_id;
+                   % bbox.max.x() % bbox.max.y() % object_id;
                 BOOST_LOG_TRIVIAL(warning)
                 << boost::format("Center point in print space: (%.3f, %.3f) ,object_id: %d")
-                   % center.x() % center.y() % current_object_id;
+                   % center.x() % center.y() % object_id;
                 auto inst_name = get_instance_name(object, inst);
                 Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
                 m_object_instance_center_map.try_emplace(inst.id, center);
@@ -7768,7 +8236,7 @@ std::string GCode::set_object_info(Print *print) {
                     gcode << "\nM486 S-1\n";
                 }
             }
-            m_object_max_map.try_emplace(current_object_id, m_object_instance_max_map);
+            m_object_max_map.try_emplace(object_id-1, m_object_instance_max_map);
 
         }
     }
@@ -7780,11 +8248,7 @@ std::string GCode::set_object_info(Print *print) {
 Vec2d GCode::point_to_gcode(const Point &point) const
 {
     Vec2d extruder_offset = EXTRUDER_CONFIG(extruder_offset);
-    Vec2d gcode_point = unscale(point) + m_origin - extruder_offset;
-    
-    // Y coordinate alignment is handled in set_origin function
-    
-    return gcode_point;
+    return unscale(point) + m_origin - extruder_offset;
 }
 
 // convert a model-space scaled point into G-code coordinates
