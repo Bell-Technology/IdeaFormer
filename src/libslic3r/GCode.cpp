@@ -1303,6 +1303,8 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
             }
         }
     }
+    
+    // Y offset calculation will be done in the calling function
 
     // Calculate Y distances for each object relative to the first object's first instance
     for (size_t object_id = 0; object_id < print.objects().size(); ++object_id) {
@@ -1337,8 +1339,10 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
         // BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("y_distance = (%.3f)") % y_distance;
         try {
             double y_dist = 0.0;
-            if (i > 0 && object_y_distance.find(0) != object_y_distance.end() && object_y_distance.find(i) != object_y_distance.end())
+            if (i > 0 && object_y_distance.find(0) != object_y_distance.end() && object_y_distance.find(i) != object_y_distance.end()) {
+                // Original print_z offset logic
                 y_dist = object_y_distance[i] - object_y_distance[0];
+            }
             per_object[i] = collect_layers_to_print(*print.objects()[i], y_dist);
         } catch (const Slic3r::SlicingError &e) {
             errors.push_back(e);
@@ -2655,6 +2659,34 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
                 prev_object = &object;
             }
         } else {
+            // Initialize Y alignment context (only when there are multiple objects)
+            m_y_offset = 0.0;
+            m_first_object_y = 0.0;
+            m_current_object_id = 0;
+            m_align_to_first_object_y = false;
+            m_first_object_y_recorded = false;
+
+            if (print.objects().size() > 1) {
+                // For multi-object printing, we need to calculate the first object's center Y coordinate
+                // and align all other objects to this position
+                m_align_to_first_object_y = true;
+                
+                // Calculate first object's center Y coordinate
+                if (!print.objects().empty() && !print.objects()[0]->instances().empty()) {
+                    // Use const_cast since get_bounding_box() is not const but we just need to read the bbox
+                    const PrintInstance& first_instance = print.objects()[0]->instances().front();
+                    auto bbox = const_cast<PrintInstance&>(first_instance).get_bounding_box();
+                    // Use the center Y of the bounding box, not max Y
+                    m_first_object_y = bbox.center().y();
+                    m_first_object_y_recorded = true;
+                    
+                    BOOST_LOG_TRIVIAL(info) << "First object center Y: " << m_first_object_y;
+                }
+                
+                // Note: m_object_instance_max_map will be populated by collect_layers_to_print
+                // We don't need to duplicate the initialization here
+            }
+
             // Sort layers by Z.
             // All extrusion moves with the same top layer height are extruded uninterrupted.
             std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> layers_to_print = collect_layers_to_print(print);
@@ -5598,14 +5630,34 @@ void GCode::set_extruders(const std::vector<unsigned int> &extruder_ids)
 
 void GCode::set_origin(const Vec2d &pointf)
 {
+    // Calculate Y offset for multi-object alignment
+    Vec2d adjusted_pointf = pointf;
+    if (m_align_to_first_object_y && m_first_object_y_recorded) {
+        // Check if this is the first object by comparing Y coordinate
+        // If the Y coordinate is very close to the first object's center Y, this is the first object
+        if (std::abs(pointf.y() - m_first_object_y) < 0.5) {
+            // This is the first object, keep its original Y position
+            // Don't modify adjusted_pointf.y()
+            BOOST_LOG_TRIVIAL(info) << "Setting origin for first object at Y=" << pointf.y();
+        } else {
+            // This is a subsequent object, align it to the first object's center Y position
+            // Only apply alignment if the difference is significant (> 1.0mm)
+            if (std::abs(pointf.y() - m_first_object_y) > 1.0) {
+                adjusted_pointf.y() = m_first_object_y;
+                BOOST_LOG_TRIVIAL(info) << "Aligning object from Y=" << pointf.y() 
+                                       << " to first object center Y=" << m_first_object_y;
+            }
+        }
+    }
+    
     // if origin increases (goes towards right), last_pos decreases because it goes towards left
     const Point translate(
-        scale_(m_origin(0) - pointf(0)),
-        scale_(m_origin(1) - pointf(1))
+        scale_(m_origin(0) - adjusted_pointf(0)),
+        scale_(m_origin(1) - adjusted_pointf(1))
     );
     m_last_pos += translate;
     m_wipe.path.translate(translate);
-    m_origin = pointf;
+    m_origin = adjusted_pointf;
 }
 
 std::string GCode::preamble()
@@ -7679,17 +7731,14 @@ std::string GCode::set_object_info(Print *print) {
               << "Orca-PA-Calibration-Test"
               << " CENTER=" << 0 << "," << 0 << " POLYGON=" << polygon_to_string(polygon_bed, print, true) << "\n";
     } else {
-        size_t unique_id = 0;
         for (PrintObject* object : print->objects()) {
-            object->set_id(object_id++);
-            size_t inst_id = 0;
+            // Don't reassign object_id or unique_id as they should already be set by collect_layers_to_print
+            // Use the existing object_id instead of incrementing
+            size_t current_object_id = object->get_id();
             for (PrintInstance& inst : object->instances()) {
-                inst.unique_id = unique_id++;
-                inst.id        = inst_id++;
                 auto bbox      = inst.get_bounding_box();
                 auto center    = print->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
-                // m_object_max_map.insert({object_id, bbox.max});
-                // m_object_instance_max_map.try_emplace(inst.id, bbox.max);
+                // Ensure the mapping exists (it should have been created earlier)
                 m_object_instance_max_map.try_emplace(inst.unique_id, bbox.max);
                 BOOST_LOG_TRIVIAL(warning)
                 << boost::format(",inst.unique_id:%d")
@@ -7698,10 +7747,10 @@ std::string GCode::set_object_info(Print *print) {
                 auto b = bbox.max.y();
                 BOOST_LOG_TRIVIAL(warning)
                 << boost::format("bbox.max: (%.3f, %.3f) ,object_id: %d")
-                   % bbox.max.x() % bbox.max.y() % object_id;
+                   % bbox.max.x() % bbox.max.y() % current_object_id;
                 BOOST_LOG_TRIVIAL(warning)
                 << boost::format("Center point in print space: (%.3f, %.3f) ,object_id: %d")
-                   % center.x() % center.y() % object_id;
+                   % center.x() % center.y() % current_object_id;
                 auto inst_name = get_instance_name(object, inst);
                 Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
                 m_object_instance_center_map.try_emplace(inst.id, center);
@@ -7719,7 +7768,7 @@ std::string GCode::set_object_info(Print *print) {
                     gcode << "\nM486 S-1\n";
                 }
             }
-            m_object_max_map.try_emplace(object_id-1, m_object_instance_max_map);
+            m_object_max_map.try_emplace(current_object_id, m_object_instance_max_map);
 
         }
     }
@@ -7731,7 +7780,11 @@ std::string GCode::set_object_info(Print *print) {
 Vec2d GCode::point_to_gcode(const Point &point) const
 {
     Vec2d extruder_offset = EXTRUDER_CONFIG(extruder_offset);
-    return unscale(point) + m_origin - extruder_offset;
+    Vec2d gcode_point = unscale(point) + m_origin - extruder_offset;
+    
+    // Y coordinate alignment is handled in set_origin function
+    
+    return gcode_point;
 }
 
 // convert a model-space scaled point into G-code coordinates
