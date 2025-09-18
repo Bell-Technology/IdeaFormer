@@ -691,6 +691,8 @@ private:
     Print* m_curr_print = nullptr;
     unsigned int m_toolchange_count;
     coordf_t m_nominal_z;
+    
+    // 用于跟踪当前处理的对象ID，以便在set_origin中应用y偏移（已在551行定义）
     bool m_need_change_layer_lift_z = false;
     int m_start_gcode_filament = -1;
 

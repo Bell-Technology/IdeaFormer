@@ -4919,6 +4919,11 @@ LayerResult GCode::process_layer(
                     if (m_config.reduce_crossing_wall)
                         m_avoid_crossing_perimeters.init_layer(*m_layer);
                 
+                    // 设置当前对象ID，用于set_origin中的y偏移
+                    m_current_object_id = instance_to_print.print_object.get_id();
+                    BOOST_LOG_TRIVIAL(warning) << "🔄 Setting current_object_id=" << m_current_object_id 
+                                             << " for object: " << instance_to_print.print_object.model_object()->name;
+                
                     if (this->config().gcode_label_objects) {
                         gcode += std::string("; printing object ") + instance_to_print.print_object.model_object()->name +
                                  " id:" + std::to_string(instance_to_print.print_object.get_id()) + " copy " +
@@ -5745,6 +5750,11 @@ LayerResult GCode::process_layer(
                     if (m_config.reduce_crossing_wall)
                         m_avoid_crossing_perimeters.init_layer(*m_layer);
                 
+                    // 设置当前对象ID，用于set_origin中的y偏移
+                    m_current_object_id = instance_to_print.print_object.get_id();
+                    BOOST_LOG_TRIVIAL(warning) << "🔄 Setting current_object_id=" << m_current_object_id 
+                                             << " for object: " << instance_to_print.print_object.model_object()->name;
+                
                     if (this->config().gcode_label_objects) {
                         gcode += std::string("; printing object ") + instance_to_print.print_object.model_object()->name +
                                  " id:" + std::to_string(instance_to_print.print_object.get_id()) + " copy " +
@@ -6063,8 +6073,34 @@ void GCode::set_origin(const Vec2d &pointf)
 {
     Vec2d adjusted_pointf = pointf;
     
-    // Apply Y-axis alignment if enabled for multi-object printing
-    if (m_align_to_first_object_y && m_first_object_y_recorded) {
+    // 新的基于边界盒最小y值的对齐逻辑
+    if (m_curr_print != nullptr && !m_curr_print->m_object_y_offsets.empty()) {
+        double original_y = pointf.y();
+        
+        // 查找当前对象的y偏移量
+        auto offset_it = m_curr_print->m_object_y_offsets.find(m_current_object_id);
+        if (offset_it != m_curr_print->m_object_y_offsets.end()) {
+            double y_offset = offset_it->second;
+            
+            if (std::abs(y_offset) > 0.001) { // 只有偏移量大于0.001mm时才应用
+                adjusted_pointf.y() = original_y + y_offset;
+                BOOST_LOG_TRIVIAL(warning) << "🔄 Y-axis alignment for object_id=" << m_current_object_id 
+                                         << ": original_y=" << original_y 
+                                         << ", y_offset=" << y_offset 
+                                         << ", adjusted_y=" << adjusted_pointf.y();
+            } else {
+                BOOST_LOG_TRIVIAL(warning) << "🎯 Reference object (min_y) object_id=" << m_current_object_id 
+                                         << " at Y=" << original_y 
+                                         << " - no offset needed (z and y position unchanged)";
+            }
+        } else {
+            BOOST_LOG_TRIVIAL(warning) << "⚠️ No Y offset found for object_id=" << m_current_object_id 
+                                     << ", total available offsets: " << m_curr_print->m_object_y_offsets.size();
+        }
+    }
+    
+    // 保留原有的对齐逻辑作为备用（当新逻辑未激活时）
+    else if (m_align_to_first_object_y && m_first_object_y_recorded) {
         double original_y = pointf.y();
         
         // Check if this is close to the first object's Y (within 0.5mm tolerance)

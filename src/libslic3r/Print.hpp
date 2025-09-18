@@ -1041,7 +1041,9 @@ private:
     bool m_isBBLPrinter;
     bool m_isBeltPrinter{false};
     std::map<size_t, Slic3r::Vec3d> m_object_max_map;
+    std::map<size_t, Slic3r::Vec3d> m_object_min_map; // 添加最小边界盒映射
     std::map<size_t, Slic3r::Vec3f> m_bottom_center_map;
+    std::map<size_t, double> m_object_y_offsets; // 存储每个对象的y偏移量
 
 
     // Ordered collections of extrusion paths to build skirt loops and brim.

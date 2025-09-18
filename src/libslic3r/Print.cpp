@@ -1991,68 +1991,88 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
         }
     }
 
+    // 为所有对象（不仅仅是need_slicing_objects）收集边界盒信息
     size_t object_id = 0;
-    for (PrintObject* object : need_slicing_objects) {
-        // object->set_id(object_id++);
-        // size_t inst_id = 0;
+    for (PrintObject* object : m_objects) {
+        // object->set_id(object_id); // 将在后面统一设置
         for (PrintInstance& inst : object->instances()) {
-            // inst.unique_id = unique_id++;
-            // inst.id        = inst_id++;
             auto bbox      = inst.get_bounding_box();
             auto center    = this->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
             m_object_max_map.try_emplace(object_id, bbox.max);
+            m_object_min_map.try_emplace(object_id, bbox.min); // 添加最小值映射
             auto a = bbox.max.x();
             auto b = bbox.max.y();
             BOOST_LOG_TRIVIAL(warning)
-            << boost::format("bbox.max: (%.3f, %.3f) ,object_id: %d")
-               % bbox.max.x() % bbox.max.y() % object_id;
+            << boost::format("ALL_OBJECTS bbox.max: (%.3f, %.3f) bbox.min: (%.3f, %.3f) ,object_id: %d")
+               % bbox.max.x() % bbox.max.y() % bbox.min.x() % bbox.min.y() % object_id;
             BOOST_LOG_TRIVIAL(warning)
-            << boost::format("Center point in print space: (%.3f, %.3f) ,object_id: %d")
+            << boost::format("ALL_OBJECTS Center point in print space: (%.3f, %.3f) ,object_id: %d")
                % center.x() % center.y() % object_id;
             // auto inst_name = get_instance_name(object, inst);
             Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
             m_bottom_center_map.try_emplace(object_id, bottom_layer_point);
             // m_processor.setResultBottomCenter(bottom_layer_point);
+            break; // 只处理第一个实例
         }
         object_id++;
     }
 
-    double first_coordinate_y = 0.0;
-    double object_y_distance = 0.0;
-    double first_center_y = 0.0;
-    double object_y_distance_center = 0.0;
-    // for (size_t object_id = 0; object_id < need_slicing_objects.size(); ++object_id) {
-    size_t object_id_ = 0;
-
-for (PrintObject* object : need_slicing_objects) {
-
-        // size_t object_id = obj.get_id();
-        if (m_object_max_map.find(object_id_) != m_object_max_map.end()) {
-            if(object_id_ == 0)
-                first_coordinate_y = m_object_max_map[object_id_].y();
-            else
-                object_y_distance = m_object_max_map[object_id_].y() - first_coordinate_y;//平移矩阵的z值
-        // BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("coordinate_y = (%.3f)") % coordinate_y;
-
-        }
-        if (m_bottom_center_map.find(object_id_) != m_bottom_center_map.end()) {
-            if(object_id_ == 0)
-                first_center_y = m_bottom_center_map[object_id_].y();
-            else
-                object_y_distance_center = m_bottom_center_map[object_id_].y() - first_center_y;//平移矩阵的y值
-        // BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("coordinate_y = (%.3f)") % coordinate_y;
-
-        }
-        if(object_id_ > 0) {
-            Vec3d t(0, -std::abs(object_y_distance_center), std::abs(object_y_distance));
-            // need_slicing_objects[object_id_]->set_translation(t);
-            if (need_slicing_objects.find(object) != need_slicing_objects.end()) {
-                // object->set_translation(t);
-                BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("object_id = %.3f, translation = (%.3f, %.3f, %.3f)") % object_id_ % t[0] % t[1] % t[2];
+    // 新逻辑：找到边界盒y值最小的模型作为基准 - 需要对所有对象计算偏移量
+    // 首先为所有对象设置ID（包括不需要重新切片的）
+    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << " Starting y-offset calculation for all objects";
+    size_t all_object_id = 0;
+    for (PrintObject* object : m_objects) {
+        object->set_id(all_object_id++);
+    }
+    
+    double min_y_boundary = std::numeric_limits<double>::max();
+    size_t reference_object_id = 0; // 基准对象的ID
+    double reference_max_y = 0.0; // 基准对象的最大y值
+    double reference_center_y = 0.0; // 基准对象的中心y值
+    
+    // 第一步：在所有对象中找到具有最小y边界的对象
+    for (size_t obj_id = 0; obj_id < m_objects.size(); ++obj_id) {
+        if (m_object_min_map.find(obj_id) != m_object_min_map.end()) {
+            double current_min_y = m_object_min_map[obj_id].y();
+            BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" all_object_id=%d, min_y=%.3f") % obj_id % current_min_y;
+            
+            if (current_min_y < min_y_boundary) {
+                min_y_boundary = current_min_y;
+                reference_object_id = obj_id;
             }
-
         }
-        object_id_++;
+    }
+    
+    // 获取基准对象的相关坐标
+    if (m_object_max_map.find(reference_object_id) != m_object_max_map.end()) {
+        reference_max_y = m_object_max_map[reference_object_id].y();
+    }
+    if (m_bottom_center_map.find(reference_object_id) != m_bottom_center_map.end()) {
+        reference_center_y = m_bottom_center_map[reference_object_id].y();
+    }
+    
+    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" Reference object_id=%d (min_y object), min_y=%.3f, max_y=%.3f, center_y=%.3f") 
+                             % reference_object_id % min_y_boundary % reference_max_y % reference_center_y;
+
+    // 第二步：计算所有对象的y偏移量
+    for (size_t obj_id = 0; obj_id < m_objects.size(); ++obj_id) {
+        if (obj_id == reference_object_id) {
+            // 基准对象不需要偏移
+            m_object_y_offsets[obj_id] = 0.0;
+            BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" all_object_id=%d is reference object (min_y), y_offset=0.0 - z and y position unchanged") % obj_id;
+        } else {
+            // 计算其他对象的偏移量
+            double object_y_offset = 0.0;
+            
+            if (m_object_min_map.find(obj_id) != m_object_min_map.end()) {
+                // 将当前对象的最小y值对齐到基准对象（y值最小的对象）的最小y值
+                double current_min_y = m_object_min_map[obj_id].y();
+                object_y_offset = min_y_boundary - current_min_y;
+            }
+            
+            m_object_y_offsets[obj_id] = object_y_offset;
+            BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" all_object_id=%d, y_offset=%.3f (will be applied in GCode generation)") % obj_id % object_y_offset;
+        }
     }
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": total object counts %1% in current print, need to slice %2%")%m_objects.size()%need_slicing_objects.size();
