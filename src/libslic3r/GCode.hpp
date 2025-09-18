@@ -300,10 +300,11 @@ public:
     // public, so that it could be accessed by free helper functions from GCode.cpp
     struct LayerToPrint
     {
-        LayerToPrint() : object_layer(nullptr), support_layer(nullptr), original_object(nullptr) {}
+        LayerToPrint() : object_layer(nullptr), support_layer(nullptr), original_object(nullptr), original_print_z(0.0) {}
         const Layer* 		object_layer;
         const SupportLayer* support_layer;
         const PrintObject*  original_object; //BBS: used for shared object logic
+        coordf_t            original_print_z;  // 保存用于LayerTools查找的原始print_z值
         const Layer* 		layer()   const
         {
             if (object_layer != nullptr)
