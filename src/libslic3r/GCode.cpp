@@ -1140,58 +1140,64 @@ void GCode::PlaceholderParserIntegration::validate_output_vector_variables()
     }
 }
 
-// PrintObjectProxy - A minimal PrintObject subclass for deep copying
-class GCode::PrintObjectProxy {
-private:
-    // Store copies of essential data from original PrintObject
-    size_t m_proxy_id;
-    Vec3crd m_proxy_size;
-    PrintObjectConfig m_proxy_config;
-    Transform3d m_proxy_trafo;
-    Point m_proxy_center_offset;
-    std::vector<PrintInstance> m_proxy_instances;
-    Print* m_proxy_print;
-    ModelObject* m_proxy_model_object;
-    double m_proxy_max_z;
-    
-public:
-    PrintObjectProxy(const PrintObject* original) :
-        m_proxy_id(original->get_id()),
-        m_proxy_size(original->size()),
-        m_proxy_config(original->config()),
-        m_proxy_trafo(original->trafo()),
-        m_proxy_center_offset(original->center_offset()),
-        m_proxy_instances(original->instances().begin(), original->instances().end()),
-        m_proxy_print(const_cast<Print*>(original->print())),
-        m_proxy_model_object(const_cast<ModelObject*>(original->model_object())),
-        m_proxy_max_z(original->max_z())
-    {
+// PrintObjectProxy implementation
+GCode::PrintObjectProxy::PrintObjectProxy(const PrintObject* original) : m_original(original) {
+    if (!original) {
+        throw std::invalid_argument("PrintObjectProxy: original cannot be null");
     }
-    
-    // Provide essential PrintObject interface
-    size_t get_id() const { return m_proxy_id; }
-    const Vec3crd& size() const { return m_proxy_size; }
-    const PrintObjectConfig& config() const { return m_proxy_config; }
-    const Transform3d& trafo() const { return m_proxy_trafo; }
-    const Point& center_offset() const { return m_proxy_center_offset; }
-    const std::vector<PrintInstance>& instances() const { return m_proxy_instances; }
-    Print* print() const { return m_proxy_print; }
-    ModelObject* model_object() const { return m_proxy_model_object; }
-    double max_z() const { return m_proxy_max_z; }
-    coord_t height() const { return m_proxy_size.z(); }
-    BoundingBox bounding_box() const { 
-        return BoundingBox(Point(-m_proxy_size.x()/2, -m_proxy_size.y()/2), Point(m_proxy_size.x()/2, m_proxy_size.y()/2)); 
-    }
-    
-    // Methods that shouldn't be called on proxy
-    LayerPtrs& layers() { throw std::runtime_error("layers() not supported on PrintObjectProxy"); }
-    SupportLayerPtrs& support_layers() { throw std::runtime_error("support_layers() not supported on PrintObjectProxy"); }
-    ConstLayerPtrsAdaptor layers() const { throw std::runtime_error("layers() not supported on PrintObjectProxy"); }
-    ConstSupportLayerPtrsAdaptor support_layers() const { throw std::runtime_error("support_layers() not supported on PrintObjectProxy"); }
-    
-    // Safe cast to PrintObject* - this works because we implement the same interface
-    PrintObject* as_print_object() { return reinterpret_cast<PrintObject*>(this); }
-};
+}
+
+size_t GCode::PrintObjectProxy::get_id() const {
+    return m_original->get_id();
+}
+
+const Vec3crd& GCode::PrintObjectProxy::size() const {
+    return m_original->size();
+}
+
+const PrintObjectConfig& GCode::PrintObjectProxy::config() const {
+    return m_original->config();
+}
+
+const Transform3d& GCode::PrintObjectProxy::trafo() const {
+    return m_original->trafo();
+}
+
+const Point& GCode::PrintObjectProxy::center_offset() const {
+    return m_original->center_offset();
+}
+
+const std::vector<PrintInstance>& GCode::PrintObjectProxy::instances() const {
+    return m_original->instances();
+}
+
+Print* GCode::PrintObjectProxy::print() const {
+    return const_cast<Print*>(m_original->print());
+}
+
+ModelObject* GCode::PrintObjectProxy::model_object() const {
+    return const_cast<ModelObject*>(m_original->model_object());
+}
+
+double GCode::PrintObjectProxy::max_z() const {
+    return m_original->max_z();
+}
+
+coord_t GCode::PrintObjectProxy::height() const {
+    return m_original->height();
+}
+
+BoundingBox GCode::PrintObjectProxy::bounding_box() const {
+    return m_original->bounding_box();
+}
+
+const PrintObject* GCode::PrintObjectProxy::get_original() const {
+    return m_original;
+}
+
+PrintObject* GCode::PrintObjectProxy::as_print_object() const {
+    return const_cast<PrintObject*>(m_original);
+}
 
 // Deep copy function for LayerRegion
 std::unique_ptr<LayerRegion, GCode::LayerRegionDeleter> GCode::deep_copy_layer_region(const LayerRegion* original, Layer* new_layer) {
@@ -1218,7 +1224,7 @@ std::unique_ptr<LayerRegion, GCode::LayerRegionDeleter> GCode::deep_copy_layer_r
 std::unique_ptr<Layer, GCode::LayerDeleter> GCode::deep_copy_layer(const Layer* original, PrintObjectProxy* proxy_object) {
     if (!original) return nullptr;
     
-    // Create new Layer with proxy PrintObject - now safe!
+    // Create new Layer with original PrintObject - safe through proper proxy
     auto new_layer = std::unique_ptr<Layer, LayerDeleter>(
         new Layer(original->id(), proxy_object->as_print_object(), 
                  original->height, original->print_z, original->slice_z)
@@ -1301,36 +1307,56 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
     std::vector<GCode::LayerToPrint> layers_to_print;
     layers_to_print.reserve(object.layers().size() + object.support_layers().size());
 
-    // Create deep copies with modified print_z if needed
-    std::unique_ptr<PrintObjectProxy> proxy_object;
-    std::vector<std::unique_ptr<Layer, GCode::LayerDeleter>> temp_object_layers;
-    std::vector<std::unique_ptr<SupportLayer, GCode::SupportLayerDeleter>> temp_support_layers;
+    // Store references to the layers we'll use (original or deep copied)
+    std::vector<const Layer*> object_layers_to_use;
+    std::vector<const SupportLayer*> support_layers_to_use;
     
     if (y_distance != 0.0) {
-        // Create PrintObject proxy for deep copied layers
-        proxy_object = std::make_unique<PrintObjectProxy>(&object);
+        // Create PrintObject proxy for deep copied layers and store in member variable
+        auto proxy_object = std::make_unique<PrintObjectProxy>(&object);
+        PrintObjectProxy* proxy_ptr = proxy_object.get();
+        m_temp_proxy_objects.push_back(std::move(proxy_object));
         
-        // Create deep copies with modified print_z
-        temp_object_layers.reserve(object.layers().size());
+        // Create deep copies with modified print_z and store in member variables
+        size_t start_obj_idx = m_temp_object_layers.size();
+        m_temp_object_layers.reserve(m_temp_object_layers.size() + object.layers().size());
+        object_layers_to_use.reserve(object.layers().size());
+        
         for (const Layer* original_layer : object.layers()) {
             if (original_layer) {
-                auto temp_layer = GCode::deep_copy_layer(original_layer, proxy_object.get());
+                auto temp_layer = GCode::deep_copy_layer(original_layer, proxy_ptr);
                 temp_layer->print_z += y_distance;
-                temp_object_layers.push_back(std::move(temp_layer));
+                object_layers_to_use.push_back(temp_layer.get());
+                m_temp_object_layers.push_back(std::move(temp_layer));
             } else {
-                temp_object_layers.push_back(nullptr);
+                object_layers_to_use.push_back(nullptr);
             }
         }
         
-        temp_support_layers.reserve(object.support_layers().size());
+        size_t start_support_idx = m_temp_support_layers.size();
+        m_temp_support_layers.reserve(m_temp_support_layers.size() + object.support_layers().size());
+        support_layers_to_use.reserve(object.support_layers().size());
+        
         for (const SupportLayer* original_layer : object.support_layers()) {
             if (original_layer) {
-                auto temp_layer = GCode::deep_copy_support_layer(original_layer, proxy_object.get());
+                auto temp_layer = GCode::deep_copy_support_layer(original_layer, proxy_ptr);
                 temp_layer->print_z += y_distance;
-                temp_support_layers.push_back(std::move(temp_layer));
+                support_layers_to_use.push_back(temp_layer.get());
+                m_temp_support_layers.push_back(std::move(temp_layer));
             } else {
-                temp_support_layers.push_back(nullptr);
+                support_layers_to_use.push_back(nullptr);
             }
+        }
+    } else {
+        // Use original layers
+        object_layers_to_use.reserve(object.layers().size());
+        for (const Layer* layer : object.layers()) {
+            object_layers_to_use.push_back(layer);
+        }
+        
+        support_layers_to_use.reserve(object.support_layers().size());
+        for (const SupportLayer* layer : object.support_layers()) {
+            support_layers_to_use.push_back(layer);
         }
     }
 
@@ -1357,70 +1383,22 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
     size_t idx_support_layer = 0;
     const LayerToPrint* last_extrusion_layer = nullptr;
     // Choose which layers to use: temporary modified ones or original ones
-    // const auto& object_layers_to_use = (y_distance != 0.0) ? 
-    //     [&temp_object_layers](size_t idx) -> const Layer* { return temp_object_layers[idx].get(); } :
-    //     [&object](size_t idx) -> const Layer* { return object.layers()[idx]; };
-    // const auto& support_layers_to_use = (y_distance != 0.0) ?
-    //     [&temp_support_layers](size_t idx) -> const SupportLayer* { return temp_support_layers[idx].get(); } :
-    //     [&object](size_t idx) -> const SupportLayer* { return object.support_layers()[idx]; };
-//     std::function<const Layer*(size_t)> object_layers_to_use =
-//     (y_distance != 0.0)
-//         ? [&temp_object_layers](size_t idx) -> const Layer* { return temp_object_layers[idx].get(); }
-//         : [&object](size_t idx) -> const Layer* { return object.layers()[idx]; };
-
-// std::function<const SupportLayer*(size_t)> support_layers_to_use =
-//     (y_distance != 0.0)
-//         ? [&temp_support_layers](size_t idx) -> const SupportLayer* { return temp_support_layers[idx].get(); }
-//         : [&object](size_t idx) -> const SupportLayer* { return object.support_layers()[idx]; };
-
-    // std::function<const Layer*(size_t)> selector =
-    // (y_distance != 0.0)
-    //     ? [&temp_object_layers](size_t idx) { return temp_object_layers[idx].get(); }
-    //     : [&object](size_t idx) { return object.layers()[idx]; };
-    // std::function<const SupportLayer*(size_t)> support_selector =
-    // (y_distance != 0.0)
-    //     ? [&temp_support_layers](size_t idx) { return temp_support_layers[idx].get(); }
-    //     : [&object](size_t idx) { return object.support_layers()[idx]; };
-
-// Use deep copies if y_distance != 0, otherwise use original layers
-std::function<const Layer*(size_t)> object_layers_to_use;
-if (y_distance != 0.0) {
-    object_layers_to_use = [&temp_object_layers](size_t idx) -> const Layer* {
-        return temp_object_layers[idx].get();
-    };
-} else {
-    object_layers_to_use = [&object](size_t idx) -> const Layer* {
-        return object.layers()[idx];
-    };
-}
-
-std::function<const SupportLayer*(size_t)> support_layers_to_use;
-if (y_distance != 0.0) {
-    support_layers_to_use = [&temp_support_layers](size_t idx) -> const SupportLayer* {
-        return temp_support_layers[idx].get();
-    };
-} else {
-    support_layers_to_use = [&object](size_t idx) -> const SupportLayer* {
-        return object.support_layers()[idx];
-    };
-}
-
-    size_t object_layers_size = object.layers().size();
-    size_t support_layers_size = object.support_layers().size();
+    size_t object_layers_size = object_layers_to_use.size();
+    size_t support_layers_size = support_layers_to_use.size();
     
     while (idx_object_layer < object_layers_size || idx_support_layer < support_layers_size) {
         LayerToPrint layer_to_print;
         double print_z_min = std::numeric_limits<double>::max();
         
         if (idx_object_layer < object_layers_size) {
-            layer_to_print.object_layer = object_layers_to_use(idx_object_layer++);
+            layer_to_print.object_layer = object_layers_to_use[idx_object_layer++];
             if (layer_to_print.object_layer) {
             print_z_min = std::min(print_z_min, layer_to_print.object_layer->print_z);
             }
         }
 
         if (idx_support_layer < support_layers_size) {
-            layer_to_print.support_layer = support_layers_to_use(idx_support_layer++);
+            layer_to_print.support_layer = support_layers_to_use[idx_support_layer++];
             if (layer_to_print.support_layer) {
             print_z_min = std::min(print_z_min, layer_to_print.support_layer->print_z);
             }
@@ -2136,6 +2114,9 @@ static BambuBedType to_bambu_bed_type(BedType type)
 
 void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGeneratorCallback thumbnail_cb)
 {
+    // Clear any temporary objects from previous G-code generation
+    clear_temp_objects();
+    
     is_belt_printer = print.is_Belt_printer();
     BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("is_belt_printer = (%.3f)") % is_belt_printer;
     PROFILE_FUNC();

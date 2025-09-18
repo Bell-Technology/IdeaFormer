@@ -177,13 +177,42 @@ public:
         void operator()(LayerRegion* ptr) const { delete ptr; }
     };
 
-    // PrintObjectProxy that can be safely cast to PrintObject*
-    class PrintObjectProxy;
+    // PrintObjectProxy - A safe proxy that stores original PrintObject pointer
+    class PrintObjectProxy {
+    private:
+        const PrintObject* m_original;  // Store pointer to original object
+        
+    public:
+        PrintObjectProxy(const PrintObject* original);
+        ~PrintObjectProxy() = default;
+        
+        // Delegate all methods to the original object
+        size_t get_id() const;
+        const Vec3crd& size() const;
+        const PrintObjectConfig& config() const;
+        const Transform3d& trafo() const;
+        const Point& center_offset() const;
+        const std::vector<PrintInstance>& instances() const;
+        Print* print() const;
+        ModelObject* model_object() const;
+        double max_z() const;
+        coord_t height() const;
+        BoundingBox bounding_box() const;
+        
+        // Safe access to original object
+        const PrintObject* get_original() const;
+        PrintObject* as_print_object() const;
+    };
 
     // Deep copy functions for Layer and SupportLayer
     static std::unique_ptr<LayerRegion, LayerRegionDeleter> deep_copy_layer_region(const LayerRegion* original, Layer* new_layer);
     static std::unique_ptr<Layer, LayerDeleter> deep_copy_layer(const Layer* original, PrintObjectProxy* proxy_object);
     static std::unique_ptr<SupportLayer, SupportLayerDeleter> deep_copy_support_layer(const SupportLayer* original, PrintObjectProxy* proxy_object);
+
+    // Temporary objects management for layer deep copying
+    std::vector<std::unique_ptr<PrintObjectProxy>> m_temp_proxy_objects;
+    std::vector<std::unique_ptr<Layer, LayerDeleter>> m_temp_object_layers;
+    std::vector<std::unique_ptr<SupportLayer, SupportLayerDeleter>> m_temp_support_layers;
 
 public:
     GCode() :
@@ -217,6 +246,13 @@ public:
     // throws std::runtime_exception on error,
     // throws CanceledException through print->throw_if_canceled().
     void            do_export(Print* print, const char* path, GCodeProcessorResult* result = nullptr, ThumbnailsGeneratorCallback thumbnail_cb = nullptr);
+    
+    // Clear temporary objects for new G-code generation
+    void            clear_temp_objects() {
+        m_temp_proxy_objects.clear();
+        m_temp_object_layers.clear();
+        m_temp_support_layers.clear();
+    }
 
     //BBS: set offset for gcode writer
     void set_gcode_offset(double x, double y) { m_writer.set_xy_offset(x, y); m_processor.set_xy_offset(x, y);}
@@ -338,8 +374,8 @@ private:
     };
     void            _do_export(Print &print, GCodeOutputStream &file, ThumbnailsGeneratorCallback thumbnail_cb);
 
-    static std::vector<LayerToPrint>                  		                   collect_layers_to_print(const PrintObject &object, const double& y_distance);
-    static std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> collect_layers_to_print(const Print &print);
+    std::vector<LayerToPrint>                  		                   collect_layers_to_print(const PrintObject &object, const double& y_distance);
+    std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> collect_layers_to_print(const Print &print);
 
     std::string generate_skirt(const Print &print,
         const ExtrusionEntityCollection &skirt,
