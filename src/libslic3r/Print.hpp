@@ -1044,6 +1044,7 @@ private:
     std::map<size_t, Slic3r::Vec3d> m_object_min_map; // 添加最小边界盒映射
     std::map<size_t, Slic3r::Vec3f> m_bottom_center_map;
     std::map<size_t, double> m_object_y_offsets; // 存储每个对象的y偏移量
+    std::map<size_t, double> m_object_z_offsets; // 存储每个对象的z偏移量（基于y边界距离）
 
 
     // Ordered collections of extrusion paths to build skirt loops and brim.

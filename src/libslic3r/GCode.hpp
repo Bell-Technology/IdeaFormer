@@ -181,6 +181,7 @@ public:
     class PrintObjectProxy {
     private:
         const PrintObject* m_original;  // Store pointer to original object
+        uintptr_t m_object_address;     // Store object address for debugging copied objects
         
     public:
         PrintObjectProxy(const PrintObject* original);
@@ -374,7 +375,7 @@ private:
     };
     void            _do_export(Print &print, GCodeOutputStream &file, ThumbnailsGeneratorCallback thumbnail_cb);
 
-    std::vector<LayerToPrint>                  		                   collect_layers_to_print(const PrintObject &object, const double& y_distance);
+    std::vector<LayerToPrint>                  		                   collect_layers_to_print(const PrintObject &object, const double& y_distance, const double& z_distance = 0.0);
     std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> collect_layers_to_print(const Print &print);
 
     std::string generate_skirt(const Print &print,

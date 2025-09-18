@@ -2054,26 +2054,16 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
     BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" Reference object_id=%d (min_y object), min_y=%.3f, max_y=%.3f, center_y=%.3f") 
                              % reference_object_id % min_y_boundary % reference_max_y % reference_center_y;
 
-    // 第二步：计算所有对象的y偏移量
+    // Y偏移计算已移至GCode中进行动态计算（每次切片时重新评估）
+    // 这里只需要初始化空的y_offsets映射，真正的计算在GCode::init_z_offset_system中进行
+    BOOST_LOG_TRIVIAL(warning) << "🔄 Y-offset calculation delegated to GCode::init_z_offset_system for DYNAMIC reference selection";
+    
+    // 初始化空的y_offsets映射（将被GCode中的动态计算覆盖）
     for (size_t obj_id = 0; obj_id < m_objects.size(); ++obj_id) {
-        if (obj_id == reference_object_id) {
-            // 基准对象不需要偏移
-            m_object_y_offsets[obj_id] = 0.0;
-            BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" all_object_id=%d is reference object (min_y), y_offset=0.0 - z and y position unchanged") % obj_id;
-        } else {
-            // 计算其他对象的偏移量
-            double object_y_offset = 0.0;
-            
-            if (m_object_min_map.find(obj_id) != m_object_min_map.end()) {
-                // 将当前对象的最小y值对齐到基准对象（y值最小的对象）的最小y值
-                double current_min_y = m_object_min_map[obj_id].y();
-                object_y_offset = min_y_boundary - current_min_y;
-            }
-            
-            m_object_y_offsets[obj_id] = object_y_offset;
-            BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" all_object_id=%d, y_offset=%.3f (will be applied in GCode generation)") % obj_id % object_y_offset;
-        }
+        m_object_y_offsets[obj_id] = 0.0;  // 临时值，将被动态更新
     }
+    
+    BOOST_LOG_TRIVIAL(warning) << "📋 Initialized " << m_object_y_offsets.size() << " y_offset entries (will be dynamically updated during GCode generation)";
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": total object counts %1% in current print, need to slice %2%")%m_objects.size()%need_slicing_objects.size();
     BOOST_LOG_TRIVIAL(info) << "Starting the slicing process." << log_memory_info();
