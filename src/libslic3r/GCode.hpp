@@ -339,7 +339,6 @@ public:
     };
 
 private:
-    // Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
     bool is_belt_printer {false};
     using InstanceMap = std::map<size_t, Slic3r::Vec3d>;
     using CenterMap = std::map<size_t, Slic3r::Vec2d>;
@@ -714,8 +713,6 @@ private:
     Print* m_curr_print = nullptr;
     unsigned int m_toolchange_count;
     coordf_t m_nominal_z;
-    
-    // 用于跟踪当前处理的对象ID，以便在set_origin中应用y偏移（已在551行定义）
     bool m_need_change_layer_lift_z = false;
     int m_start_gcode_filament = -1;
 

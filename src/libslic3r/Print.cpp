@@ -1994,7 +1994,6 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
     // 为所有对象（不仅仅是need_slicing_objects）收集边界盒信息
     size_t object_id = 0;
     for (PrintObject* object : m_objects) {
-        // object->set_id(object_id); // 将在后面统一设置
         for (PrintInstance& inst : object->instances()) {
             auto bbox      = inst.get_bounding_box();
             auto center    = this->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
@@ -2008,10 +2007,8 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
             BOOST_LOG_TRIVIAL(warning)
             << boost::format("ALL_OBJECTS Center point in print space: (%.3f, %.3f) ,object_id: %d")
                % center.x() % center.y() % object_id;
-            // auto inst_name = get_instance_name(object, inst);
             Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
             m_bottom_center_map.try_emplace(object_id, bottom_layer_point);
-            // m_processor.setResultBottomCenter(bottom_layer_point);
             break; // 只处理第一个实例
         }
         object_id++;

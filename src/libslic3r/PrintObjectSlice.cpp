@@ -174,10 +174,7 @@ static std::vector<VolumeSlices> slice_volumes_inner(
                 // need the same belt printer transformation to work together correctly
                 Transform3d belt_trafo = BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
                     gantry_angle, model_volume, object_trafo);
-                    // Transform3d translation(Eigen::Translation3d(0, 50, 40));
-                Transform3d m = translation_trafo * belt_trafo;
-                params.trafo = m;
-                // params.trafo = belt_trafo;
+                params.trafo = belt_trafo;
                 
                 BOOST_LOG_TRIVIAL(debug) << "Applied belt printer transformation to " 
                                        << (model_volume->is_model_part() ? "model part" : 

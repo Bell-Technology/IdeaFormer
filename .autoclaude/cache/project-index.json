@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "createdAt": "2025-09-19T00:32:10.083Z",
-  "lastUpdated": "2025-09-19T05:01:16.400Z",
+  "lastUpdated": "2025-09-19T05:22:13.681Z",
   "workspaceRoot": "d:\\htools\\orca\\8_04\\IdeaFormer",
   "files": [
     [
@@ -9,9 +9,9 @@
       {
         "path": "d:\\htools\\orca\\8_04\\IdeaFormer\\.autoclaude\\CLAUDE_CONTEXT.md",
         "relativePath": ".autoclaude\\CLAUDE_CONTEXT.md",
-        "size": 13271,
-        "lastModified": "2025-09-19T04:57:07.358Z",
-        "hash": "b8c4498c326fb9c064c551d75b3cb819",
+        "size": 13588,
+        "lastModified": "2025-09-19T05:18:30.057Z",
+        "hash": "b6c6ff2083504738b8a6de70540e43b6",
         "language": "markdown"
       }
     ],
@@ -1120423,9 +1120423,9 @@
       {
         "path": "d:\\htools\\orca\\8_04\\IdeaFormer\\src\\libslic3r\\GCode\\GCodeProcessor.cpp",
         "relativePath": "src\\libslic3r\\GCode\\GCodeProcessor.cpp",
-        "size": 229271,
-        "lastModified": "2025-09-19T03:20:36.168Z",
-        "hash": "602618da8c9fbcda88c5d1bbf197e096",
+        "size": 227583,
+        "lastModified": "2025-09-19T05:21:29.119Z",
+        "hash": "d21cdc04d12a286876b5589bbcbef3ef",
         "language": "cpp",
         "symbols": [
           {
@@ -1120662,7 +1120662,7 @@
                 "character": 0
               },
               {
-                "line": 5195,
+                "line": 5162,
                 "character": 1
               }
             ],
@@ -1121726,7 +1121726,7 @@
                     "character": 0
                   },
                   {
-                    "line": 3053,
+                    "line": 3024,
                     "character": 1
                   }
                 ],
@@ -1121737,11 +1121737,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3056,
+                    "line": 3027,
                     "character": 0
                   },
                   {
-                    "line": 3487,
+                    "line": 3458,
                     "character": 1
                   }
                 ],
@@ -1121752,11 +1121752,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3490,
+                    "line": 3461,
                     "character": 0
                   },
                   {
-                    "line": 3498,
+                    "line": 3469,
                     "character": 1
                   }
                 ],
@@ -1121767,11 +1121767,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3501,
+                    "line": 3472,
                     "character": 0
                   },
                   {
-                    "line": 3507,
+                    "line": 3478,
                     "character": 1
                   }
                 ],
@@ -1121782,11 +1121782,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3509,
+                    "line": 3480,
                     "character": 0
                   },
                   {
-                    "line": 3515,
+                    "line": 3486,
                     "character": 1
                   }
                 ],
@@ -1121797,11 +1121797,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3517,
+                    "line": 3488,
                     "character": 0
                   },
                   {
-                    "line": 3523,
+                    "line": 3494,
                     "character": 1
                   }
                 ],
@@ -1121812,11 +1121812,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3525,
+                    "line": 3496,
                     "character": 0
                   },
                   {
-                    "line": 3528,
+                    "line": 3499,
                     "character": 1
                   }
                 ],
@@ -1121827,11 +1121827,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3530,
+                    "line": 3501,
                     "character": 0
                   },
                   {
-                    "line": 3533,
+                    "line": 3504,
                     "character": 1
                   }
                 ],
@@ -1121842,11 +1121842,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3535,
+                    "line": 3506,
                     "character": 0
                   },
                   {
-                    "line": 3539,
+                    "line": 3510,
                     "character": 1
                   }
                 ],
@@ -1121857,11 +1121857,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3541,
+                    "line": 3512,
                     "character": 0
                   },
                   {
-                    "line": 3545,
+                    "line": 3516,
                     "character": 1
                   }
                 ],
@@ -1121872,11 +1121872,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3547,
+                    "line": 3518,
                     "character": 0
                   },
                   {
-                    "line": 3571,
+                    "line": 3542,
                     "character": 1
                   }
                 ],
@@ -1121887,11 +1121887,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3573,
+                    "line": 3544,
                     "character": 0
                   },
                   {
-                    "line": 3576,
+                    "line": 3547,
                     "character": 1
                   }
                 ],
@@ -1121902,11 +1121902,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3578,
+                    "line": 3549,
                     "character": 0
                   },
                   {
-                    "line": 3581,
+                    "line": 3552,
                     "character": 1
                   }
                 ],
@@ -1121917,11 +1121917,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3583,
+                    "line": 3554,
                     "character": 0
                   },
                   {
-                    "line": 3619,
+                    "line": 3590,
                     "character": 1
                   }
                 ],
@@ -1121932,11 +1121932,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3621,
+                    "line": 3592,
                     "character": 0
                   },
                   {
-                    "line": 3624,
+                    "line": 3595,
                     "character": 1
                   }
                 ],
@@ -1121947,11 +1121947,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3626,
+                    "line": 3597,
                     "character": 0
                   },
                   {
-                    "line": 3629,
+                    "line": 3600,
                     "character": 1
                   }
                 ],
@@ -1121962,11 +1121962,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3631,
+                    "line": 3602,
                     "character": 0
                   },
                   {
-                    "line": 3634,
+                    "line": 3605,
                     "character": 1
                   }
                 ],
@@ -1121977,11 +1121977,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3636,
+                    "line": 3607,
                     "character": 0
                   },
                   {
-                    "line": 3641,
+                    "line": 3612,
                     "character": 1
                   }
                 ],
@@ -1121992,11 +1121992,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3643,
+                    "line": 3614,
                     "character": 0
                   },
                   {
-                    "line": 3655,
+                    "line": 3626,
                     "character": 1
                   }
                 ],
@@ -1122007,11 +1122007,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3657,
+                    "line": 3628,
                     "character": 0
                   },
                   {
-                    "line": 3660,
+                    "line": 3631,
                     "character": 1
                   }
                 ],
@@ -1122022,11 +1122022,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3662,
+                    "line": 3633,
                     "character": 0
                   },
                   {
-                    "line": 3674,
+                    "line": 3645,
                     "character": 1
                   }
                 ],
@@ -1122037,11 +1122037,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3676,
+                    "line": 3647,
                     "character": 0
                   },
                   {
-                    "line": 3691,
+                    "line": 3662,
                     "character": 1
                   }
                 ],
@@ -1122052,11 +1122052,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3693,
+                    "line": 3664,
                     "character": 0
                   },
                   {
-                    "line": 3709,
+                    "line": 3680,
                     "character": 1
                   }
                 ],
@@ -1122067,11 +1122067,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3711,
+                    "line": 3682,
                     "character": 0
                   },
                   {
-                    "line": 3723,
+                    "line": 3694,
                     "character": 1
                   }
                 ],
@@ -1122082,11 +1122082,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3725,
+                    "line": 3696,
                     "character": 0
                   },
                   {
-                    "line": 3730,
+                    "line": 3701,
                     "character": 1
                   }
                 ],
@@ -1122097,11 +1122097,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3732,
+                    "line": 3703,
                     "character": 0
                   },
                   {
-                    "line": 3737,
+                    "line": 3708,
                     "character": 1
                   }
                 ],
@@ -1122112,11 +1122112,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3739,
+                    "line": 3710,
                     "character": 0
                   },
                   {
-                    "line": 3746,
+                    "line": 3717,
                     "character": 1
                   }
                 ],
@@ -1122127,11 +1122127,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3749,
+                    "line": 3720,
                     "character": 0
                   },
                   {
-                    "line": 3770,
+                    "line": 3741,
                     "character": 1
                   }
                 ],
@@ -1122142,11 +1122142,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3772,
+                    "line": 3743,
                     "character": 0
                   },
                   {
-                    "line": 3798,
+                    "line": 3769,
                     "character": 1
                   }
                 ],
@@ -1122157,11 +1122157,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3800,
+                    "line": 3771,
                     "character": 0
                   },
                   {
-                    "line": 3827,
+                    "line": 3798,
                     "character": 1
                   }
                 ],
@@ -1122172,11 +1122172,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3829,
+                    "line": 3800,
                     "character": 0
                   },
                   {
-                    "line": 3857,
+                    "line": 3828,
                     "character": 1
                   }
                 ],
@@ -1122187,11 +1122187,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3859,
+                    "line": 3830,
                     "character": 0
                   },
                   {
-                    "line": 3905,
+                    "line": 3876,
                     "character": 1
                   }
                 ],
@@ -1122202,11 +1122202,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3907,
+                    "line": 3878,
                     "character": 0
                   },
                   {
-                    "line": 3917,
+                    "line": 3888,
                     "character": 1
                   }
                 ],
@@ -1122217,11 +1122217,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3919,
+                    "line": 3890,
                     "character": 0
                   },
                   {
-                    "line": 3927,
+                    "line": 3898,
                     "character": 1
                   }
                 ],
@@ -1122232,11 +1122232,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3929,
+                    "line": 3900,
                     "character": 0
                   },
                   {
-                    "line": 3938,
+                    "line": 3909,
                     "character": 1
                   }
                 ],
@@ -1122247,11 +1122247,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3940,
+                    "line": 3911,
                     "character": 0
                   },
                   {
-                    "line": 3970,
+                    "line": 3941,
                     "character": 1
                   }
                 ],
@@ -1122262,11 +1122262,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3972,
+                    "line": 3943,
                     "character": 0
                   },
                   {
-                    "line": 3987,
+                    "line": 3958,
                     "character": 1
                   }
                 ],
@@ -1122277,11 +1122277,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 3989,
+                    "line": 3960,
                     "character": 0
                   },
                   {
-                    "line": 3998,
+                    "line": 3969,
                     "character": 1
                   }
                 ],
@@ -1122292,11 +1122292,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4000,
+                    "line": 3971,
                     "character": 0
                   },
                   {
-                    "line": 4003,
+                    "line": 3974,
                     "character": 1
                   }
                 ],
@@ -1122307,11 +1122307,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4005,
+                    "line": 3976,
                     "character": 0
                   },
                   {
-                    "line": 4052,
+                    "line": 4023,
                     "character": 1
                   }
                 ],
@@ -1122322,11 +1122322,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4063,
+                    "line": 4034,
                     "character": 0
                   },
                   {
-                    "line": 4802,
+                    "line": 4773,
                     "character": 1
                   }
                 ],
@@ -1122337,11 +1122337,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4846,
+                    "line": 4813,
                     "character": 0
                   },
                   {
-                    "line": 4911,
+                    "line": 4878,
                     "character": 1
                   }
                 ],
@@ -1122352,11 +1122352,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4913,
+                    "line": 4880,
                     "character": 0
                   },
                   {
-                    "line": 4917,
+                    "line": 4884,
                     "character": 1
                   }
                 ],
@@ -1122367,11 +1122367,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4919,
+                    "line": 4886,
                     "character": 0
                   },
                   {
-                    "line": 4925,
+                    "line": 4892,
                     "character": 1
                   }
                 ],
@@ -1122382,11 +1122382,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4927,
+                    "line": 4894,
                     "character": 0
                   },
                   {
-                    "line": 4933,
+                    "line": 4900,
                     "character": 1
                   }
                 ],
@@ -1122397,11 +1122397,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4935,
+                    "line": 4902,
                     "character": 0
                   },
                   {
-                    "line": 4945,
+                    "line": 4912,
                     "character": 1
                   }
                 ],
@@ -1122412,11 +1122412,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4947,
+                    "line": 4914,
                     "character": 0
                   },
                   {
-                    "line": 4957,
+                    "line": 4924,
                     "character": 1
                   }
                 ],
@@ -1122427,11 +1122427,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4959,
+                    "line": 4926,
                     "character": 0
                   },
                   {
-                    "line": 4969,
+                    "line": 4936,
                     "character": 1
                   }
                 ],
@@ -1122442,11 +1122442,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4971,
+                    "line": 4938,
                     "character": 0
                   },
                   {
-                    "line": 4976,
+                    "line": 4943,
                     "character": 1
                   }
                 ],
@@ -1122457,11 +1122457,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4978,
+                    "line": 4945,
                     "character": 0
                   },
                   {
-                    "line": 4982,
+                    "line": 4949,
                     "character": 1
                   }
                 ],
@@ -1122472,11 +1122472,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4984,
+                    "line": 4951,
                     "character": 0
                   },
                   {
-                    "line": 4992,
+                    "line": 4959,
                     "character": 1
                   }
                 ],
@@ -1122487,11 +1122487,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4994,
+                    "line": 4961,
                     "character": 0
                   },
                   {
-                    "line": 4998,
+                    "line": 4965,
                     "character": 1
                   }
                 ],
@@ -1122502,11 +1122502,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5000,
+                    "line": 4967,
                     "character": 0
                   },
                   {
-                    "line": 5008,
+                    "line": 4975,
                     "character": 1
                   }
                 ],
@@ -1122517,11 +1122517,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5010,
+                    "line": 4977,
                     "character": 0
                   },
                   {
-                    "line": 5014,
+                    "line": 4981,
                     "character": 1
                   }
                 ],
@@ -1122532,11 +1122532,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5016,
+                    "line": 4983,
                     "character": 0
                   },
                   {
-                    "line": 5024,
+                    "line": 4991,
                     "character": 1
                   }
                 ],
@@ -1122547,11 +1122547,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5026,
+                    "line": 4993,
                     "character": 0
                   },
                   {
-                    "line": 5030,
+                    "line": 4997,
                     "character": 1
                   }
                 ],
@@ -1122562,11 +1122562,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5032,
+                    "line": 4999,
                     "character": 0
                   },
                   {
-                    "line": 5036,
+                    "line": 5003,
                     "character": 1
                   }
                 ],
@@ -1122577,11 +1122577,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5039,
+                    "line": 5006,
                     "character": 0
                   },
                   {
-                    "line": 5045,
+                    "line": 5012,
                     "character": 1
                   }
                 ],
@@ -1122592,11 +1122592,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5047,
+                    "line": 5014,
                     "character": 0
                   },
                   {
-                    "line": 5064,
+                    "line": 5031,
                     "character": 1
                   }
                 ],
@@ -1122607,11 +1122607,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5066,
+                    "line": 5033,
                     "character": 0
                   },
                   {
-                    "line": 5078,
+                    "line": 5045,
                     "character": 1
                   }
                 ],
@@ -1122622,11 +1122622,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5080,
+                    "line": 5047,
                     "character": 0
                   },
                   {
-                    "line": 5085,
+                    "line": 5052,
                     "character": 1
                   }
                 ],
@@ -1122637,11 +1122637,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5087,
+                    "line": 5054,
                     "character": 0
                   },
                   {
-                    "line": 5112,
+                    "line": 5079,
                     "character": 1
                   }
                 ],
@@ -1122652,11 +1122652,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 5115,
+                    "line": 5082,
                     "character": 0
                   },
                   {
-                    "line": 5193,
+                    "line": 5160,
                     "character": 1
                   }
                 ],
@@ -1122937,11 +1122937,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4053,
+                    "line": 4024,
                     "character": 0
                   },
                   {
-                    "line": 4061,
+                    "line": 4032,
                     "character": 1
                   }
                 ],
@@ -1122952,11 +1122952,11 @@
                 "kind": 11,
                 "range": [
                   {
-                    "line": 4804,
+                    "line": 4775,
                     "character": 0
                   },
                   {
-                    "line": 4844,
+                    "line": 4811,
                     "character": 1
                   }
                 ],
@@ -1133127,9 +1133127,9 @@
       {
         "path": "d:\\htools\\orca\\8_04\\IdeaFormer\\src\\libslic3r\\GCode.hpp",
         "relativePath": "src\\libslic3r\\GCode.hpp",
-        "size": 37186,
-        "lastModified": "2025-09-19T01:39:26.543Z",
-        "hash": "08c9e7d18be8999bc1baa318b6a929bc"
+        "size": 37129,
+        "lastModified": "2025-09-19T05:22:07.918Z",
+        "hash": "654cb91be78c2d259b88f75b6e29eb87"
       }
     ],
     [
@@ -1464925,23 +1464925,12 @@
       }
     ],
     [
-      ".autoclaude\\cache\\project-index.json",
-      {
-        "path": "d:\\htools\\orca\\8_04\\IdeaFormer\\.autoclaude\\cache\\project-index.json",
-        "relativePath": ".autoclaude\\cache\\project-index.json",
-        "size": 44877248,
-        "lastModified": "2025-09-19T05:01:13.065Z",
-        "hash": "e77fcdd91e9bc229093af93e1dcffb8c",
-        "language": "json"
-      }
-    ],
-    [
       ".autoclaude\\tasks\\tasks.json",
       {
         "path": "d:\\htools\\orca\\8_04\\IdeaFormer\\.autoclaude\\tasks\\tasks.json",
         "relativePath": ".autoclaude\\tasks\\tasks.json",
         "size": 2,
-        "lastModified": "2025-09-19T05:01:16.253Z",
+        "lastModified": "2025-09-19T05:22:10.215Z",
         "hash": "d751713988987e9331980363e24189ce",
         "language": "json"
       }
@@ -1464951,9 +1464940,20 @@
       {
         "path": "d:\\htools\\orca\\8_04\\IdeaFormer\\.autoclaude\\tasks\\sessions.json",
         "relativePath": ".autoclaude\\tasks\\sessions.json",
-        "size": 206,
-        "lastModified": "2025-09-19T05:01:16.253Z",
-        "hash": "aa7584482a0d61f8672bb3ccaa1f5aa9",
+        "size": 410,
+        "lastModified": "2025-09-19T05:22:10.215Z",
+        "hash": "9b3147255e36d8c1e8345239073e3e21",
+        "language": "json"
+      }
+    ],
+    [
+      ".autoclaude\\cache\\project-index.json",
+      {
+        "path": "d:\\htools\\orca\\8_04\\IdeaFormer\\.autoclaude\\cache\\project-index.json",
+        "relativePath": ".autoclaude\\cache\\project-index.json",
+        "size": 44877251,
+        "lastModified": "2025-09-19T05:22:04.614Z",
+        "hash": "3d5d9dee2536763e322e2c2b83514f29",
         "language": "json"
       }
     ]
@@ -1464969,66 +1464969,66 @@
   },
   "codebaseStats": {
     "totalFiles": 13010,
-    "totalLines": 1207541,
+    "totalLines": 1207485,
     "filesByLanguage": [
       [
         "markdown",
-        144356
+        178968
       ],
       [
         "json",
-        12273858
+        15208583
       ],
       [
         "shellscript",
-        10380
+        13816
       ],
       [
         "perl",
-        1698
+        2104
       ],
       [
         "c",
-        149424
+        185152
       ],
       [
         "html",
-        35658
+        44184
       ],
       [
         "python",
-        6792
+        8416
       ],
       [
         "css",
-        139236
+        172528
       ],
       [
         "javascript",
-        556944
+        690112
       ],
       [
         "typescript",
-        146028
+        180944
       ],
       [
         "less",
-        88296
+        109408
       ],
       [
         "scss",
-        88296
+        109408
       ],
       [
         "cpp",
-        1798182
+        2228136
       ],
       [
         "xml",
-        3396
+        4208
       ]
     ],
-    "avgFileSize": 62760.67302075327,
+    "avgFileSize": 62760.57916986933,
     "largestFiles": [
       {
         "path": "d:\\htools\\orca\\8_04\\IdeaFormer\\deps\\DL_CACHE\\CGAL\\v5.4.zip",
@@ -1465061,9 +1465061,9 @@
       {
         "path": "d:\\htools\\orca\\8_04\\IdeaFormer\\.autoclaude\\cache\\project-index.json",
         "relativePath": ".autoclaude\\cache\\project-index.json",
-        "size": 44877248,
-        "lastModified": "2025-09-19T05:01:13.065Z",
-        "hash": "e77fcdd91e9bc229093af93e1dcffb8c",
+        "size": 44877251,
+        "lastModified": "2025-09-19T05:22:04.614Z",
+        "hash": "3d5d9dee2536763e322e2c2b83514f29",
         "language": "json"
       },
       {

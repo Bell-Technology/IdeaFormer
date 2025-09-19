@@ -955,7 +955,6 @@ void GCodeViewer::load(const GCodeProcessorResult& gcode_result, const Print& pr
 {
     // avoid processing if called with the same gcode_result
     m_gantry_angle = print.config().gantry_angle.value;
-    // is_belt_printer = false;
     is_belt_printer = BeltPrinterHelper::needs_belt_transformation(m_gantry_angle);
     setMarkerParam(is_belt_printer, m_gantry_angle);
     m_sequential_view.marker.resetModel();
@@ -2617,51 +2616,10 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
             }
         }
 
-        // Vec3f bbox_center((min_x + max_x) / 2.0f, (min_y + max_y) / 2.0f, target_z);
         Vec3d bbox_center((min_x + max_x) / 2.0, (min_y + max_y) / 2.0, target_z);
-
-
-        // // Step 1: 平移到原点（中心点为参考）
-        // Transform3d to_origin( Eigen::Translation3d(-bbox_center));
-
-        // // Step 2: 关于 XZ 平面镜像（Y 轴取反）
-        // Eigen::Matrix3d reflection;
-        // reflection << 
-        //     1,  0,  0,
-        //     0, -1,  0,
-        //     0,  0,  1;
-
-        // Transform3d mirror = Transform3d::Identity();
-        // mirror.linear() = reflection;
-
-        // // Step 3: 平移回原位置
-        // Transform3d back (Eigen::Translation3d(bbox_center));
-
-        // // 最终变换：先移到原点 → 镜像 → 移回
-        // Transform3d final = back * mirror * to_origin;
-
-        Transform3d to_origin = Transform3d::Identity();
-        to_origin.translate(-bbox_center);
-
-        Eigen::Matrix3d reflection;
-        reflection << 
-            1,  0,  0,
-            0, -1,  0,
-            0,  0,  1;
-
-        Transform3d mirror = Transform3d::Identity();
-        mirror.linear() = reflection;
-
-        Transform3d back = Transform3d::Identity();
-        back.translate(bbox_center);
-
-        Transform3d final = back * mirror * to_origin;
-        Vec3d model_position_cali = {0.0, 0.0, 0.0};
 
         for(const auto& model_position : gcode_result.m_bottom_layer_points)
         {
-            // Vec3f model_position = gcode_result.m_bottom_layer_points;
-            model_position_cali = model_position.cast<double>();
             double dx = 0; 
             double dy = model_position[1]-bbox_center[1];
             double dz = model_position[2]-bbox_center[2];
@@ -2681,43 +2639,8 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
             BOOST_LOG_TRIVIAL(warning) << boost::format("is_belt_printer = (%.3f)") % is_belt_printer;
 
             Transform3d translation(Eigen::Translation3d(dx, dy, dz));
-
-            // m_transform_matrix = transform;
-            // m_transform_matrix = final * transform;
-            m_transform_matrix = /* final *  */translation * transform;
+            m_transform_matrix = translation * transform;
         }
-
-        GCodeProcessorResult calibration_result ;
-        calibration_result= gcode_result;
-        // Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
-
-        for (size_t i = 0; i < m_moves_count; ++i) {
-            this->applyTransform_Vec3f(calibration_result.moves[i].position, m_transform_matrix);
-        }
-
-        float min_x_cali = std::numeric_limits<float>::max();
-        float max_x_cali = std::numeric_limits<float>::lowest();
-        float min_y_cali = std::numeric_limits<float>::max();
-        float max_y_cali = std::numeric_limits<float>::lowest();
-        
-        for (const auto& mv : calibration_result.moves) {
-            if ((mv.extrusion_role == ExtrusionRole::erExternalPerimeter||mv.extrusion_role == ExtrusionRole::erOverhangPerimeter ||mv.extrusion_role == ExtrusionRole::erPerimeter)&& mv.type == EMoveType::Extrude) {
-                min_x_cali = std::min(min_x_cali, mv.position[0]);
-                max_x_cali = std::max(max_x_cali, mv.position[0]);
-                min_y_cali = std::min(min_y_cali, mv.position[1]);
-                max_y_cali = std::max(max_y_cali, mv.position[1]);
-            }
-        }
-
-        
-        Vec3d calibration_bbox_center((min_x_cali + max_x_cali) / 2.0, (min_y_cali + max_y_cali) / 2.0, 0);
-        this->applyTransform_Vec3d(calibration_bbox_center, m_transform_matrix);
-
-        double ddy = model_position_cali[1]-calibration_bbox_center[1];
-        Transform3d translation_cali(Eigen::Translation3d(0, 0, ddy));
-        // Transform3d translation_cali(Eigen::Translation3d(0, ddy, 0));
-        // m_transform_matrix = m_transform_matrix.cast<double>() * translation_cali.cast<double>();
-
     }
 
     for (size_t i = 0; i < m_moves_count; ++i) {

@@ -190,7 +190,6 @@ class Print;
             std::string error_code;             // error code for studio
             std::vector<std::string> params;    // extra msg info
         };
-        // Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
         std::vector<Vec3f> m_bottom_layer_points = {};
         std::vector<size_t> m_bottom_layer_instance_ids = {}; // 对应每个bottom_layer_points的实例ID
 
