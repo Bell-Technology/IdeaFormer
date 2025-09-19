@@ -3015,9 +3015,8 @@ void GCodeProcessor::process_G1(const GCodeReader::GCodeLine& line, const std::o
                 m_result.spiral_vase_layers.back().first = std::max(m_result.spiral_vase_layers.back().first, current_z);
             }
         }
-        if (!m_result.moves.empty()){
+        if (!m_result.moves.empty())
             m_result.spiral_vase_layers.back().second.second = m_result.moves.size() - 1 - m_seams_count;
-        }
     }
 
     // store move

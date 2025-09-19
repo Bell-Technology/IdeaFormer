@@ -433,7 +433,6 @@ private:
         // BBS
         const bool                               prime_extruder = false);
 
-
     //BBS
     void check_placeholder_parser_failed();
 
