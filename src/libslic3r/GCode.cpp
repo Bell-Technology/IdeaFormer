@@ -2142,10 +2142,6 @@ void GCode::do_export(Print* print, const char* path, GCodeProcessorResult* resu
         throw;
     }
     file.close();
-    // m_processor.setResultBottomCenter(m_bottom_layer_points);
-    // const auto& pt = m_bottom_layer_points;
-    // BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(": bottom_layer_point = (%.3f, %.3f, %.3f)")
-    //     % pt.x() % pt.y() % pt.z();
     check_placeholder_parser_failed();
 
 #if ORCA_CHECK_GCODE_PLACEHOLDERS
@@ -8838,7 +8834,6 @@ std::string GCode::set_object_info(Print *print) {
                 auto inst_name = get_instance_name(object, inst);
                 Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
                 m_object_instance_center_map.try_emplace(inst.id, center);
-                // m_processor.setResultBottomCenter(bottom_layer_point, inst.unique_id); // 传递unique_id作为映射
                 if (gflavor == gcfKlipper) {
                     gcode << "EXCLUDE_OBJECT_DEFINE NAME=" << inst_name << " CENTER=" << center.x() << "," << center.y()
                           << " POLYGON=" << polygon_to_string(inst.get_convex_hull_2d(), print) << "\n";
