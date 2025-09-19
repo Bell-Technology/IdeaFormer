@@ -347,6 +347,12 @@ private:
     static std::map<size_t, InstanceMap> m_object_max_map;
     static InstanceMap m_object_instance_max_map;
     static CenterMap m_object_instance_center_map;
+    
+    // 动态z基准模型相关变量
+    double m_reference_max_y = 0.0;  // 基准模型的max_y值
+    size_t m_reference_unique_id = 0; // 基准模型的unique_id
+    std::map<size_t, double> m_z_offset_map; // unique_id -> z_offset映射
+    std::map<size_t, size_t> m_object_id_to_unique_id_map; // object_id -> unique_id映射
     class GCodeOutputStream {
     public:
         GCodeOutputStream(FILE *f, GCodeProcessor &processor) : f(f), m_processor(processor) {}
@@ -436,6 +442,21 @@ private:
     void            set_last_pos(const Point &pos) { m_last_pos = pos; m_last_pos_defined = true; }
     bool            last_pos_defined() const { return m_last_pos_defined; }
     void            set_extruders(const std::vector<unsigned int> &extruder_ids);
+    
+    // 获取指定unique_id的z偏移量
+    double          get_z_offset(size_t unique_id) const {
+        auto it = m_z_offset_map.find(unique_id);
+        return (it != m_z_offset_map.end()) ? it->second : 0.0;
+    }
+    
+    // 动态更新基准模型和z偏移量
+    void            update_dynamic_z_offsets(const Print* print);
+    
+    // 应用z偏移量到print_z
+    double          apply_z_offset(double original_print_z, size_t unique_id) const {
+        double z_offset = get_z_offset(unique_id);
+        return original_print_z + z_offset;
+    }
     std::string     preamble();
     // BBS
     std::string     change_layer(coordf_t print_z);

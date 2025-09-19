@@ -2684,7 +2684,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
 
             // m_transform_matrix = transform;
             // m_transform_matrix = final * transform;
-            m_transform_matrix = final * translation * transform;
+            // m_transform_matrix = /* final *  */translation * transform;
         }
 
         GCodeProcessorResult calibration_result ;

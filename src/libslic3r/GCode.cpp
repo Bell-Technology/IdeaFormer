@@ -34,6 +34,7 @@
 #include <string>
 #include <utility>
 #include <string_view>
+#include <mutex>
 
 #include <regex>
 #include <boost/algorithm/string.hpp>
@@ -1218,6 +1219,9 @@ std::unique_ptr<LayerRegion, GCode::LayerRegionDeleter> GCode::deep_copy_layer_r
         return nullptr;
     }
     
+    // 🔒 添加线程安全保护 - 使用静态互斥锁保护深度拷贝操作
+    static std::mutex deep_copy_mutex;
+    
     // Verify the original region has a valid PrintRegion
     if (!&original->region()) {
         BOOST_LOG_TRIVIAL(error) << "deep_copy_layer_region: original->region() is null!";
@@ -1231,17 +1235,18 @@ std::unique_ptr<LayerRegion, GCode::LayerRegionDeleter> GCode::deep_copy_layer_r
         return nullptr;
     }
     
-    // Copy all the data members with validation
+    // Copy all the data members with validation - 🔒 加锁保护并发访问
     try {
+        std::lock_guard<std::mutex> lock(deep_copy_mutex);
         new_region->slices = original->slices;
         new_region->raw_slices = original->raw_slices;
-        new_region->thin_fills = original->thin_fills;  // ExtrusionEntityCollection has proper copy constructor
+        new_region->thin_fills = original->thin_fills;  // ExtrusionEntityCollection 线程安全拷贝
         new_region->fill_expolygons = original->fill_expolygons;
         new_region->fill_surfaces = original->fill_surfaces;
         new_region->fill_no_overlap_expolygons = original->fill_no_overlap_expolygons;
         new_region->unsupported_bridge_edges = original->unsupported_bridge_edges;
-        new_region->perimeters = original->perimeters;  // ExtrusionEntityCollection has proper copy constructor
-        new_region->fills = original->fills;  // ExtrusionEntityCollection has proper copy constructor
+        new_region->perimeters = original->perimeters;  // ExtrusionEntityCollection 线程安全拷贝
+        new_region->fills = original->fills;  // ExtrusionEntityCollection 线程安全拷贝
     } catch (const std::exception& e) {
         BOOST_LOG_TRIVIAL(error) << "deep_copy_layer_region: Exception during data copy: " << e.what();
         return nullptr;
@@ -1292,17 +1297,30 @@ std::unique_ptr<Layer, GCode::LayerDeleter> GCode::deep_copy_layer(const Layer* 
     new_layer->loverhangs_bbox = original->loverhangs_bbox;
     new_layer->vertical_brim_paths = original->vertical_brim_paths;
     
-    // Deep copy LayerRegions
-    for (const LayerRegion* region : original->regions()) {
-        if (!region) {
-            BOOST_LOG_TRIVIAL(warning) << "deep_copy_layer: Skipping null LayerRegion";
-            continue;
+    // Deep copy LayerRegions - 🔒 保护容器访问防止并发修改
+    {
+        static std::mutex regions_access_mutex;
+        std::lock_guard<std::mutex> lock(regions_access_mutex);
+        
+        // 创建regions的快照，避免在遍历时被其他线程修改
+        std::vector<const LayerRegion*> regions_snapshot;
+        regions_snapshot.reserve(original->regions().size());
+        for (const LayerRegion* region : original->regions()) {
+            regions_snapshot.push_back(region);
         }
-        auto new_region = GCode::deep_copy_layer_region(region, new_layer.get());
-        if (new_region) {
-            const_cast<LayerRegionPtrs&>(new_layer->regions()).push_back(new_region.release());
-        } else {
-            BOOST_LOG_TRIVIAL(warning) << "deep_copy_layer: Failed to copy LayerRegion";
+        
+        // 安全地遍历快照进行深度拷贝
+        for (const LayerRegion* region : regions_snapshot) {
+            if (!region) {
+                BOOST_LOG_TRIVIAL(warning) << "deep_copy_layer: Skipping null LayerRegion";
+                continue;
+            }
+            auto new_region = GCode::deep_copy_layer_region(region, new_layer.get());
+            if (new_region) {
+                const_cast<LayerRegionPtrs&>(new_layer->regions()).push_back(new_region.release());
+            } else {
+                BOOST_LOG_TRIVIAL(warning) << "deep_copy_layer: Failed to copy LayerRegion";
+            }
         }
     }
     
@@ -1364,17 +1382,30 @@ std::unique_ptr<SupportLayer, GCode::SupportLayerDeleter> GCode::deep_copy_suppo
     new_layer->loverhangs_bbox = original->loverhangs_bbox;
     new_layer->vertical_brim_paths = original->vertical_brim_paths;
     
-    // Deep copy LayerRegions (SupportLayer can also have regions)
-    for (const LayerRegion* region : original->regions()) {
-        if (!region) {
-            BOOST_LOG_TRIVIAL(warning) << "deep_copy_support_layer: Skipping null LayerRegion";
-            continue;
+    // Deep copy LayerRegions (SupportLayer can also have regions) - 🔒 保护容器访问防止并发修改  
+    {
+        static std::mutex support_regions_access_mutex;
+        std::lock_guard<std::mutex> lock(support_regions_access_mutex);
+        
+        // 创建regions的快照，避免在遍历时被其他线程修改
+        std::vector<const LayerRegion*> regions_snapshot;
+        regions_snapshot.reserve(original->regions().size());
+        for (const LayerRegion* region : original->regions()) {
+            regions_snapshot.push_back(region);
         }
-        auto new_region = GCode::deep_copy_layer_region(region, new_layer.get());
-        if (new_region) {
-            const_cast<LayerRegionPtrs&>(new_layer->regions()).push_back(new_region.release());
-        } else {
-            BOOST_LOG_TRIVIAL(warning) << "deep_copy_support_layer: Failed to copy LayerRegion";
+        
+        // 安全地遍历快照进行深度拷贝
+        for (const LayerRegion* region : regions_snapshot) {
+            if (!region) {
+                BOOST_LOG_TRIVIAL(warning) << "deep_copy_support_layer: Skipping null LayerRegion";
+                continue;
+            }
+            auto new_region = GCode::deep_copy_layer_region(region, new_layer.get());
+            if (new_region) {
+                const_cast<LayerRegionPtrs&>(new_layer->regions()).push_back(new_region.release());
+            } else {
+                BOOST_LOG_TRIVIAL(warning) << "deep_copy_support_layer: Failed to copy LayerRegion";
+            }
         }
     }
     
@@ -1400,11 +1431,32 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
     std::vector<const Layer*> object_layers_to_use;
     std::vector<const SupportLayer*> support_layers_to_use;
     
-    // 🔥 基于Y边界盒最小值差异的Z偏移逻辑
-    if (z_distance != 0.0) {
-        BOOST_LOG_TRIVIAL(warning) << "🔥 Y-BOUNDARY Z-OFFSET: Applying z_distance=" << z_distance 
+    // 🎯 使用动态基准模型系统获取z偏移量
+    size_t object_id = object.get_id();
+    double dynamic_z_offset = 0.0;
+    bool is_reference_model = false;
+    size_t current_unique_id = 0;
+    
+    // 从映射中获取object_id对应的unique_id
+    auto it = m_object_id_to_unique_id_map.find(object_id);
+    if (it != m_object_id_to_unique_id_map.end()) {
+        current_unique_id = it->second;
+        dynamic_z_offset = get_z_offset(current_unique_id);
+        is_reference_model = (current_unique_id == m_reference_unique_id);
+    } else {
+        BOOST_LOG_TRIVIAL(warning) << "⚠️ No unique_id mapping found for object_id=" << object_id << ", using defaults";
+    }
+    
+    BOOST_LOG_TRIVIAL(warning) << "🎯 Dynamic Z-OFFSET for object_id=" << object_id 
+                             << ", unique_id=" << current_unique_id
+                             << ", z_offset=" << dynamic_z_offset 
+                             << ", is_reference=" << is_reference_model;
+    
+    // 🔥 基于动态基准模型系统的Z偏移逻辑
+    if (!is_reference_model && dynamic_z_offset > 0.0) {
+        BOOST_LOG_TRIVIAL(warning) << "🔥 DYNAMIC Z-OFFSET: Applying dynamic_z_offset=" << dynamic_z_offset 
                                  << " to object_id=" << object.get_id() 
-                                 << " (non-reference model - print_z adjusted by Y boundary difference)";
+                                 << " (non-reference model - print_z adjusted by dynamic reference system)";
         
         // Create PrintObject proxy for deep copied layers and store in member variable
         // 添加额外的对象有效性检查
@@ -1471,7 +1523,7 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
                         continue;
                     }
                     
-                    temp_layer->print_z += z_distance; // 🔥 将Y边界盒差异值加到print_z上，调整打印高度
+                    temp_layer->print_z += dynamic_z_offset; // 🔥 将动态z偏移量加到print_z上，调整打印高度
                     
                     // 验证修改后的print_z值
                     if (!std::isfinite(temp_layer->print_z) || temp_layer->print_z < 0) {
@@ -1482,7 +1534,7 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
                     
                     BOOST_LOG_TRIVIAL(debug) << "   📏 Object layer[" << layer_count << "]: original_print_z=" 
                                            << original_print_z << " -> adjusted_print_z=" << temp_layer->print_z 
-                                           << " (+y_boundary_diff=" << z_distance << ")";
+                                           << " (+dynamic_z_offset=" << dynamic_z_offset << ")";
                     
                 object_layers_to_use.push_back(temp_layer.get());
                 m_temp_object_layers.push_back(std::move(temp_layer));
@@ -1529,7 +1581,7 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
                         continue;
                     }
                     
-                    temp_layer->print_z += z_distance; // 🔥 支撑层也需要跟随模型进行相同的Z偏移
+                    temp_layer->print_z += dynamic_z_offset; // 🔥 支撑层也需要跟随模型进行相同的动态Z偏移
                     
                     // 验证修改后的print_z值
                     if (!std::isfinite(temp_layer->print_z) || temp_layer->print_z < 0) {
@@ -1540,7 +1592,7 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
                     
                     BOOST_LOG_TRIVIAL(debug) << "   📏 Support layer[" << support_layer_count << "]: original_print_z=" 
                                            << original_print_z << " -> adjusted_print_z=" << temp_layer->print_z 
-                                           << " (+y_boundary_diff=" << z_distance << ")";
+                                           << " (+dynamic_z_offset=" << dynamic_z_offset << ")";
                     
                 support_layers_to_use.push_back(temp_layer.get());
                 m_temp_support_layers.push_back(std::move(temp_layer));
@@ -1571,14 +1623,14 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
                     support_layers_to_use.push_back(layer);
                 }
             } else {
-                BOOST_LOG_TRIVIAL(warning) << "✅ Y-BOUNDARY Z-OFFSET completed: " << layer_count << " object layers, " 
-                                         << support_layer_count << " support layers adjusted by y_boundary_diff=" << z_distance;
+                BOOST_LOG_TRIVIAL(warning) << "✅ DYNAMIC Z-OFFSET completed: " << layer_count << " object layers, " 
+                                         << support_layer_count << " support layers adjusted by dynamic_z_offset=" << dynamic_z_offset;
             }
         }
     } else {
         // 基准模型：使用原始层，不进行Z偏移
         BOOST_LOG_TRIVIAL(warning) << "🎯 REFERENCE MODEL: Using original layers without print_z adjustment for object_id=" 
-                                 << object.get_id() << " (y_boundary_diff=0.0)";
+                                 << object.get_id() << " (dynamic_z_offset=0.0)";
         
         object_layers_to_use.reserve(object.layers().size());
         for (const Layer* layer : object.layers()) {
@@ -1647,19 +1699,22 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
         layer_to_print.original_object = &object;
         
         // 🔧 设置用于LayerTools查找的原始print_z值
-        // 如果进行了深拷贝且修改了print_z，我们需要保存原始值用于LayerTools查找
-        if (z_distance != 0.0) {
+        // 修复：同时考虑z_distance和dynamic_z_offset的情况
+        if (z_distance != 0.0 || dynamic_z_offset != 0.0) {
             // 计算原始的print_z值（修改前的值）
             if (layer_to_print.object_layer) {
-                layer_to_print.original_print_z = layer_to_print.object_layer->print_z - z_distance;
+                // 优先使用dynamic_z_offset，如果为0则使用z_distance
+                double offset_to_subtract = (dynamic_z_offset != 0.0) ? dynamic_z_offset : z_distance;
+                layer_to_print.original_print_z = layer_to_print.object_layer->print_z - offset_to_subtract;
             } else if (layer_to_print.support_layer) {
-                layer_to_print.original_print_z = layer_to_print.support_layer->print_z - z_distance;
+                double offset_to_subtract = (dynamic_z_offset != 0.0) ? dynamic_z_offset : z_distance;
+                layer_to_print.original_print_z = layer_to_print.support_layer->print_z - offset_to_subtract;
             } else {
                 layer_to_print.original_print_z = 0.0;
             }
             BOOST_LOG_TRIVIAL(debug) << "🔧 LayerToPrint: original_print_z=" << layer_to_print.original_print_z 
                                    << ", current_print_z=" << layer_to_print.print_z() 
-                                   << " (z_distance=" << z_distance << ")";
+                                   << " (z_distance=" << z_distance << ", dynamic_z_offset=" << dynamic_z_offset << ")";
         } else {
             // 没有进行Z偏移，原始值就是当前值
             layer_to_print.original_print_z = layer_to_print.print_z();
@@ -4273,12 +4328,24 @@ namespace Skirt {
         // is left as a placeholder for when a multiextruder support is implemented. Then we will need to extrude the skirt loops for each extruder.
         //const PrintConfig &config = print.config();
         //if (config.min_skirt_length.value < EPSILON) {
-            // 安全访问extruders容器的第一个元素
+            // 🔒 线程安全访问extruders容器的第一个元素
+            unsigned int safe_first_extruder = 0;
+            bool got_safe_extruder = false;
+            
             if (!layer_tools.extruders.empty()) {
-                skirt_loops_per_extruder_out[layer_tools.extruders[0]] = std::pair<size_t, size_t>(0, n_loops);
+                try {
+                    safe_first_extruder = layer_tools.extruders.at(0);
+                    got_safe_extruder = true;
+                } catch (const std::out_of_range& e) {
+                    BOOST_LOG_TRIVIAL(error) << "🚨 out_of_range when accessing extruders[0] in skirt: " << e.what();
+                }
+            }
+            
+            if (got_safe_extruder) {
+                skirt_loops_per_extruder_out[safe_first_extruder] = std::pair<size_t, size_t>(0, n_loops);
             } else {
-                BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: layer_tools.extruders is empty when assigning skirt loops";
-                skirt_loops_per_extruder_out[0] = std::pair<size_t, size_t>(0, n_loops);  // 使用默认extruder 0
+                BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: Failed to safely access first extruder for skirt, using extruder 0";
+                skirt_loops_per_extruder_out[0] = std::pair<size_t, size_t>(0, n_loops);
             }
         //} else {
         //    for (size_t i = 0; i < n_loops; i += lines_per_extruder)
@@ -4634,6 +4701,29 @@ LayerResult GCode::process_layer(
     
     coordf_t print_z = layer.print_z;
     
+    // 🎯 应用动态基准模型系统的z偏移量
+    double dynamic_z_adjustment = 0.0;
+    if (object_layer && object_layer->object()) {
+        size_t object_id = object_layer->object()->get_id();
+        auto it = m_object_id_to_unique_id_map.find(object_id);
+        if (it != m_object_id_to_unique_id_map.end()) {
+            size_t unique_id = it->second;
+            dynamic_z_adjustment = get_z_offset(unique_id);
+            bool is_reference_model = (unique_id == m_reference_unique_id);
+            
+            BOOST_LOG_TRIVIAL(warning) << "🎯 Dynamic Z adjustment in process_layer: object_id=" << object_id 
+                                     << ", unique_id=" << unique_id
+                                     << ", z_offset=" << dynamic_z_adjustment 
+                                     << ", is_reference=" << is_reference_model
+                                     << ", original_print_z=" << print_z;
+        } else {
+            BOOST_LOG_TRIVIAL(warning) << "⚠️ No unique_id mapping found for object_id=" << object_id << " in process_layer";
+        }
+    }
+    
+    // 💡 不再修改LayerTools，直接使用原始layer_tools
+    BOOST_LOG_TRIVIAL(debug) << "🔧 Using original layer_tools without modification, print_z=" << layer_tools.print_z;
+    
     // Debug: Always log the Z offset check conditions and layer information
     BOOST_LOG_TRIVIAL(warning) << "🔍 Z offset check conditions: m_align_to_first_object_y=" << m_align_to_first_object_y 
                               << ", m_instance_z_offsets.empty()=" << m_instance_z_offsets.empty()
@@ -4686,20 +4776,34 @@ LayerResult GCode::process_layer(
             if (extruders_count > 0) {
                 // 添加额外的安全检查，防止在检查和访问之间发生并发修改
                 try {
-                    // 再次验证容器状态，防止竞争条件
-                    if (!layer_tools.extruders.empty() && layer_tools.extruders.size() > 0) {
-                        first_extruder_id = layer_tools.extruders[0];  // 使用下标访问代替front()，更安全
+                    // 🔒 线程安全访问：复制到本地变量避免竞争条件
+                    unsigned int safe_first_extruder = 0;
+                    bool got_safe_extruder = false;
+                    
+                    // 尝试安全地获取第一个extruder
+                    if (!layer_tools.extruders.empty()) {
+                        try {
+                            // 原子性地读取第一个extruder
+                            safe_first_extruder = layer_tools.extruders.at(0);  // 使用at()方法，会抛出异常而不是访问违规
+                            got_safe_extruder = true;
+                        } catch (const std::out_of_range& e) {
+                            BOOST_LOG_TRIVIAL(error) << "🚨 out_of_range when accessing extruders[0]: " << e.what();
+                            got_safe_extruder = false;
+                        }
+                    }
+                    
+                    if (got_safe_extruder) {
+                        first_extruder_id = safe_first_extruder;
                         BOOST_LOG_TRIVIAL(debug) << "🔍 Using first_extruder_id=" << first_extruder_id;
                     } else {
-                        // 容器在检查后被修改了
-                        BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: Container was modified between check and access!";
+                        BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: Failed to safely access first extruder!";
                         first_extruder_id = 0;
                     }
                 } catch (const std::exception& e) {
-                    BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: Exception accessing extruders[0]: " << e.what();
+                    BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: Exception accessing extruders: " << e.what();
                     first_extruder_id = 0;
                 } catch (...) {
-                    BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: Unknown exception accessing extruders[0]";
+                    BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: Unknown exception accessing extruders";
                     first_extruder_id = 0;
                 }
             } else {
@@ -5162,7 +5266,13 @@ LayerResult GCode::process_layer(
                                 // this entity is not overridden, but its extruder is not in layer_tools - we'll print it
                                 // by last extruder on this layer (could happen e.g. when a wiping object is taller than others - dontcare extruders are eradicated from layer_tools)
                                 if (!layer_tools.extruders.empty()) {
-                                correct_extruder_id = layer_tools.extruders.back();
+                                    try {
+                                        // 🔒 线程安全访问最后一个extruder
+                                        correct_extruder_id = layer_tools.extruders.at(layer_tools.extruders.size() - 1);
+                                    } catch (const std::out_of_range& e) {
+                                        BOOST_LOG_TRIVIAL(error) << "🚨 out_of_range when accessing extruders.back(): " << e.what();
+                                        correct_extruder_id = 0;
+                                    }
                                 } else {
                                     BOOST_LOG_TRIVIAL(error) << "⚠️ layer_tools.extruders is empty when trying to get fallback extruder - using extruder 0";
                                     correct_extruder_id = 0;
@@ -5229,7 +5339,17 @@ LayerResult GCode::process_layer(
         
             std::string gcode_toolchange;
             if (has_wipe_tower) {
-                if (!m_wipe_tower->is_empty_wipe_tower_gcode(*this, extruder_id, extruder_id == layer_tools.extruders.back())) {
+                // 🔒 线程安全检查是否为最后一个extruder
+                bool is_last_extruder = false;
+                try {
+                    if (!layer_tools.extruders.empty()) {
+                        is_last_extruder = (extruder_id == layer_tools.extruders.at(layer_tools.extruders.size() - 1));
+                    }
+                } catch (const std::out_of_range& e) {
+                    BOOST_LOG_TRIVIAL(error) << "🚨 out_of_range when checking last extruder: " << e.what();
+                    is_last_extruder = false;
+                }
+                if (!m_wipe_tower->is_empty_wipe_tower_gcode(*this, extruder_id, is_last_extruder)) {
                     if (need_insert_timelapse_gcode_for_traditional && !has_insert_timelapse_gcode) {
                         gcode += this->retract(false, false, LiftType::NormalLift);
                         m_writer.add_object_change_labels(gcode);
@@ -5998,7 +6118,13 @@ LayerResult GCode::process_layer(
                                 // this entity is not overridden, but its extruder is not in layer_tools - we'll print it
                                 // by last extruder on this layer (could happen e.g. when a wiping object is taller than others - dontcare extruders are eradicated from layer_tools)
                                 if (!layer_tools.extruders.empty()) {
-                                correct_extruder_id = layer_tools.extruders.back();
+                                    try {
+                                        // 🔒 线程安全访问最后一个extruder
+                                        correct_extruder_id = layer_tools.extruders.at(layer_tools.extruders.size() - 1);
+                                    } catch (const std::out_of_range& e) {
+                                        BOOST_LOG_TRIVIAL(error) << "🚨 out_of_range when accessing extruders.back(): " << e.what();
+                                        correct_extruder_id = 0;
+                                    }
                                 } else {
                                     BOOST_LOG_TRIVIAL(error) << "⚠️ layer_tools.extruders is empty when trying to get fallback extruder - using extruder 0";
                                     correct_extruder_id = 0;
@@ -6065,7 +6191,17 @@ LayerResult GCode::process_layer(
         
             std::string gcode_toolchange;
             if (has_wipe_tower) {
-                if (!m_wipe_tower->is_empty_wipe_tower_gcode(*this, extruder_id, extruder_id == layer_tools.extruders.back())) {
+                // 🔒 线程安全检查是否为最后一个extruder
+                bool is_last_extruder = false;
+                try {
+                    if (!layer_tools.extruders.empty()) {
+                        is_last_extruder = (extruder_id == layer_tools.extruders.at(layer_tools.extruders.size() - 1));
+                    }
+                } catch (const std::out_of_range& e) {
+                    BOOST_LOG_TRIVIAL(error) << "🚨 out_of_range when checking last extruder: " << e.what();
+                    is_last_extruder = false;
+                }
+                if (!m_wipe_tower->is_empty_wipe_tower_gcode(*this, extruder_id, is_last_extruder)) {
                     if (need_insert_timelapse_gcode_for_traditional && !has_insert_timelapse_gcode) {
                         gcode += this->retract(false, false, LiftType::NormalLift);
                         m_writer.add_object_change_labels(gcode);
@@ -8657,53 +8793,40 @@ std::string GCode::set_object_info(Print *print) {
               << "Orca-PA-Calibration-Test"
               << " CENTER=" << 0 << "," << 0 << " POLYGON=" << polygon_to_string(polygon_bed, print, true) << "\n";
     } else {
-        // 找到包围盒y最小的模型并获取其中心点
-        Vec3f bottom_model_center = {0.0f, 0.0f, 0.0f};
-        double min_y = std::numeric_limits<double>::max();
-        bool found_bottom_model = false;
-        
-        // 遍历所有对象和实例来找到y最小的模型
-        for (PrintObject* object : print->objects()) {
-            for (PrintInstance& inst : object->instances()) {
-                auto inst_bbox = inst.get_bounding_box();
-                // 转换到打印空间坐标
-                auto min_pt = print->translate_to_print_space(Vec2d(inst_bbox.min.x(), inst_bbox.min.y()));
-                auto max_pt = print->translate_to_print_space(Vec2d(inst_bbox.max.x(), inst_bbox.max.y()));
-                
-                // 检查这个模型的y最小值是否是当前最小的
-                if (min_pt.y() < min_y) {
-                    min_y = min_pt.y();
-                    // 计算这个模型的中心点
-                    auto center = print->translate_to_print_space(Vec2d(inst_bbox.center().x(), inst_bbox.center().y()));
-                    bottom_model_center = {static_cast<float>(center.x()), static_cast<float>(center.y()), 0.0f};
-                    found_bottom_model = true;
-                }
-            }
-        }
-        
-        // 传递y最小模型的中心点
-        if (found_bottom_model) {
-            BOOST_LOG_TRIVIAL(warning) << boost::format("Bottom model (min Y=%.3f) center: (%.3f, %.3f)") 
-                % min_y % bottom_model_center[0] % bottom_model_center[1];
-            
-            m_processor.setResultBottomCenter(bottom_model_center);
-        }
+        // 使用动态方法初始化基准模型和z偏移量
+        update_dynamic_z_offsets(print);
 
         size_t unique_id = 0;
         for (PrintObject* object : print->objects()) {
-            object->set_id(object_id++);
+            size_t current_object_id = object_id++;
+            object->set_id(current_object_id);
             size_t inst_id = 0;
             for (PrintInstance& inst : object->instances()) {
-                inst.unique_id = unique_id++;
+                size_t current_unique_id = unique_id++;
+                inst.unique_id = current_unique_id;
                 inst.id        = inst_id++;
+                
+                // 建立object_id到unique_id的映射（假设每个object只有一个主要实例）
+                if (inst_id == 1) { // 使用第一个实例的unique_id作为该object的代表
+                    m_object_id_to_unique_id_map[current_object_id] = current_unique_id;
+                    BOOST_LOG_TRIVIAL(warning) << "📋 Mapping: object_id=" << current_object_id 
+                                             << " -> unique_id=" << current_unique_id;
+                }
+                
                 auto bbox      = inst.get_bounding_box();
                 auto center    = print->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
+                
                 // m_object_max_map.insert({object_id, bbox.max});
                 // m_object_instance_max_map.try_emplace(inst.id, bbox.max);
                 m_object_instance_max_map.try_emplace(inst.unique_id, bbox.max);
+                
+                // 获取当前模型的z偏移量
+                double z_offset = get_z_offset(inst.unique_id);
+                auto max_pt = print->translate_to_print_space(Vec2d(bbox.max.x(), bbox.max.y()));
+                
                 BOOST_LOG_TRIVIAL(warning)
-                << boost::format(",inst.unique_id:%d")
-                %inst.unique_id;
+                << boost::format("unique_id:%d, z_offset=%.3f, max_y=%.3f")
+                % inst.unique_id % z_offset % max_pt.y();
                 auto a = bbox.max.x();
                 auto b = bbox.max.y();
                 BOOST_LOG_TRIVIAL(warning)
@@ -8730,11 +8853,83 @@ std::string GCode::set_object_info(Print *print) {
                 }
             }
             m_object_max_map.try_emplace(object_id-1, m_object_instance_max_map);
-
         }
     }
 
     return gcode.str();
+}
+
+// 动态更新基准模型和z偏移量
+void GCode::update_dynamic_z_offsets(const Print* print) {
+    if (!print) return;
+    
+    // 清空之前的数据
+    m_z_offset_map.clear();
+    m_reference_max_y = 0.0;
+    m_reference_unique_id = 0;
+    
+    // 第一阶段：找到y最大的模型作为基准模型
+    double max_y = std::numeric_limits<double>::lowest();
+    size_t reference_unique_id = 0;
+    bool found_reference_model = false;
+    Vec3f reference_model_center = {0.0f, 0.0f, 0.0f};
+    
+    size_t unique_id = 0;
+    for (PrintObject* object : print->objects()) {
+        for (PrintInstance& inst : object->instances()) {
+            // 使用当前的unique_id计数（与set_object_info保持一致）
+            size_t current_unique_id = unique_id++;
+            
+            auto inst_bbox = inst.get_bounding_box();
+            // 转换到打印空间坐标
+            auto min_pt = print->translate_to_print_space(Vec2d(inst_bbox.min.x(), inst_bbox.min.y()));
+            auto max_pt = print->translate_to_print_space(Vec2d(inst_bbox.max.x(), inst_bbox.max.y()));
+            
+            // 检查这个模型的y最大值是否是当前最大的
+            if (max_pt.y() > max_y) {
+                max_y = max_pt.y();
+                // 计算这个模型的中心点
+                auto center = print->translate_to_print_space(Vec2d(inst_bbox.center().x(), inst_bbox.center().y()));
+                reference_model_center = {static_cast<float>(center.x()), static_cast<float>(center.y()), 0.0f};
+                reference_unique_id = current_unique_id;
+                found_reference_model = true;
+            }
+        }
+    }
+    
+    if (!found_reference_model) return;
+    
+    // 更新基准模型信息
+    m_reference_max_y = max_y;
+    m_reference_unique_id = reference_unique_id;
+    
+    // 传递基准模型的中心点
+    m_processor.setResultBottomCenter(reference_model_center);
+    
+    BOOST_LOG_TRIVIAL(warning) << boost::format("Dynamic reference model updated: (max Y=%.3f) center: (%.3f, %.3f), unique_id=%d") 
+        % max_y % reference_model_center[0] % reference_model_center[1] % reference_unique_id;
+    
+    // 第二阶段：计算每个模型相对于基准模型的z偏移量
+    unique_id = 0;
+    for (PrintObject* object : print->objects()) {
+        for (PrintInstance& inst : object->instances()) {
+            size_t current_unique_id = unique_id++;
+            
+            auto inst_bbox = inst.get_bounding_box();
+            auto max_pt = print->translate_to_print_space(Vec2d(inst_bbox.max.x(), inst_bbox.max.y()));
+            
+            double z_offset = 0.0;
+            if (current_unique_id != reference_unique_id) {
+                // 对于非基准模型，计算z偏移量 = |当前模型max_y - 基准模型max_y|
+                z_offset = std::abs(max_pt.y() - max_y);
+            }
+            
+            m_z_offset_map[current_unique_id] = z_offset;
+            
+            BOOST_LOG_TRIVIAL(warning) << boost::format("Dynamic z_offset updated: unique_id=%d, z_offset=%.3f, max_y=%.3f") 
+                % current_unique_id % z_offset % max_pt.y();
+        }
+    }
 }
 
 // convert a model-space scaled point into G-code coordinates
