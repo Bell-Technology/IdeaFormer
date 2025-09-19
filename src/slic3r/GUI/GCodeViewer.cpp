@@ -2684,7 +2684,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
 
             // m_transform_matrix = transform;
             // m_transform_matrix = final * transform;
-            // m_transform_matrix = /* final *  */translation * transform;
+            m_transform_matrix = /* final *  */translation * transform;
         }
 
         GCodeProcessorResult calibration_result ;
@@ -2716,7 +2716,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
         double ddy = model_position_cali[1]-calibration_bbox_center[1];
         Transform3d translation_cali(Eigen::Translation3d(0, 0, ddy));
         // Transform3d translation_cali(Eigen::Translation3d(0, ddy, 0));
-        m_transform_matrix = m_transform_matrix.cast<double>() * translation_cali.cast<double>();
+        // m_transform_matrix = m_transform_matrix.cast<double>() * translation_cali.cast<double>();
 
     }
 

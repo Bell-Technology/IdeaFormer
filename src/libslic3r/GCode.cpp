@@ -8868,11 +8868,18 @@ void GCode::update_dynamic_z_offsets(const Print* print) {
     m_reference_max_y = 0.0;
     m_reference_unique_id = 0;
     
-    // 第一阶段：找到y最大的模型作为基准模型
+    // 第一阶段：找到y最大的模型作为基准模型，并计算所有模型的整体边界盒
     double max_y = std::numeric_limits<double>::lowest();
     size_t reference_unique_id = 0;
     bool found_reference_model = false;
     Vec3f reference_model_center = {0.0f, 0.0f, 0.0f};
+    
+    // 用于计算所有模型整体边界盒的变量
+    double overall_min_x = std::numeric_limits<double>::max();
+    double overall_min_y = std::numeric_limits<double>::max();
+    double overall_max_x = std::numeric_limits<double>::lowest();
+    double overall_max_y = std::numeric_limits<double>::lowest();
+    bool found_any_model = false;
     
     size_t unique_id = 0;
     for (PrintObject* object : print->objects()) {
@@ -8885,7 +8892,14 @@ void GCode::update_dynamic_z_offsets(const Print* print) {
             auto min_pt = print->translate_to_print_space(Vec2d(inst_bbox.min.x(), inst_bbox.min.y()));
             auto max_pt = print->translate_to_print_space(Vec2d(inst_bbox.max.x(), inst_bbox.max.y()));
             
-            // 检查这个模型的y最大值是否是当前最大的
+            // 更新整体边界盒
+            overall_min_x = std::min(overall_min_x, min_pt.x());
+            overall_min_y = std::min(overall_min_y, min_pt.y());
+            overall_max_x = std::max(overall_max_x, max_pt.x());
+            overall_max_y = std::max(overall_max_y, max_pt.y());
+            found_any_model = true;
+            
+            // 检查这个模型的y最大值是否是当前最大的（用于基准模型选择）
             if (max_pt.y() > max_y) {
                 max_y = max_pt.y();
                 // 计算这个模型的中心点
@@ -8897,14 +8911,24 @@ void GCode::update_dynamic_z_offsets(const Print* print) {
         }
     }
     
-    if (!found_reference_model) return;
+    if (!found_reference_model || !found_any_model) return;
     
     // 更新基准模型信息
     m_reference_max_y = max_y;
     m_reference_unique_id = reference_unique_id;
     
-    // 传递基准模型的中心点
-    m_processor.setResultBottomCenter(reference_model_center);
+    // 计算所有模型组成的边界盒中心点
+    Vec3f overall_center = {
+        static_cast<float>((overall_min_x + overall_max_x) / 2.0),
+        static_cast<float>((overall_min_y + overall_max_y) / 2.0), 
+        0.0f
+    };
+    
+    // 传递所有模型组成的边界盒中心点
+    m_processor.setResultBottomCenter(overall_center);
+    
+    BOOST_LOG_TRIVIAL(warning) << boost::format("🎯 Overall bounding box center: (%.3f, %.3f), bbox: min(%.3f,%.3f) max(%.3f,%.3f)")
+        % overall_center[0] % overall_center[1] % overall_min_x % overall_min_y % overall_max_x % overall_max_y;
     
     BOOST_LOG_TRIVIAL(warning) << boost::format("Dynamic reference model updated: (max Y=%.3f) center: (%.3f, %.3f), unique_id=%d") 
         % max_y % reference_model_center[0] % reference_model_center[1] % reference_unique_id;
