@@ -381,9 +381,10 @@ private:
     };
     void            _do_export(Print &print, GCodeOutputStream &file, ThumbnailsGeneratorCallback thumbnail_cb);
 
-    std::vector<LayerToPrint>                  		                   collect_layers_to_print(const PrintObject &object, const double& y_distance, const double& z_distance = 0.0);
-    std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> collect_layers_to_print(const Print &print);
-
+    std::vector<LayerToPrint>                  		                   collect_layers_to_print_unstatic(const PrintObject &object, const double& y_distance, const double& z_distance = 0.0);
+    std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>>        collect_layers_to_print_unstatic(const Print &print);
+    static std::vector<LayerToPrint>        		                   collect_layers_to_print(const PrintObject &object);
+    static std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> collect_layers_to_print(const Print &print);
     std::string generate_skirt(const Print &print,
         const ExtrusionEntityCollection &skirt,
         const Point& offset,
