@@ -192,6 +192,7 @@ class Print;
         };
         // Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
         std::vector<Vec3f> m_bottom_layer_points = {};
+        std::vector<size_t> m_bottom_layer_instance_ids = {}; // 对应每个bottom_layer_points的实例ID
 
         std::string filename;
         unsigned int id;
@@ -237,6 +238,7 @@ class Print;
         GCodeProcessorResult& operator=(const GCodeProcessorResult &other)
         {
             m_bottom_layer_points = other.m_bottom_layer_points;
+            m_bottom_layer_instance_ids = other.m_bottom_layer_instance_ids;
             filename = other.filename;
             id = other.id;
             moves = other.moves;
@@ -548,7 +550,12 @@ class Print;
         };
 
     public:
-        void setResultBottomCenter(Vec3f& bottom_layer_point) { m_result.m_bottom_layer_points.emplace_back(bottom_layer_point);};
+        void setResultBottomCenter(Vec3f& bottom_layer_point, size_t instance_id = 0) { 
+            BOOST_LOG_TRIVIAL(warning) << boost::format("setResultBottomCenter调用: pos=(%.3f,%.3f,%.3f), instance_id=%d, 当前数组大小=%d") 
+                % bottom_layer_point[0] % bottom_layer_point[1] % bottom_layer_point[2] % instance_id % m_result.m_bottom_layer_points.size();
+            m_result.m_bottom_layer_points.emplace_back(bottom_layer_point);
+            m_result.m_bottom_layer_instance_ids.emplace_back(instance_id);
+        };
         class SeamsDetector
         {
             bool m_active{ false };

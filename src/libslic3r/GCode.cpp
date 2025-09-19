@@ -26,6 +26,7 @@
 #include <cstdlib>
 #include <chrono>
 #include <iostream>
+#include <limits>
 #include <math.h>
 #include <stdlib.h>
 #include <set>
@@ -8656,6 +8657,38 @@ std::string GCode::set_object_info(Print *print) {
               << "Orca-PA-Calibration-Test"
               << " CENTER=" << 0 << "," << 0 << " POLYGON=" << polygon_to_string(polygon_bed, print, true) << "\n";
     } else {
+        // 找到包围盒y最小的模型并获取其中心点
+        Vec3f bottom_model_center = {0.0f, 0.0f, 0.0f};
+        double min_y = std::numeric_limits<double>::max();
+        bool found_bottom_model = false;
+        
+        // 遍历所有对象和实例来找到y最小的模型
+        for (PrintObject* object : print->objects()) {
+            for (PrintInstance& inst : object->instances()) {
+                auto inst_bbox = inst.get_bounding_box();
+                // 转换到打印空间坐标
+                auto min_pt = print->translate_to_print_space(Vec2d(inst_bbox.min.x(), inst_bbox.min.y()));
+                auto max_pt = print->translate_to_print_space(Vec2d(inst_bbox.max.x(), inst_bbox.max.y()));
+                
+                // 检查这个模型的y最小值是否是当前最小的
+                if (min_pt.y() < min_y) {
+                    min_y = min_pt.y();
+                    // 计算这个模型的中心点
+                    auto center = print->translate_to_print_space(Vec2d(inst_bbox.center().x(), inst_bbox.center().y()));
+                    bottom_model_center = {static_cast<float>(center.x()), static_cast<float>(center.y()), 0.0f};
+                    found_bottom_model = true;
+                }
+            }
+        }
+        
+        // 传递y最小模型的中心点
+        if (found_bottom_model) {
+            BOOST_LOG_TRIVIAL(warning) << boost::format("Bottom model (min Y=%.3f) center: (%.3f, %.3f)") 
+                % min_y % bottom_model_center[0] % bottom_model_center[1];
+            
+            m_processor.setResultBottomCenter(bottom_model_center);
+        }
+
         size_t unique_id = 0;
         for (PrintObject* object : print->objects()) {
             object->set_id(object_id++);
@@ -8682,7 +8715,7 @@ std::string GCode::set_object_info(Print *print) {
                 auto inst_name = get_instance_name(object, inst);
                 Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
                 m_object_instance_center_map.try_emplace(inst.id, center);
-                m_processor.setResultBottomCenter(bottom_layer_point);
+                // m_processor.setResultBottomCenter(bottom_layer_point, inst.unique_id); // 传递unique_id作为映射
                 if (gflavor == gcfKlipper) {
                     gcode << "EXCLUDE_OBJECT_DEFINE NAME=" << inst_name << " CENTER=" << center.x() << "," << center.y()
                           << " POLYGON=" << polygon_to_string(inst.get_convex_hull_2d(), print) << "\n";

@@ -4837,7 +4837,10 @@ void GCodeProcessor::Analyzing_Gcode(const std::string& line){
     // 计算y坐标的最大差值
     float center_x = (max_x + min_x) / 2.0;
     float center_y = (max_y + min_y) / 2.0;
-    m_result.m_bottom_layer_points.emplace_back(center_x,center_y,0.0f);
+    // 重新启用：用于传送带打印机的G码中心点计算
+    // m_result.m_bottom_layer_points.emplace_back(center_x,center_y,0.0f);
+    // m_result.m_bottom_layer_instance_ids.emplace_back(0); // 使用默认instance_id，保持数据一致性
+    BOOST_LOG_TRIVIAL(warning) << boost::format("Analyzing_Gcode计算的中心点(已重新启用): (%.3f, %.3f, 0.0)") % center_x % center_y;
     return;
 }
 
@@ -4856,6 +4859,16 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
                       m_interpolation_points[i].y() + m_y_offset,
                       m_processing_start_custom_gcode ? m_first_layer_height : m_interpolation_points[i].z()) +
                 m_extruder_offsets[m_extruder_id];
+    }
+    
+    // 调试：在添加移动数据前记录偏移信息（仅前几次）
+    static int debug_move_count = 0;
+    if (debug_move_count < 5 && type == EMoveType::Extrude) {
+        BOOST_LOG_TRIVIAL(warning) << boost::format("GCodeProcessor移动[%d]: 原始位置(%.3f,%.3f,%.3f), 偏移(%.3f,%.3f,%.3f), 最终位置(%.3f,%.3f,%.3f)") 
+            % debug_move_count % m_end_position[X] % m_end_position[Y] % m_end_position[Z] 
+            % m_x_offset % m_y_offset % m_z_offset
+            % (m_end_position[X] + m_x_offset) % (m_end_position[Y] + m_y_offset) % (m_end_position[Z] - m_z_offset);
+        debug_move_count++;
     }
     
     m_result.moves.push_back({
