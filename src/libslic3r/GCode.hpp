@@ -411,8 +411,7 @@ private:
         // Otherwise print a single copy of a single object.
         const size_t                     single_object_idx = size_t(-1),
         // BBS
-        const bool                       prime_extruder = false,
-        double                                      distance_y = 0.0);
+        const bool                       prime_extruder = false);
     // Process all layers of all objects (non-sequential mode) with a parallel pipeline:
     // Generate G-code, run the filters (vase mode, cooling buffer), run the G-code analyser
     // and export G-code into file.
@@ -432,8 +431,7 @@ private:
         const size_t                             single_object_idx,
         GCodeOutputStream                       &output_stream,
         // BBS
-        const bool                               prime_extruder = false,
-        double                                  distance_y = 0.0);
+        const bool                               prime_extruder = false);
 
 
     //BBS

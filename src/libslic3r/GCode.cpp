@@ -3562,17 +3562,10 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
                 // Process all layers of a single object instance (sequential mode) with a parallel pipeline:
                 // Generate G-code, run the filters (vase mode, cooling buffer), run the G-code analyser
                 // and export G-code into file.
-                const PrintInstance* inst = *print_object_instance_sequential_active;
-                size_t instId = inst->unique_id;
-                Vec3d lateVec = m_object_instance_max_map[instId];
-                const PrintInstance* instfirst = object.instances().data();
-                size_t firstinstId = instfirst->unique_id;
-                Vec3d initialVec = m_object_instance_max_map[firstinstId];
-                double distance_y = std::abs(lateVec.y() - initialVec.y());
-                if(is_belt_print)
-                    this->process_layers(print, tool_ordering, collect_layers_to_print_unstatic(object, 0, 0), *print_object_instance_sequential_active - object.instances().data(), file, prime_extruder,distance_y);
+                if(is_belt_printer)
+                    this->process_layers(print, tool_ordering, collect_layers_to_print_unstatic(object, 0, 0), *print_object_instance_sequential_active - object.instances().data(), file, prime_extruder);
                 else
-                    this->process_layers(print, tool_ordering, collect_layers_to_print(object), *print_object_instance_sequential_active - object.instances().data(), file, prime_extruder,distance_y);
+                    this->process_layers(print, tool_ordering, collect_layers_to_print(object), *print_object_instance_sequential_active - object.instances().data(), file, prime_extruder);
                 //BBS: close powerlost recovery
                 {
                     if (is_bbl_printers && m_second_layer_things_done) {
@@ -3589,7 +3582,7 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
         } else {
             // Sort layers by Z.
             // All extrusion moves with the same top layer height are extruded uninterrupted.
-            std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> layers_to_print = is_belt_print ? collect_layers_to_print_unstatic(print) : collect_layers_to_print(print);
+            std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> layers_to_print = is_belt_printer ? collect_layers_to_print_unstatic(print) : collect_layers_to_print(print);
             // Prusa Multi-Material wipe tower.
             if (has_wipe_tower && ! layers_to_print.empty()) {
                 m_wipe_tower.reset(new WipeTowerIntegration(print.config(), print.get_plate_index(), print.get_plate_origin(), * print.wipe_tower_data().priming.get(), print.wipe_tower_data().tool_changes, *print.wipe_tower_data().final_purge.get()));
@@ -3948,14 +3941,13 @@ void GCode::process_layers(
     const size_t                             single_object_idx,
     GCodeOutputStream                       &output_stream,
     // BBS
-    const bool                               prime_extruder,
-    double                                  distance_y)
+    const bool                               prime_extruder)
 {
     // The pipeline is variable: The vase mode filter is optional.
     size_t layer_to_print_idx = 0;
     // m_object_instance_max_map[single_object_idx];
     const auto generator = tbb::make_filter<void, LayerResult>(slic3r_tbb_filtermode::serial_in_order,
-        [this, &print, &tool_ordering, &layers_to_print, &layer_to_print_idx, single_object_idx, prime_extruder,distance_y](tbb::flow_control& fc) -> LayerResult {
+        [this, &print, &tool_ordering, &layers_to_print, &layer_to_print_idx, single_object_idx, prime_extruder](tbb::flow_control& fc) -> LayerResult {
             if (layer_to_print_idx >= layers_to_print.size()) {
                 if (layer_to_print_idx == layers_to_print.size() + (m_pressure_equalizer ? 1 : 0)) {
                     fc.stop();
@@ -3978,7 +3970,7 @@ void GCode::process_layers(
                 BOOST_LOG_TRIVIAL(debug) << "🔧 Single object: Using original_print_z=" << lookup_print_z 
                                        << " instead of layer.print_z()=" << layer.print_z() << " for LayerTools lookup";
                 
-                return this->process_layer(print, { std::move(layer) }, tool_ordering.tools_for_layer(lookup_print_z), &layer == &layers_to_print.back(), nullptr, single_object_idx, prime_extruder,distance_y);
+                return this->process_layer(print, { std::move(layer) }, tool_ordering.tools_for_layer(lookup_print_z), &layer == &layers_to_print.back(), nullptr, single_object_idx, prime_extruder);
             }
         });
     if (m_spiral_vase) {
@@ -4781,8 +4773,7 @@ LayerResult GCode::process_layer(
     // Otherwise print a single copy of a single object.
     const size_t                     		 single_object_instance_idx,
     // BBS
-    const bool                               prime_extruder,
-    double                                   distance_y)
+    const bool                               prime_extruder)
 {
     assert(! layers.empty());
     // Either printing all copies of all objects, or just a single copy of a single object.
@@ -4922,12 +4913,6 @@ LayerResult GCode::process_layer(
     // Y-based alignment is now handled in set_origin() function using m_object_y_offsets
     // No need to modify print_z here - physical Y coordinate alignment handles it
     BOOST_LOG_TRIVIAL(warning) << "🔄 Y-based alignment delegated to set_origin() - using physical Y coordinate movement";
-    
-    if (ordering == nullptr) {
-        // Legacy fallback for old distance_y logic (should not be used with new system)
-        BOOST_LOG_TRIVIAL(warning) << "⚠️ Using legacy distance_y=" << distance_y << " for Z offset";
-        print_z += distance_y;
-    }
     //BBS: using layer id to judge whether the layer is first layer is wrong. Because if the normal
     //support is attached above the object, and support layers has independent layer height, then the lowest support
     //interface layer id is 0.
