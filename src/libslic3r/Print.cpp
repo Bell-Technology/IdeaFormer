@@ -1999,8 +1999,6 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
             auto center    = this->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
             m_object_max_map.try_emplace(object_id, bbox.max);
             m_object_min_map.try_emplace(object_id, bbox.min); // 添加最小值映射
-            auto a = bbox.max.x();
-            auto b = bbox.max.y();
             BOOST_LOG_TRIVIAL(warning)
             << boost::format("ALL_OBJECTS bbox.max: (%.3f, %.3f) bbox.min: (%.3f, %.3f) ,object_id: %d")
                % bbox.max.x() % bbox.max.y() % bbox.min.x() % bbox.min.y() % object_id;

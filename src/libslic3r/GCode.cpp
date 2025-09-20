@@ -2750,7 +2750,7 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
             // 🔥 Step 5: 基于Y边界盒最小值差异的Z偏移量计算
             BOOST_LOG_TRIVIAL(warning) << "🔥 Starting Z-offset calculation based on Y bounding box minimum values difference";
 
-            // 使用Y轴基准模型作为Z轴基准模型（用户已经指定的基准模型）
+            // 使用Y轴基准模型作为Z轴基准模型
             size_t z_reference_id = current_reference_id; // 使用已确定的Y基准模型作为Z基准
             double reference_min_y = 0.0; // 基准模型的Y最小值
 
@@ -5760,9 +5760,7 @@ std::string GCode::change_layer(coordf_t print_z)
         // Increment a progress bar indicator.
         gcode += m_writer.update_progress(++ m_layer_index, m_layer_count);
     //BBS
-    // Apply both global z_offset and instance-specific Z offset
-    coordf_t z = is_belt_printer ? print_z + m_config.z_offset.value : print_z + m_config.z_offset.value;  // in unscaled coordinates
-
+    coordf_t z = print_z + m_config.z_offset.value;  // in unscaled coordinates
     if (EXTRUDER_CONFIG(retract_when_changing_layer) && m_writer.will_move_z(z)) {
         LiftType lift_type = this->to_lift_type(ZHopType(EXTRUDER_CONFIG(z_hop_types)));
         //BBS: force to use SpiralLift when change layer if lift type is auto
@@ -7837,16 +7835,6 @@ std::string GCode::set_object_info(Print *print) {
                 auto center    = print->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
 
                 m_object_instance_max_map.try_emplace(inst.unique_id, bbox.max);
-                
-                // 获取当前模型的z偏移量
-                double z_offset = get_z_offset(inst.unique_id);
-                auto max_pt = print->translate_to_print_space(Vec2d(bbox.max.x(), bbox.max.y()));
-                
-                BOOST_LOG_TRIVIAL(warning)
-                << boost::format("unique_id:%d, z_offset=%.3f, max_y=%.3f")
-                % inst.unique_id % z_offset % max_pt.y();
-                auto a = bbox.max.x();
-                auto b = bbox.max.y();
                 BOOST_LOG_TRIVIAL(warning)
                 << boost::format("bbox.max: (%.3f, %.3f) ,object_id: %d")
                    % bbox.max.x() % bbox.max.y() % object_id;
@@ -7854,7 +7842,6 @@ std::string GCode::set_object_info(Print *print) {
                 << boost::format("Center point in print space: (%.3f, %.3f) ,object_id: %d")
                    % center.x() % center.y() % object_id;
                 auto inst_name = get_instance_name(object, inst);
-                Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
                 if (gflavor == gcfKlipper) {
                     gcode << "EXCLUDE_OBJECT_DEFINE NAME=" << inst_name << " CENTER=" << center.x() << "," << center.y()
                           << " POLYGON=" << polygon_to_string(inst.get_convex_hull_2d(), print) << "\n";
