@@ -2014,43 +2014,6 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
         object_id++;
     }
 
-    // 新逻辑：找到边界盒y值最小的模型作为基准 - 需要对所有对象计算偏移量
-    // 首先为所有对象设置ID（包括不需要重新切片的）
-    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << " Starting y-offset calculation for all objects";
-    size_t all_object_id = 0;
-    for (PrintObject* object : m_objects) {
-        object->set_id(all_object_id++);
-    }
-    
-    double min_y_boundary = std::numeric_limits<double>::max();
-    size_t reference_object_id = 0; // 基准对象的ID
-    double reference_max_y = 0.0; // 基准对象的最大y值
-    double reference_center_y = 0.0; // 基准对象的中心y值
-    
-    // 第一步：在所有对象中找到具有最小y边界的对象
-    for (size_t obj_id = 0; obj_id < m_objects.size(); ++obj_id) {
-        if (m_object_min_map.find(obj_id) != m_object_min_map.end()) {
-            double current_min_y = m_object_min_map[obj_id].y();
-            BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" all_object_id=%d, min_y=%.3f") % obj_id % current_min_y;
-            
-            if (current_min_y < min_y_boundary) {
-                min_y_boundary = current_min_y;
-                reference_object_id = obj_id;
-            }
-        }
-    }
-    
-    // 获取基准对象的相关坐标
-    if (m_object_max_map.find(reference_object_id) != m_object_max_map.end()) {
-        reference_max_y = m_object_max_map[reference_object_id].y();
-    }
-    if (m_bottom_center_map.find(reference_object_id) != m_bottom_center_map.end()) {
-        reference_center_y = m_bottom_center_map[reference_object_id].y();
-    }
-    
-    BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" Reference object_id=%d (min_y object), min_y=%.3f, max_y=%.3f, center_y=%.3f") 
-                             % reference_object_id % min_y_boundary % reference_max_y % reference_center_y;
-
     // Y偏移计算已移至GCode中进行动态计算（每次切片时重新评估）
     // 这里只需要初始化空的y_offsets映射，真正的计算在GCode::init_z_offset_system中进行
     BOOST_LOG_TRIVIAL(warning) << "🔄 Y-offset calculation delegated to GCode::init_z_offset_system for DYNAMIC reference selection";
