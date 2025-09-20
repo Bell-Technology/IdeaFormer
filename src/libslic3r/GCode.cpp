@@ -1503,72 +1503,64 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
                 throw std::runtime_error("Proxy object is invalid - cannot create deep copy layers");
             }
         
-        // Create deep copies with modified print_z and store in member variables
-        size_t start_obj_idx = m_temp_object_layers.size();
-        m_temp_object_layers.reserve(m_temp_object_layers.size() + object.layers().size());
-        object_layers_to_use.reserve(object.layers().size());
-        
+            // Create deep copies with modified print_z and store in member variables
+            size_t start_obj_idx = m_temp_object_layers.size();
+            m_temp_object_layers.reserve(m_temp_object_layers.size() + object.layers().size());
+            object_layers_to_use.reserve(object.layers().size());
+            
             size_t layer_count = 0;
-        for (const Layer* original_layer : object.layers()) {
-            if (original_layer) {
+            for (const Layer* original_layer : object.layers()) {
+                if (original_layer) {
                     // 创建深拷贝前再次验证原始层的有效性
                     if (!original_layer->object()) {
                         BOOST_LOG_TRIVIAL(warning) << "⚠️ Original layer has null object, skipping layer " << layer_count;
                         object_layers_to_use.push_back(nullptr);
                         continue;
                     }
-                    
                     auto temp_layer = GCode::deep_copy_layer(original_layer, proxy_ptr);
                     if (!temp_layer) {
                         BOOST_LOG_TRIVIAL(error) << "🚨 Failed to create deep copy of layer " << layer_count;
                         object_layers_to_use.push_back(nullptr);
                         continue;
                     }
-                    
                     // 验证深拷贝层的完整性
                     if (!temp_layer->object() || temp_layer->object() != proxy_ptr->as_print_object()) {
                         BOOST_LOG_TRIVIAL(error) << "🚨 Deep copied layer has invalid object reference, layer " << layer_count;
                         object_layers_to_use.push_back(nullptr);
                         continue;
                     }
-                    
                     double original_print_z = temp_layer->print_z;
-                    
                     // 验证print_z值的有效性
                     if (!std::isfinite(original_print_z) || original_print_z < 0) {
                         BOOST_LOG_TRIVIAL(error) << "🚨 Invalid original print_z value: " << original_print_z << " for layer " << layer_count;
                         object_layers_to_use.push_back(nullptr);
                         continue;
                     }
-                    
                     temp_layer->print_z += dynamic_z_offset; // 🔥 将动态z偏移量加到print_z上，调整打印高度
-                    
                     // 验证修改后的print_z值
                     if (!std::isfinite(temp_layer->print_z) || temp_layer->print_z < 0) {
                         BOOST_LOG_TRIVIAL(error) << "🚨 Invalid adjusted print_z value: " << temp_layer->print_z << " for layer " << layer_count;
                         object_layers_to_use.push_back(nullptr);
                         continue;
                     }
-                    
                     BOOST_LOG_TRIVIAL(debug) << "   📏 Object layer[" << layer_count << "]: original_print_z=" 
                                            << original_print_z << " -> adjusted_print_z=" << temp_layer->print_z 
                                            << " (+dynamic_z_offset=" << dynamic_z_offset << ")";
-                    
-                object_layers_to_use.push_back(temp_layer.get());
-                m_temp_object_layers.push_back(std::move(temp_layer));
-                    layer_count++;
-            } else {
-                object_layers_to_use.push_back(nullptr);
+                    object_layers_to_use.push_back(temp_layer.get());
+                    m_temp_object_layers.push_back(std::move(temp_layer));
+                        layer_count++;
+                } else {
+                    object_layers_to_use.push_back(nullptr);
+                }
             }
-        }
-        
-        size_t start_support_idx = m_temp_support_layers.size();
-        m_temp_support_layers.reserve(m_temp_support_layers.size() + object.support_layers().size());
-        support_layers_to_use.reserve(object.support_layers().size());
+
+            size_t start_support_idx = m_temp_support_layers.size();
+            m_temp_support_layers.reserve(m_temp_support_layers.size() + object.support_layers().size());
+            support_layers_to_use.reserve(object.support_layers().size());
         
             size_t support_layer_count = 0;
-        for (const SupportLayer* original_layer : object.support_layers()) {
-            if (original_layer) {
+            for (const SupportLayer* original_layer : object.support_layers()) {
+                if (original_layer) {
                     // 创建深拷贝前再次验证原始支撑层的有效性
                     if (!original_layer->object()) {
                         BOOST_LOG_TRIVIAL(warning) << "⚠️ Original support layer has null object, skipping layer " << support_layer_count;
@@ -1612,12 +1604,12 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
                                            << original_print_z << " -> adjusted_print_z=" << temp_layer->print_z 
                                            << " (+dynamic_z_offset=" << dynamic_z_offset << ")";
                     
-                support_layers_to_use.push_back(temp_layer.get());
-                m_temp_support_layers.push_back(std::move(temp_layer));
-                    support_layer_count++;
-            } else {
-                support_layers_to_use.push_back(nullptr);
-            }
+                    support_layers_to_use.push_back(temp_layer.get());
+                    m_temp_support_layers.push_back(std::move(temp_layer));
+                        support_layer_count++;
+                } else {
+                    support_layers_to_use.push_back(nullptr);
+                }
             }
             
             // 检查深拷贝成功率，如果失败太多则回退到原始层
@@ -1890,11 +1882,7 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
         ordering_item.object_idx = i;
         ordering.reserve(ordering.size() + per_object[i].size());
         const LayerToPrint& front = per_object[i].front();
-        double y_dist_for_order = 0.0;
-        if (i > 0 && object_y_distance.find(0) != object_y_distance.end() && object_y_distance.find(i) != object_y_distance.end())
-            y_dist_for_order = object_y_distance[i] - object_y_distance[0];
         for (const LayerToPrint& ltp : per_object[i]) {
-            // Use the modified print_z from the layer (which already includes y_distance)
             ordering_item.print_z = ltp.print_z();
             ordering_item.layer_idx = &ltp - &front;
             ordering.emplace_back(ordering_item);
@@ -1925,9 +1913,6 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
         }
         layers_to_print.emplace_back(std::move(merged));
     }
-    auto m= layers_to_print.size();
-     BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("for (size_t i = 0; i < ordering.size();) {layers_to_print.size() = (%.3f)") % layers_to_print.size();
-
     return layers_to_print;
 }
 
@@ -3773,10 +3758,6 @@ void GCode::process_layers(
                 }
             } else {
                 const std::pair<coordf_t, std::vector<LayerToPrint>>& layer = layers_to_print[layer_to_print_idx++];
-                // const LayerTools& layer_tools = tool_ordering.tools_for_layer(layer.first);
-                // const LayerTools& layer_tools;
-                // if(is_belt_printer)
-                   
                 // 🔧 使用第一个LayerToPrint的original_print_z来查找LayerTools
                 coordf_t lookup_print_z = layer.first;  // 默认使用原来的值
                 if (!layer.second.empty()) {
@@ -3839,9 +3820,7 @@ void GCode::process_layers(
                         }
                     }
                 }
-                // }else{
-                //     layer_tools = tool_ordering.tools_for_layer(layer.first);
-                // }
+
                 print.set_status(80, Slic3r::format(_(L("Generating G-code: layer %1%")), std::to_string(layer_to_print_idx)));
                 if (m_wipe_tower && layer_tools.has_wipe_tower)
                     m_wipe_tower->next_layer();
@@ -4475,14 +4454,6 @@ namespace Skirt {
         // Prime all extruders printing over the 1st layer over the skirt lines.
         size_t n_loops = skirt.entities.size();
         size_t n_tools = layer_tools.extruders.size();
-        
-        // 检查extruders是否为空
-        if (n_tools == 0) {
-            BOOST_LOG_TRIVIAL(error) << "⚠️ layer_tools.extruders is empty in skirt_loops_per_extruder_all_printing - using extruder 0 as fallback";
-            skirt_loops_per_extruder_out[0] = std::pair<size_t, size_t>(0, n_loops);
-            return;
-        }
-        
         size_t lines_per_extruder = (n_loops + n_tools - 1) / n_tools;
 
         // BBS. Extrude skirt with first extruder if min_skirt_length is zero
@@ -4490,25 +4461,7 @@ namespace Skirt {
         // is left as a placeholder for when a multiextruder support is implemented. Then we will need to extrude the skirt loops for each extruder.
         //const PrintConfig &config = print.config();
         //if (config.min_skirt_length.value < EPSILON) {
-            // 🔒 线程安全访问extruders容器的第一个元素
-            unsigned int safe_first_extruder = 0;
-            bool got_safe_extruder = false;
-            
-            if (!layer_tools.extruders.empty()) {
-                try {
-                    safe_first_extruder = layer_tools.extruders.at(0);
-                    got_safe_extruder = true;
-                } catch (const std::out_of_range& e) {
-                    BOOST_LOG_TRIVIAL(error) << "🚨 out_of_range when accessing extruders[0] in skirt: " << e.what();
-                }
-            }
-            
-            if (got_safe_extruder) {
-                skirt_loops_per_extruder_out[safe_first_extruder] = std::pair<size_t, size_t>(0, n_loops);
-            } else {
-                BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: Failed to safely access first extruder for skirt, using extruder 0";
-                skirt_loops_per_extruder_out[0] = std::pair<size_t, size_t>(0, n_loops);
-            }
+            skirt_loops_per_extruder_out[layer_tools.extruders.front()] = std::pair<size_t, size_t>(0, n_loops);
         //} else {
         //    for (size_t i = 0; i < n_loops; i += lines_per_extruder)
         //        skirt_loops_per_extruder_out[layer_tools.extruders[i / lines_per_extruder]] = std::pair<size_t, size_t>(i, std::min(i + lines_per_extruder, n_loops));
@@ -4555,13 +4508,7 @@ namespace Skirt {
             if (valid) {
 #if 0
                 // Prime just the first printing extruder. This is original Slic3r's implementation.
-                if (!layer_tools.extruders.empty()) {
-                    // 安全访问extruders容器的第一个元素
-                    skirt_loops_per_extruder_out[layer_tools.extruders[0]] = std::pair<size_t, size_t>(0, print.config().skirt_loops.value);
-                } else {
-                    BOOST_LOG_TRIVIAL(error) << "⚠️ layer_tools.extruders is empty when generating skirt - using extruder 0 as fallback";
-                    skirt_loops_per_extruder_out[0] = std::pair<size_t, size_t>(0, print.config().skirt_loops.value);
-                }
+                skirt_loops_per_extruder_out[layer_tools.extruders.front()] = std::pair<size_t, size_t>(0, print.config().skirt_loops.value);
 #else
                 // Prime all extruders planned for this layer, see
                 skirt_loops_per_extruder_all_printing(print, skirt, layer_tools, skirt_loops_per_extruder_out);
