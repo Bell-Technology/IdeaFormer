@@ -1034,8 +1034,11 @@ void ToolOrdering::assign_custom_gcodes(const Print &print)
 					mode == CustomGCode::SingleExtruder || 
 						(custom_gcode.extruder <= int(num_filaments) && extruder_printing_above[unsigned(custom_gcode.extruder - 1)]) :
 				 	tool_change && tool_changes_as_color_changes);
-			if (pause_or_custom_gcode || apply_color_change)
-        		lt.custom_gcode = &custom_gcode;
+			// 🔧 Fix: Ensure ToolChange types are never assigned to LayerTools::custom_gcode
+			// ToolChange should be handled separately by LayerTools and not passed to emit_custom_gcode_per_print_z
+			// 🔧 Fix: Use value copy instead of pointer to avoid dangling pointer in multi-object printing
+			if ((pause_or_custom_gcode || apply_color_change) && !tool_change)
+        		lt.custom_gcode = custom_gcode;  // Copy the value, not the pointer
 			// Consume that custom G-code event.
 			++ custom_gcode_it;
 		}

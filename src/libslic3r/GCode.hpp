@@ -381,7 +381,7 @@ private:
     };
     void            _do_export(Print &print, GCodeOutputStream &file, ThumbnailsGeneratorCallback thumbnail_cb);
 
-    std::vector<LayerToPrint>                  		                   collect_layers_to_print_unstatic(const PrintObject &object, const double& y_distance, const double& z_distance = 0.0);
+    std::vector<LayerToPrint>                  		                   collect_layers_to_print_unstatic(const PrintObject &object, const double& z_distance = 0.0);
     std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>>        collect_layers_to_print_unstatic(const Print &print);
     static std::vector<LayerToPrint>        		                   collect_layers_to_print(const PrintObject &object);
     static std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> collect_layers_to_print(const Print &print);
@@ -400,6 +400,19 @@ private:
     );
 
     LayerResult process_layer(
+        const Print                     &print,
+        // Set of object & print layers of the same PrintObject and with the same print_z.
+        const std::vector<LayerToPrint> &layers,
+        const LayerTools  				&layer_tools,
+        const bool                       last_layer,
+		// Pairs of PrintObject index and its instance index.
+		const std::vector<const PrintInstance*> *ordering,
+        // If set to size_t(-1), then print all copies of all objects.
+        // Otherwise print a single copy of a single object.
+        const size_t                     single_object_idx = size_t(-1),
+        // BBS
+        const bool                       prime_extruder = false);
+    LayerResult process_layer_belt(
         const Print                     &print,
         // Set of object & print layers of the same PrintObject and with the same print_z.
         const std::vector<LayerToPrint> &layers,

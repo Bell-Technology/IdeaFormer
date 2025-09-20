@@ -4,8 +4,10 @@
 #define slic3r_ToolOrdering_hpp_
 
 #include "../libslic3r.h"
+#include "../CustomGCode.hpp"
 
 #include <utility>
+#include <optional>
 
 #include <boost/container/small_vector.hpp>
 
@@ -14,7 +16,6 @@ namespace Slic3r {
 class Print;
 class PrintObject;
 class LayerTools;
-namespace CustomGCode { struct Item; }
 class PrintRegion;
 
 // Object of this class holds information about whether an extrusion is printed immediately
@@ -131,7 +132,8 @@ public:
     size_t                      wipe_tower_partitions = 0;
     coordf_t 					wipe_tower_layer_height = 0.;
     // Custom G-code (color change, extruder switch, pause) to be performed before this layer starts to print.
-    const CustomGCode::Item    *custom_gcode = nullptr;
+    // 🔧 Fix: Use optional value instead of pointer to avoid dangling pointer issues in multi-object printing
+    std::optional<CustomGCode::Item> custom_gcode;
 
     WipingExtrusions& wiping_extrusions() {
         m_wiping_extrusions.set_layer_tools_ptr(this);
