@@ -4806,7 +4806,7 @@ LayerResult GCode::process_layer_belt(
 
 
     std::vector<double> distances;
-    if(ordering!= nullptr && is_belt_printer)
+    if(ordering!= nullptr)
     {
         const PrintInstance* instfirst = ordering->front();
 
@@ -4867,7 +4867,7 @@ LayerResult GCode::process_layer_belt(
     
     // 🎯 应用动态基准模型系统的z偏移量
     double dynamic_z_adjustment = 0.0;
-    if (object_layer && object_layer->object() && is_belt_printer) {
+    if (object_layer && object_layer->object()) {
         size_t object_id = object_layer->object()->get_id();
         auto it = m_object_id_to_unique_id_map.find(object_id);
         if (it != m_object_id_to_unique_id_map.end()) {

@@ -4826,17 +4826,7 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
                       m_processing_start_custom_gcode ? m_first_layer_height : m_interpolation_points[i].z()) +
                 m_extruder_offsets[m_extruder_id];
     }
-    
-    // 调试：在添加移动数据前记录偏移信息（仅前几次）
-    static int debug_move_count = 0;
-    if (debug_move_count < 5 && type == EMoveType::Extrude) {
-        BOOST_LOG_TRIVIAL(warning) << boost::format("GCodeProcessor移动[%d]: 原始位置(%.3f,%.3f,%.3f), 偏移(%.3f,%.3f,%.3f), 最终位置(%.3f,%.3f,%.3f)") 
-            % debug_move_count % m_end_position[X] % m_end_position[Y] % m_end_position[Z] 
-            % m_x_offset % m_y_offset % m_z_offset
-            % (m_end_position[X] + m_x_offset) % (m_end_position[Y] + m_y_offset) % (m_end_position[Z] - m_z_offset);
-        debug_move_count++;
-    }
-    
+
     m_result.moves.push_back({
         m_last_line_id,
         type,
