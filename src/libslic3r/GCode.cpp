@@ -1491,7 +1491,6 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
                 support_layers_to_use.push_back(layer);
             }
         } else {
-            // 添加深拷贝失败的回退机制
             bool deep_copy_successful = true;
             auto proxy_object = std::make_unique<PrintObjectProxy>(&object);
             PrintObjectProxy* proxy_ptr = proxy_object.get();
@@ -1612,7 +1611,7 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
                 }
             }
             
-            // 检查深拷贝成功率，如果失败太多则回退到原始层
+            // 检查深拷贝成功率
             double success_rate = object.layers().empty() ? 1.0 : (double)layer_count / object.layers().size();
             if (success_rate < 0.5) {
                 BOOST_LOG_TRIVIAL(error) << "🚨 Deep copy success rate too low (" << (success_rate * 100) 
@@ -1621,17 +1620,9 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
             }
             
             if (!deep_copy_successful) {
-                // 回退到原始层
                 BOOST_LOG_TRIVIAL(warning) << "⚠️ Falling back to original layers without Z offset for object_id=" << object.get_id();
                 object_layers_to_use.clear();
                 support_layers_to_use.clear();
-                
-                for (const Layer* layer : object.layers()) {
-                    object_layers_to_use.push_back(layer);
-                }
-                for (const SupportLayer* layer : object.support_layers()) {
-                    support_layers_to_use.push_back(layer);
-                }
             } else {
                 BOOST_LOG_TRIVIAL(warning) << "✅ DYNAMIC Z-OFFSET completed: " << layer_count << " object layers, " 
                                          << support_layer_count << " support layers adjusted by dynamic_z_offset=" << dynamic_z_offset;
@@ -1840,7 +1831,7 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
 
     for (size_t i = 0; i < print.objects().size(); ++i) {
         try {
-            // 使用Print中计算的y偏移量，如果没有则回退到旧逻辑
+            // 使用Print中计算的y偏移量
             double y_dist = 0.0;
             double z_dist = 0.0;
             
@@ -1858,12 +1849,6 @@ std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> GCode::collec
                 }
                 
                 BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" object_id=%d, y_dist=%.3f (for origin), z_dist=%.3f (for print_z) - from Print offset maps") % object_id % y_dist % z_dist;
-            } else {
-                // 回退到旧的逻辑
-                if (i > 0 && object_y_distance.find(0) != object_y_distance.end() && object_y_distance.find(i) != object_y_distance.end()) {
-                y_dist = object_y_distance[i] - object_y_distance[0];
-                }
-                BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(" object_id=%d, y_dist=%.3f (using legacy logic)") % object_id % y_dist;
             }
             
             // 🔍 DEBUG: 调用collect_layers_to_print_unstatic之前的参数检查
