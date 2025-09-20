@@ -2652,8 +2652,6 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
     {
         // Initialize Z offset system for multi-object/multi-instance printing
         BOOST_LOG_TRIVIAL(warning) << "🚀 Starting Z offset initialization for multi-object printing";
-        m_first_object_y_recorded = false;
-
         // Check if we need Y alignment and Z offset (multi-object OR any object with multiple instances)
         bool has_multiple_objects = print.objects().size() > 1;
         bool has_multiple_instances = false;
@@ -6894,32 +6892,6 @@ void GCode::set_origin(const Vec2d &pointf)
                                      << ", total available offsets: " << m_curr_print->m_object_y_offsets.size();
         }
     }
-    
-    // 保留原有的对齐逻辑作为备用（当新逻辑未激活时）
-    else if (m_align_to_first_object_y && m_first_object_y_recorded) {
-        double original_y = pointf.y();
-        
-        // Check if this is close to the first object's Y (within 0.5mm tolerance)
-        if (std::abs(original_y - m_first_object_y) <= 0.5) {
-            // This is likely the first object, keep its Y position unchanged
-            BOOST_LOG_TRIVIAL(warning) << "🎯 First object detected at Y=" << original_y 
-                                     << " (close to first_object_y=" << m_first_object_y 
-                                     << ") - keeping Y position unchanged";
-        } else if (std::abs(original_y - m_first_object_y) > 1.0) {
-            // This is a different object, align its Y to the first object's Y
-            adjusted_pointf.y() = m_first_object_y;
-            BOOST_LOG_TRIVIAL(warning) << "🔄 Y-axis alignment: moving object from Y=" << original_y 
-                                     << " to Y=" << m_first_object_y 
-                                     << " (difference: " << (original_y - m_first_object_y) << " mm)";
-        } else {
-            // Within 0.5-1.0mm range, treat as potentially the same object with slight differences
-            BOOST_LOG_TRIVIAL(warning) << "📍 Object at Y=" << original_y 
-                                     << " is close to first_object_y=" << m_first_object_y 
-                                     << " (diff=" << std::abs(original_y - m_first_object_y) 
-                                     << " mm) - keeping original position";
-        }
-    }
-    
     // if origin increases (goes towards right), last_pos decreases because it goes towards left
     if(is_belt_printer)
     {
