@@ -93,9 +93,7 @@ namespace Slic3r {
 static const float g_min_purge_volume = 100.f;
 static const float g_purge_volume_one_time = 135.f;
 static const int g_max_flush_count = 4;
-std::map<size_t, GCode::InstanceMap> GCode::m_object_max_map;
 GCode::InstanceMap                   GCode::m_object_instance_max_map;
-GCode::CenterMap                     GCode::m_object_instance_center_map;
 
 // static const size_t g_max_label_object = 64;
 
@@ -2654,11 +2652,7 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
     {
         // Initialize Z offset system for multi-object/multi-instance printing
         BOOST_LOG_TRIVIAL(warning) << "🚀 Starting Z offset initialization for multi-object printing";
-        m_instance_z_offsets.clear();
         m_first_object_y_recorded = false;
-        m_first_object_max_y = 0.0;
-        m_global_first_instance_key = 0;
-        m_current_instance_z_offset = 0.0;
 
         // Check if we need Y alignment and Z offset (multi-object OR any object with multiple instances)
         bool has_multiple_objects = print.objects().size() > 1;
@@ -4889,9 +4883,7 @@ LayerResult GCode::process_layer_belt(
     BOOST_LOG_TRIVIAL(debug) << "🔧 Using original layer_tools without modification, print_z=" << layer_tools.print_z;
     
     // Debug: Always log the Z offset check conditions and layer information
-    BOOST_LOG_TRIVIAL(warning) << "🔍 Z offset check conditions: m_align_to_first_object_y=" << m_align_to_first_object_y 
-                              << ", m_instance_z_offsets.empty()=" << m_instance_z_offsets.empty()
-                              << ", m_instance_z_offsets.size()=" << m_instance_z_offsets.size();
+    BOOST_LOG_TRIVIAL(warning) << "🔍 Z offset check conditions: m_align_to_first_object_y=" << m_align_to_first_object_y;
     
     BOOST_LOG_TRIVIAL(warning) << "📋 Layers info: layers.size()=" << layers.size();
     for (size_t i = 0; i < layers.size(); ++i) {
@@ -6970,14 +6962,8 @@ std::string GCode::change_layer(coordf_t print_z)
         gcode += m_writer.update_progress(++ m_layer_index, m_layer_count);
     //BBS
     // Apply both global z_offset and instance-specific Z offset
-    coordf_t z = is_belt_printer ? print_z + m_config.z_offset.value + m_current_instance_z_offset : print_z + m_config.z_offset.value;  // in unscaled coordinates
-    
-    if (m_current_instance_z_offset != 0.0) {
-        BOOST_LOG_TRIVIAL(warning) << "🔧 change_layer: applying Z offset - original print_z=" << print_z 
-                                  << ", global z_offset=" << m_config.z_offset.value
-                                  << ", instance Z offset=" << m_current_instance_z_offset
-                                  << ", final z=" << z;
-    }
+    coordf_t z = is_belt_printer ? print_z + m_config.z_offset.value : print_z + m_config.z_offset.value;  // in unscaled coordinates
+
     if (EXTRUDER_CONFIG(retract_when_changing_layer) && m_writer.will_move_z(z)) {
         LiftType lift_type = this->to_lift_type(ZHopType(EXTRUDER_CONFIG(z_hop_types)));
         //BBS: force to use SpiralLift when change layer if lift type is auto
@@ -9050,9 +9036,7 @@ std::string GCode::set_object_info(Print *print) {
                 
                 auto bbox      = inst.get_bounding_box();
                 auto center    = print->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
-                
-                // m_object_max_map.insert({object_id, bbox.max});
-                // m_object_instance_max_map.try_emplace(inst.id, bbox.max);
+
                 m_object_instance_max_map.try_emplace(inst.unique_id, bbox.max);
                 
                 // 获取当前模型的z偏移量
@@ -9072,7 +9056,6 @@ std::string GCode::set_object_info(Print *print) {
                    % center.x() % center.y() % object_id;
                 auto inst_name = get_instance_name(object, inst);
                 Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
-                m_object_instance_center_map.try_emplace(inst.id, center);
                 if (gflavor == gcfKlipper) {
                     gcode << "EXCLUDE_OBJECT_DEFINE NAME=" << inst_name << " CENTER=" << center.x() << "," << center.y()
                           << " POLYGON=" << polygon_to_string(inst.get_convex_hull_2d(), print) << "\n";
@@ -9086,7 +9069,6 @@ std::string GCode::set_object_info(Print *print) {
                     gcode << "\nM486 S-1\n";
                 }
             }
-            m_object_max_map.try_emplace(object_id-1, m_object_instance_max_map);
         }
     }
 

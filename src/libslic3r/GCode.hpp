@@ -342,10 +342,7 @@ private:
     bool is_belt_printer {false};
     using InstanceMap = std::map<size_t, Slic3r::Vec3d>;
     using CenterMap = std::map<size_t, Slic3r::Vec2d>;
-
-    static std::map<size_t, InstanceMap> m_object_max_map;
     static InstanceMap m_object_instance_max_map;
-    static CenterMap m_object_instance_center_map;
     
     // 动态z基准模型相关变量
     double m_reference_max_y = 0.0;  // 基准模型的max_y值
@@ -462,11 +459,6 @@ private:
     // 动态更新基准模型和z偏移量
     void            update_dynamic_z_offsets(const Print* print);
     
-    // 应用z偏移量到print_z
-    double          apply_z_offset(double original_print_z, size_t unique_id) const {
-        double z_offset = get_z_offset(unique_id);
-        return original_print_z + z_offset;
-    }
     std::string     preamble();
     // BBS
     std::string     change_layer(coordf_t print_z);
@@ -576,8 +568,6 @@ private:
        This affects the input arguments supplied to the extrude*() and travel_to()
        methods. */
     Vec2d                               m_origin;
-    // Y coordinate offset to align all objects to the first object's Y position
-    double                              m_y_offset { 0.0 };
     // Store the first object's Y coordinate for reference
     double                              m_first_object_y { 0.0 };
     // Current object being processed (to determine if offset should be applied)
@@ -586,15 +576,6 @@ private:
     bool                                m_align_to_first_object_y { false };
     // Whether the first object's Y position has been recorded
     bool                                m_first_object_y_recorded { false };
-    // Store the first object's rightmost Y coordinate (bbox.max.y())
-    double                              m_first_object_max_y { 0.0 };
-    // Map to store Z offset for each instance based on Y distance from first object
-    // Using compound key: (object_id << 32) | instance_unique_id to avoid conflicts
-    std::map<uint64_t, double>          m_instance_z_offsets;
-    // Store the compound key of the global first instance (should always have 0 offset)
-    uint64_t                            m_global_first_instance_key { 0 };
-    // Current instance Z offset for use in change_layer function
-    double                              m_current_instance_z_offset { 0.0 };
     FullPrintConfig                     m_config;
     DynamicConfig                       m_calib_config;
     // scaled G-code resolution
