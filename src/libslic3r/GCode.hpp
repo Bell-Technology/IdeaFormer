@@ -568,14 +568,11 @@ private:
        This affects the input arguments supplied to the extrude*() and travel_to()
        methods. */
     Vec2d                               m_origin;
-    // Store the first object's Y coordinate for reference
-    double                              m_first_object_y { 0.0 };
     // Current object being processed (to determine if offset should be applied)
     size_t                              m_current_object_id { 0 };
     // Whether to align other objects' Y to the first object's Y
     bool                                m_align_to_first_object_y { false };
-    // Whether the first object's Y position has been recorded
-    bool                                m_first_object_y_recorded { false };
+
     FullPrintConfig                     m_config;
     DynamicConfig                       m_calib_config;
     // scaled G-code resolution
