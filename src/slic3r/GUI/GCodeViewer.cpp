@@ -2539,7 +2539,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
         float min_z = std::numeric_limits<float>::max();
 
         for (const auto& move : mutable_result.moves) {
-            if (move.extrusion_role == ExtrusionRole::erExternalPerimeter || move.extrusion_role == ExtrusionRole::erBottomSurface) {
+            if ((move.extrusion_role == ExtrusionRole::erExternalPerimeter||move.extrusion_role == ExtrusionRole::erOverhangPerimeter ||move.extrusion_role == ExtrusionRole::erPerimeter)&& move.type == EMoveType::Extrude) {
                 min_z = std::min(min_z, move.position.z());
             }
         }
@@ -2622,7 +2622,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
         {
             double dx = 0; 
             double dy = model_position[1]-bbox_center[1];
-            double dz = model_position[2]-bbox_center[2];
+            double dz = -bbox_center[2];
             BOOST_LOG_TRIVIAL(warning) << boost::format("dx dy dz = (%.3f, %.3f, %.3f)") % dx % dy % dz;
             BOOST_LOG_TRIVIAL(warning) << boost::format("m[0] m[1] m[2] = (%.3f, %.3f, %.3f)") % model_position[0] % model_position[1] % model_position[2];
             BOOST_LOG_TRIVIAL(warning) << boost::format("bbox_center[0] bbox_center[1] bbox_center[2] = (%.3f, %.3f, %.3f)") % bbox_center[0] % bbox_center[1] % bbox_center[2];
