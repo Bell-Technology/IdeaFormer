@@ -118,17 +118,8 @@ static void set_option_value(ConfigOptionFloats& option, size_t id, float value)
 
 static float get_option_value(const ConfigOptionFloats& option, size_t id)
 {
-    // 🔧 Fix: Enhanced bounds checking to prevent crashes in multi-object printing
-    if (option.values.empty()) {
-        return 0.0f;
-    }
-    
-    if (id < option.values.size()) {
-        return static_cast<float>(option.values[id]);
-    }
-    
-    // Fallback: use the last available value, but ensure array is not empty
-    return static_cast<float>(option.values.back());
+    return option.values.empty() ? 0.0f :
+        ((id < option.values.size()) ? static_cast<float>(option.values[id]) : static_cast<float>(option.values.back()));
 }
 
 static float estimated_acceleration_distance(float initial_rate, float target_rate, float acceleration)
@@ -4825,17 +4816,6 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
         m_line_id + 1 :
         ((type == EMoveType::Seam) ? m_last_line_id : m_line_id);
 
-    // 🔧 Fix: Add bounds checking for array access to prevent crashes
-    Vec3f safe_extruder_offset = DEFAULT_EXTRUDER_OFFSET;
-    
-    // Safely access extruder_offsets array - check once and use throughout
-    if (static_cast<size_t>(m_extruder_id) < m_extruder_offsets.size()) {
-        safe_extruder_offset = m_extruder_offsets[m_extruder_id];
-    } else {
-        BOOST_LOG_TRIVIAL(error) << "🚨 GCodeProcessor: m_extruder_id " << m_extruder_id 
-                               << " out of bounds for m_extruder_offsets.size()=" << m_extruder_offsets.size();
-    }
-
     //BBS: apply plate's and extruder's offset to arc interpolation points
     if (path_type == EMovePathType::Arc_move_cw ||
         path_type == EMovePathType::Arc_move_ccw) {
@@ -4844,18 +4824,19 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
                 Vec3f(m_interpolation_points[i].x() + m_x_offset,
                       m_interpolation_points[i].y() + m_y_offset,
                       m_processing_start_custom_gcode ? m_first_layer_height : m_interpolation_points[i].z()) +
-                safe_extruder_offset;
+                m_extruder_offsets[m_extruder_id];
     }
     
-    // Safely access extruder_temps array
-    float safe_extruder_temp = 0.0f;
-    if (static_cast<size_t>(m_extruder_id) < m_extruder_temps.size()) {
-        safe_extruder_temp = m_extruder_temps[m_extruder_id];
-    } else {
-        BOOST_LOG_TRIVIAL(error) << "🚨 GCodeProcessor: m_extruder_id " << m_extruder_id 
-                               << " out of bounds for m_extruder_temps.size()=" << m_extruder_temps.size();
+    // 调试：在添加移动数据前记录偏移信息（仅前几次）
+    static int debug_move_count = 0;
+    if (debug_move_count < 5 && type == EMoveType::Extrude) {
+        BOOST_LOG_TRIVIAL(warning) << boost::format("GCodeProcessor移动[%d]: 原始位置(%.3f,%.3f,%.3f), 偏移(%.3f,%.3f,%.3f), 最终位置(%.3f,%.3f,%.3f)") 
+            % debug_move_count % m_end_position[X] % m_end_position[Y] % m_end_position[Z] 
+            % m_x_offset % m_y_offset % m_z_offset
+            % (m_end_position[X] + m_x_offset) % (m_end_position[Y] + m_y_offset) % (m_end_position[Z] - m_z_offset);
+        debug_move_count++;
     }
-
+    
     m_result.moves.push_back({
         m_last_line_id,
         type,
@@ -4863,7 +4844,7 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
         m_extruder_id,
         m_cp_color.current,
         //BBS: add plate's offset to the rendering vertices
-        Vec3f(m_end_position[X] + m_x_offset, m_end_position[Y] + m_y_offset, m_processing_start_custom_gcode ? m_first_layer_height : m_end_position[Z]- m_z_offset) + safe_extruder_offset,
+        Vec3f(m_end_position[X] + m_x_offset, m_end_position[Y] + m_y_offset, m_processing_start_custom_gcode ? m_first_layer_height : m_end_position[Z]- m_z_offset) + m_extruder_offsets[m_extruder_id],
         static_cast<float>(m_end_position[E] - m_start_position[E]),
         m_feedrate,
         m_width,
@@ -4871,12 +4852,12 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
         m_mm3_per_mm,
         m_travel_dist,
         m_fan_speed,
-        safe_extruder_temp,
+        m_extruder_temps[m_extruder_id],
         static_cast<float>(m_result.moves.size()),
         static_cast<float>(m_layer_id), //layer_duration: set later
         //BBS: add arc move related data
         path_type,
-        Vec3f(m_arc_center(0, 0) + m_x_offset, m_arc_center(1, 0) + m_y_offset, m_arc_center(2, 0)) + safe_extruder_offset,
+        Vec3f(m_arc_center(0, 0) + m_x_offset, m_arc_center(1, 0) + m_y_offset, m_arc_center(2, 0)) + m_extruder_offsets[m_extruder_id],
         m_interpolation_points,
     });
 
@@ -4904,9 +4885,7 @@ void GCodeProcessor::set_extrusion_role(ExtrusionRole role)
 
 float GCodeProcessor::minimum_feedrate(PrintEstimatedStatistics::ETimeMode mode, float feedrate) const
 {
-    // 🔧 Fix: Add bounds checking for multi-object printing safety
-    if (m_time_processor.machine_limits.machine_min_extruding_rate.empty() || 
-        static_cast<size_t>(mode) >= static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count))
+    if (m_time_processor.machine_limits.machine_min_extruding_rate.empty())
         return feedrate;
 
     return std::max(feedrate, get_option_value(m_time_processor.machine_limits.machine_min_extruding_rate, static_cast<size_t>(mode)));
@@ -4914,9 +4893,7 @@ float GCodeProcessor::minimum_feedrate(PrintEstimatedStatistics::ETimeMode mode,
 
 float GCodeProcessor::minimum_travel_feedrate(PrintEstimatedStatistics::ETimeMode mode, float feedrate) const
 {
-    // 🔧 Fix: Add bounds checking for multi-object printing safety
-    if (m_time_processor.machine_limits.machine_min_travel_rate.empty() || 
-        static_cast<size_t>(mode) >= static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count))
+    if (m_time_processor.machine_limits.machine_min_travel_rate.empty())
         return feedrate;
 
     return std::max(feedrate, get_option_value(m_time_processor.machine_limits.machine_min_travel_rate, static_cast<size_t>(mode)));
@@ -4924,10 +4901,6 @@ float GCodeProcessor::minimum_travel_feedrate(PrintEstimatedStatistics::ETimeMod
 
 float GCodeProcessor::get_axis_max_feedrate(PrintEstimatedStatistics::ETimeMode mode, Axis axis) const
 {
-    // 🔧 Fix: Add bounds checking for multi-object printing safety
-    if (static_cast<size_t>(mode) >= static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count))
-        return 0.0f;
-        
     switch (axis)
     {
     case X: { return get_option_value(m_time_processor.machine_limits.machine_max_speed_x, static_cast<size_t>(mode)); }
@@ -4940,10 +4913,6 @@ float GCodeProcessor::get_axis_max_feedrate(PrintEstimatedStatistics::ETimeMode 
 
 float GCodeProcessor::get_axis_max_acceleration(PrintEstimatedStatistics::ETimeMode mode, Axis axis) const
 {
-    // 🔧 Fix: Add bounds checking for multi-object printing safety
-    if (static_cast<size_t>(mode) >= static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count))
-        return 0.0f;
-        
     switch (axis)
     {
     case X: { return get_option_value(m_time_processor.machine_limits.machine_max_acceleration_x, static_cast<size_t>(mode)); }
@@ -4956,10 +4925,6 @@ float GCodeProcessor::get_axis_max_acceleration(PrintEstimatedStatistics::ETimeM
 
 float GCodeProcessor::get_axis_max_jerk(PrintEstimatedStatistics::ETimeMode mode, Axis axis) const
 {
-    // 🔧 Fix: Add bounds checking for multi-object printing safety
-    if (static_cast<size_t>(mode) >= static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count))
-        return 0.0f;
-        
     switch (axis)
     {
     case X: { return get_option_value(m_time_processor.machine_limits.machine_max_jerk_x, static_cast<size_t>(mode)); }
@@ -4972,10 +4937,6 @@ float GCodeProcessor::get_axis_max_jerk(PrintEstimatedStatistics::ETimeMode mode
 
 Vec3f GCodeProcessor::get_xyz_max_jerk(PrintEstimatedStatistics::ETimeMode mode) const
 {
-    // 🔧 Fix: Add bounds checking for multi-object printing safety
-    if (static_cast<size_t>(mode) >= static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count))
-        return Vec3f(0.0f, 0.0f, 0.0f);
-        
     return Vec3f(get_option_value(m_time_processor.machine_limits.machine_max_jerk_x, static_cast<size_t>(mode)),
         get_option_value(m_time_processor.machine_limits.machine_max_jerk_y, static_cast<size_t>(mode)),
         get_option_value(m_time_processor.machine_limits.machine_max_jerk_z, static_cast<size_t>(mode)));

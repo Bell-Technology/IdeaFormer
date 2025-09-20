@@ -3781,7 +3781,75 @@ void GCode::process_layers(
                 }
             } else {
                 const std::pair<coordf_t, std::vector<LayerToPrint>>& layer = layers_to_print[layer_to_print_idx++];
-                const LayerTools& layer_tools = tool_ordering.tools_for_layer(layer.first);
+                // const LayerTools& layer_tools = tool_ordering.tools_for_layer(layer.first);
+                // const LayerTools& layer_tools;
+                // if(is_belt_printer)
+                   
+                // 🔧 使用第一个LayerToPrint的original_print_z来查找LayerTools
+                coordf_t lookup_print_z = layer.first;  // 默认使用原来的值
+                if (!layer.second.empty()) {
+                    lookup_print_z = layer.second[0].original_print_z;  // 使用保存的原始print_z
+                    BOOST_LOG_TRIVIAL(debug) << "🔧 Using original_print_z=" << lookup_print_z 
+                                           << " instead of layer.first=" << layer.first << " for LayerTools lookup";
+                }
+                BOOST_LOG_TRIVIAL(debug) << "🔍 Getting layer_tools for print_z=" << lookup_print_z;
+                const LayerTools& layer_tools = is_belt_printer ? tool_ordering.tools_for_layer(lookup_print_z) : tool_ordering.tools_for_layer(layer.first);
+                if(is_belt_printer)
+                {
+                    // 验证获取的layer_tools的有效性
+                    BOOST_LOG_TRIVIAL(debug) << "🔍 Validating layer_tools before process_layer call";
+                    try {
+                        // 尝试访问layer_tools的基本属性
+                        [[maybe_unused]] auto extruders_size = layer_tools.extruders.size();
+                        [[maybe_unused]] bool has_wipe = layer_tools.has_wipe_tower;
+                        BOOST_LOG_TRIVIAL(debug) << "🔍 layer_tools validation passed: extruders_size=" << extruders_size 
+                                               << ", has_wipe_tower=" << has_wipe;
+                    } catch (const std::exception& e) {
+                        BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: layer_tools validation failed: " << e.what();
+                        BOOST_LOG_TRIVIAL(error) << "🚨 This may cause crash in process_layer - skipping layer";
+                        return LayerResult::make_nop_layer_result();
+                    } catch (...) {
+                        BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: layer_tools validation failed with unknown exception";
+                        BOOST_LOG_TRIVIAL(error) << "🚨 This may cause crash in process_layer - skipping layer";
+                        return LayerResult::make_nop_layer_result();
+                    }
+
+                    // 验证层数据的完整性
+                    BOOST_LOG_TRIVIAL(debug) << "🔍 Validating layer data before process_layer call";
+                    for (size_t i = 0; i < layer.second.size(); ++i) {
+                        const LayerToPrint& ltp = layer.second[i];
+                        try {
+                            // 验证层对象的基本属性
+                            if (ltp.object_layer) {
+                                [[maybe_unused]] auto layer_id = ltp.object_layer->id();
+                                [[maybe_unused]] auto print_z = ltp.object_layer->print_z;
+                                [[maybe_unused]] const PrintObject* obj = ltp.object_layer->object();
+                                if (!obj) {
+                                    BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: LayerToPrint[" << i << "] has null object_layer->object()";
+                                    return LayerResult::make_nop_layer_result();
+                                }
+                            }
+                            if (ltp.support_layer) {
+                                [[maybe_unused]] auto layer_id = ltp.support_layer->id();
+                                [[maybe_unused]] auto print_z = ltp.support_layer->print_z;
+                                [[maybe_unused]] const PrintObject* obj = ltp.support_layer->object();
+                                if (!obj) {
+                                    BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: LayerToPrint[" << i << "] has null support_layer->object()";
+                                    return LayerResult::make_nop_layer_result();
+                                }
+                            }
+                        } catch (const std::exception& e) {
+                            BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: LayerToPrint[" << i << "] validation failed: " << e.what();
+                            return LayerResult::make_nop_layer_result();
+                        } catch (...) {
+                            BOOST_LOG_TRIVIAL(error) << "🚨 CRITICAL: LayerToPrint[" << i << "] validation failed with unknown exception";
+                            return LayerResult::make_nop_layer_result();
+                        }
+                    }
+                }
+                // }else{
+                //     layer_tools = tool_ordering.tools_for_layer(layer.first);
+                // }
                 print.set_status(80, Slic3r::format(_(L("Generating G-code: layer %1%")), std::to_string(layer_to_print_idx)));
                 if (m_wipe_tower && layer_tools.has_wipe_tower)
                     m_wipe_tower->next_layer();
@@ -5178,9 +5246,7 @@ LayerResult GCode::process_layer_belt(
 
     if (single_object_instance_idx == size_t(-1)) {
         // Normal (non-sequential) print.
-        // 🔧 Fix: Handle optional custom_gcode safely to prevent dangling pointer access
-        const CustomGCode::Item* safe_custom_gcode = layer_tools.custom_gcode.has_value() ? &layer_tools.custom_gcode.value() : nullptr;
-        gcode += ProcessLayer::emit_custom_gcode_per_print_z(*this, safe_custom_gcode, m_writer.extruder()->id(), first_extruder_id, print.config());
+        gcode += ProcessLayer::emit_custom_gcode_per_print_z(*this, layer_tools.custom_gcode, m_writer.extruder()->id(), first_extruder_id, print.config());
     }
 
     // BBS: get next extruder according to flush and soluble
@@ -6112,9 +6178,7 @@ LayerResult GCode::process_layer(
 
     if (single_object_instance_idx == size_t(-1)) {
         // Normal (non-sequential) print.
-        // 🔧 Fix: Handle optional custom_gcode safely to prevent dangling pointer access
-        const CustomGCode::Item* safe_custom_gcode = layer_tools.custom_gcode.has_value() ? &layer_tools.custom_gcode.value() : nullptr;
-        gcode += ProcessLayer::emit_custom_gcode_per_print_z(*this, safe_custom_gcode, m_writer.extruder()->id(), first_extruder_id, print.config());
+        gcode += ProcessLayer::emit_custom_gcode_per_print_z(*this, layer_tools.custom_gcode, m_writer.extruder()->id(), first_extruder_id, print.config());
     }
 
     // BBS: get next extruder according to flush and soluble
