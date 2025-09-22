@@ -247,6 +247,21 @@ class GCodeViewer
             Endpoint endpoint = { b_id, i_id, s_id, move.position };
             sub_paths.push_back({ endpoint , endpoint });
         }
+        void extend_last_sub_path(float length_mm) {
+            if (sub_paths.empty())
+                return;
+
+            auto& sub = sub_paths.back();
+            Vec3f dir = sub.last.position - sub.first.position;
+            // float len = dir.length();
+            float len = dir.norm();  // ✅ 计算向量长度
+
+
+            if (len > 0.0f) {
+                Vec3f unit_dir = dir / len;  // 单位方向向量
+                sub.last.position += unit_dir * length_mm;  // 沿方向延长
+            }
+        }
     };
 
     // Used to batch the indices needed to render the paths
@@ -796,6 +811,7 @@ mutable bool m_no_render_path { false };
 public:
     GCodeViewer();
     ~GCodeViewer();
+    static bool is_belt_printer;
     void setMarkerParam(bool &belt_printer, double &gantry_angle);
     Transform3d trafo_belt_transform_inverse_matrix();
     void applyTransform_Vec3f(Slic3r::Vec3f& vertice, const Transform3d& transform);
@@ -900,7 +916,6 @@ public:
 
 private:
     double m_gantry_angle { 0.0 };
-    bool is_belt_printer { false };
     Transform3d m_transform_matrix = Transform3d::Identity();
 
     void load_toolpaths(const GCodeProcessorResult& gcode_result, const BuildVolume& build_volume, const std::vector<BoundingBoxf3>& exclude_bounding_box);
