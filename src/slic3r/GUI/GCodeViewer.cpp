@@ -190,51 +190,10 @@ bool GCodeViewer::Path::matches(const GCodeProcessorResult::MoveVertex& move) co
     case EMoveType::Seam:
     case EMoveType::Extrude: {
         // use rounding to reduce the number of generated paths
-        float expected_height, expected_width;
-        if (GCodeViewer::is_belt_printer) {
-            // Apply conservative belt transformation to avoid geometric distortion
-            float role_offset = 0.0f;
-            switch(move.extrusion_role) {
-                case ExtrusionRole::erExternalPerimeter:
-                case ExtrusionRole::erOverhangPerimeter:
-                    role_offset = 0.005f; // Slight offset for perimeters
-                    break;
-                case ExtrusionRole::erInternalInfill:
-                    role_offset = 0.002f; // Minimal offset for infill
-                    break;
-                default:
-                    role_offset = 0.001f; // Tiny offset for other roles
-                    break;
-            }
-            
-            float belt_height = move.height * std::sqrt(2.0f) + 0.01f + role_offset;
-            expected_height = round_to_bin(belt_height);
-            expected_width = round_to_bin(move.width * std::sqrt(2.0f));
-        } else {
-            expected_height = round_to_bin(move.height);
-            expected_width = round_to_bin(move.width);
-        }
-        // For belt printer, relax matching conditions due to angled transformation
-        if (GCodeViewer::is_belt_printer) {
-            // More tolerant z-coordinate check for belt printer
-            float z_tolerance = std::max(expected_height * 3.0f, 1.0f);
-            bool z_check_passed = move.position.z() <= (sub_paths.front().first.position.z() + z_tolerance);
-            
-            // More tolerant volumetric rate check (15% instead of 5%)
-            bool volumetric_rate_match = matches_percent(volumetric_rate, move.volumetric_rate(), 0.15f);
-            
-            return type == move.type && extruder_id == move.extruder_id && cp_color_id == move.cp_color_id && role == move.extrusion_role &&
-                z_check_passed && feedrate == move.feedrate && fan_speed == move.fan_speed &&
-                height == expected_height && width == expected_width && volumetric_rate_match;
-                // Skip layer_time check for belt printer as it may vary significantly
-        } else {
-            // Standard matching for regular printers
-            bool z_check_passed = move.position.z() <= sub_paths.front().first.position.z();
-            return type == move.type && extruder_id == move.extruder_id && cp_color_id == move.cp_color_id && role == move.extrusion_role &&
-                z_check_passed && feedrate == move.feedrate && fan_speed == move.fan_speed &&
-                height == expected_height && width == expected_width &&
-                matches_percent(volumetric_rate, move.volumetric_rate(), 0.05f) && layer_time == move.layer_duration;
-        }
+        return type == move.type && extruder_id == move.extruder_id && cp_color_id == move.cp_color_id && role == move.extrusion_role &&
+            move.position.z() <= sub_paths.front().first.position.z() && feedrate == move.feedrate && fan_speed == move.fan_speed &&
+            height == round_to_bin(move.height) && width == round_to_bin(move.width) &&
+            matches_percent(volumetric_rate, move.volumetric_rate(), 0.05f) && layer_time == move.layer_duration;
     }
     case EMoveType::Travel: {
         return type == move.type && feedrate == move.feedrate && extruder_id == move.extruder_id && cp_color_id == move.cp_color_id;
@@ -288,22 +247,6 @@ void GCodeViewer::TBuffer::add_path(const GCodeProcessorResult::MoveVertex& move
             round_to_bin(belt_height), round_to_bin(move.width * std::sqrt(2.0f)),
             move.feedrate, move.fan_speed, move.temperature,
             move.volumetric_rate(), move.layer_duration, move.extruder_id, move.cp_color_id, { { endpoint, endpoint } } });
-        // for(auto& path : paths){
-        //     const auto& sub = path.sub_paths.back();
-        //     const Vec3f& p0 = sub.first.position;
-        //     const Vec3f& p1_before = sub.last.position;
-
-        //     BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(": before extend, first=(%.3f, %.3f, %.3f), last=(%.3f, %.3f, %.3f)")
-        //         % p0.x() % p0.y() % p0.z()
-        //         % p1_before.x() % p1_before.y() % p1_before.z();
-
-        //     path.extend_last_sub_path(2000);
-
-        //     const Vec3f& p1_after = path.sub_paths.back().last.position;
-        //     BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ << boost::format(": after extend, first=(%.3f, %.3f, %.3f), last=(%.3f, %.3f, %.3f)")
-        //         % p0.x() % p0.y() % p0.z()
-        //         % p1_after.x() % p1_after.y() % p1_after.z();
-        // }
     }else{
         paths.push_back({ move.type, move.extrusion_role, move.delta_extruder,
             round_to_bin(move.height), round_to_bin(move.width),
@@ -1244,32 +1187,8 @@ void GCodeViewer::refresh(const GCodeProcessorResult& gcode_result, const std::v
         {
         case EMoveType::Extrude:
         {
-            float range_height, range_width;
-            if (is_belt_printer) {
-                // Apply conservative belt transformation to avoid geometric distortion
-                float role_offset = 0.0f;
-                switch(curr.extrusion_role) {
-                    case ExtrusionRole::erExternalPerimeter:
-                    case ExtrusionRole::erOverhangPerimeter:
-                        role_offset = 0.005f; // Slight offset for perimeters
-                        break;
-                    case ExtrusionRole::erInternalInfill:
-                        role_offset = 0.002f; // Minimal offset for infill
-                        break;
-                    default:
-                        role_offset = 0.001f; // Tiny offset for other roles
-                        break;
-                }
-                
-                float belt_height = curr.height * std::sqrt(2.0f) + 0.01f + role_offset;
-                range_height = round_to_bin(belt_height);
-                range_width = round_to_bin(curr.width * std::sqrt(2.0f));
-            } else {
-                range_height = round_to_bin(curr.height);
-                range_width = round_to_bin(curr.width);
-            }
-            m_extrusions.ranges.height.update_from(range_height);
-            m_extrusions.ranges.width.update_from(range_width);
+            m_extrusions.ranges.height.update_from(round_to_bin(curr.height));
+            m_extrusions.ranges.width.update_from(round_to_bin(curr.width));
             m_extrusions.ranges.fan_speed.update_from(curr.fan_speed);
             m_extrusions.ranges.temperature.update_from(curr.temperature);
             if (curr.delta_extruder > 0.005 && curr.travel_dist > 0.01) {

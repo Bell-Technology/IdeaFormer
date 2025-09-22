@@ -247,21 +247,6 @@ class GCodeViewer
             Endpoint endpoint = { b_id, i_id, s_id, move.position };
             sub_paths.push_back({ endpoint , endpoint });
         }
-        void extend_last_sub_path(float length_mm) {
-            if (sub_paths.empty())
-                return;
-
-            auto& sub = sub_paths.back();
-            Vec3f dir = sub.last.position - sub.first.position;
-            // float len = dir.length();
-            float len = dir.norm();  // ✅ 计算向量长度
-
-
-            if (len > 0.0f) {
-                Vec3f unit_dir = dir / len;  // 单位方向向量
-                sub.last.position += unit_dir * length_mm;  // 沿方向延长
-            }
-        }
     };
 
     // Used to batch the indices needed to render the paths
