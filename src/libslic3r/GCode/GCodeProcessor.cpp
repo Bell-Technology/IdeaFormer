@@ -7,6 +7,7 @@
 #include "libslic3r/LocalesUtils.hpp"
 #include "libslic3r/format.hpp"
 #include "GCodeProcessor.hpp"
+#include "libslic3r/BeltPrinterHelper.hpp"
 
 #include <boost/log/trivial.hpp>
 #include <boost/algorithm/string/predicate.hpp>
@@ -700,6 +701,8 @@ GCodeProcessor::GCodeProcessor()
 
 void GCodeProcessor::apply_config(const PrintConfig& config)
 {
+    double gantry_angle = config.gantry_angle.value;
+    is_belt_printer = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
     m_parser.apply_config(config);
 
     m_flavor = config.gcode_flavor;
@@ -1163,6 +1166,8 @@ void GCodeProcessor::reset()
     m_y_offset = 0.0f;
 
     m_extrusion_role = erNone;
+    m_skip_first_brim_line = true;  // Skip first extrusion move in brim by default
+    is_belt_printer = false;
     m_extruder_id = 0;
     m_last_extruder_id = 0;
     m_extruder_colors.resize(MIN_EXTRUDERS_COUNT);
@@ -2597,6 +2602,16 @@ void GCodeProcessor::process_G0(const GCodeReader::GCodeLine& line)
 
 void GCodeProcessor::process_G1(const GCodeReader::GCodeLine& line, const std::optional<unsigned int>& remaining_internal_g1_lines)
 {
+    // Skip the first extrusion move in brim section
+    if (m_skip_first_brim_line && m_extrusion_role == erBrim && is_belt_printer) {
+        // Check if this is an extrusion move (has E value > 0)
+        if (line.has_e() && line.e() > 0.0f) {
+            // This is the first extrusion move in brim, skip it
+            m_skip_first_brim_line = false;  // Disable skipping for subsequent moves
+            return;
+        }
+    }
+
     float filament_diameter = (static_cast<size_t>(m_extruder_id) < m_result.filament_diameters.size()) ? m_result.filament_diameters[m_extruder_id] : m_result.filament_diameters.back();
     float filament_radius = 0.5f * filament_diameter;
     float area_filament_cross_section = static_cast<float>(M_PI) * sqr(filament_radius);

@@ -712,6 +712,7 @@ class Print;
         float m_fan_speed; // percentage
         float m_z_offset; // mm
         ExtrusionRole m_extrusion_role;
+        bool m_skip_first_brim_line;  // Flag to skip first extrusion move in brim
         unsigned char m_extruder_id;
         unsigned char m_last_extruder_id;
         ExtruderColors m_extruder_colors;
@@ -761,6 +762,7 @@ class Print;
         UsedFilaments m_used_filaments;
 
         Print* m_print{ nullptr };
+        bool is_belt_printer{ false };
 
         GCodeProcessorResult m_result;
         static unsigned int s_result_id;
