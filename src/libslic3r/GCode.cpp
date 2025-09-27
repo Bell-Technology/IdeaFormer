@@ -1140,301 +1140,11 @@ void GCode::PlaceholderParserIntegration::validate_output_vector_variables()
     }
 }
 
-// PrintObjectProxy implementation with enhanced safety for copied objects
-GCode::PrintObjectProxy::PrintObjectProxy(const PrintObject* original) : m_original(original) {
-    if (!original) {
-        throw std::invalid_argument("PrintObjectProxy: original cannot be null");
-    }
-    
-    // Store object address for debugging copied objects
-    m_object_address = reinterpret_cast<uintptr_t>(original);
-    
-    BOOST_LOG_TRIVIAL(debug) << "PrintObjectProxy created for object at address: " 
-                           << std::hex << m_object_address << std::dec
-                           << ", object_id: " << original->get_id();
-}
+// PrintObjectProxy and deep copy implementations moved to BeltGcodeHelper.cpp
 
-size_t GCode::PrintObjectProxy::get_id() const {
-    return m_original->get_id();
-}
 
-const Vec3crd& GCode::PrintObjectProxy::size() const {
-    return m_original->size();
-}
 
-const PrintObjectConfig& GCode::PrintObjectProxy::config() const {
-    return m_original->config();
-}
 
-const Transform3d& GCode::PrintObjectProxy::trafo() const {
-    return m_original->trafo();
-}
-
-const Point& GCode::PrintObjectProxy::center_offset() const {
-    return m_original->center_offset();
-}
-
-const std::vector<PrintInstance>& GCode::PrintObjectProxy::instances() const {
-    return m_original->instances();
-}
-
-Print* GCode::PrintObjectProxy::print() const {
-    return const_cast<Print*>(m_original->print());
-}
-
-ModelObject* GCode::PrintObjectProxy::model_object() const {
-    return const_cast<ModelObject*>(m_original->model_object());
-}
-
-double GCode::PrintObjectProxy::max_z() const {
-    return m_original->max_z();
-}
-
-coord_t GCode::PrintObjectProxy::height() const {
-    return m_original->height();
-}
-
-BoundingBox GCode::PrintObjectProxy::bounding_box() const {
-    return m_original->bounding_box();
-}
-
-const PrintObject* GCode::PrintObjectProxy::get_original() const {
-    return m_original;
-}
-
-PrintObject* GCode::PrintObjectProxy::as_print_object() const {
-    return const_cast<PrintObject*>(m_original);
-}
-
-// Deep copy function for LayerRegion
-std::unique_ptr<LayerRegion, GCode::LayerRegionDeleter> GCode::deep_copy_layer_region(const LayerRegion* original, Layer* new_layer) {
-    if (!original) {
-        BOOST_LOG_TRIVIAL(debug) << "deep_copy_layer_region: original is null, returning null";
-        return nullptr;
-    }
-    if (!new_layer) {
-        BOOST_LOG_TRIVIAL(error) << "deep_copy_layer_region: new_layer is null!";
-        return nullptr;
-    }
-    
-    // 🔒 添加线程安全保护 - 使用静态互斥锁保护深度拷贝操作
-    static std::mutex deep_copy_mutex;
-    
-    // Verify the original region has a valid PrintRegion
-    if (!&original->region()) {
-        BOOST_LOG_TRIVIAL(error) << "deep_copy_layer_region: original->region() is null!";
-        return nullptr;
-    }
-    
-    // Create new LayerRegion with new parent layer
-    auto new_region = std::unique_ptr<LayerRegion, LayerRegionDeleter>(new LayerRegion(new_layer, &original->region()));
-    if (!new_region) {
-        BOOST_LOG_TRIVIAL(error) << "deep_copy_layer_region: Failed to create new LayerRegion!";
-        return nullptr;
-    }
-    
-    // Copy all the data members with validation - 🔒 加锁保护并发访问
-    try {
-        std::lock_guard<std::mutex> lock(deep_copy_mutex);
-        new_region->slices = original->slices;
-        new_region->raw_slices = original->raw_slices;
-        new_region->thin_fills = original->thin_fills;  // ExtrusionEntityCollection 线程安全拷贝
-        new_region->fill_expolygons = original->fill_expolygons;
-        new_region->fill_surfaces = original->fill_surfaces;
-        new_region->fill_no_overlap_expolygons = original->fill_no_overlap_expolygons;
-        new_region->unsupported_bridge_edges = original->unsupported_bridge_edges;
-        new_region->perimeters = original->perimeters;  // ExtrusionEntityCollection 线程安全拷贝
-        new_region->fills = original->fills;  // ExtrusionEntityCollection 线程安全拷贝
-    } catch (const std::exception& e) {
-        BOOST_LOG_TRIVIAL(error) << "deep_copy_layer_region: Exception during data copy: " << e.what();
-        return nullptr;
-    }
-    
-    return new_region;
-}
-
-// Deep copy function for Layer with enhanced safety checks
-std::unique_ptr<Layer, GCode::LayerDeleter> GCode::deep_copy_layer(const Layer* original, PrintObjectProxy* proxy_object) {
-    if (!original) {
-        BOOST_LOG_TRIVIAL(debug) << "deep_copy_layer: original is null, returning null";
-        return nullptr;
-    }
-    if (!proxy_object) {
-        BOOST_LOG_TRIVIAL(error) << "deep_copy_layer: proxy_object is null!";
-        return nullptr;
-    }
-    
-    // Create new Layer with original PrintObject - safe through proper proxy
-    // 验证代理对象转换的有效性
-    PrintObject* proxy_print_object = proxy_object->as_print_object();
-    if (!proxy_print_object) {
-        BOOST_LOG_TRIVIAL(error) << "deep_copy_layer: proxy_object->as_print_object() returned null!";
-        return nullptr;
-    }
-    
-    auto new_layer = std::unique_ptr<Layer, LayerDeleter>(
-        new Layer(original->id(), proxy_print_object, 
-                 original->height, original->print_z, original->slice_z)
-    );
-    
-    BOOST_LOG_TRIVIAL(debug) << "deep_copy_layer: Created copy of layer " << original->id()
-                           << " for object at address " << std::hex << reinterpret_cast<uintptr_t>(proxy_object->get_original()) << std::dec;
-    
-    // Copy basic data members
-    new_layer->upper_layer = nullptr;  // These will be invalid anyway
-    new_layer->lower_layer = nullptr;
-    new_layer->slicing_errors = original->slicing_errors;
-    new_layer->curled_lines = original->curled_lines;
-    new_layer->sharp_tails = original->sharp_tails;
-    new_layer->cantilevers = original->cantilevers;
-    new_layer->sharp_tails_height = original->sharp_tails_height;
-    new_layer->lslices = original->lslices;
-    new_layer->lslices_extrudable = original->lslices_extrudable;
-    new_layer->lslices_bboxes = original->lslices_bboxes;
-    new_layer->loverhangs = original->loverhangs;
-    new_layer->loverhangs_bbox = original->loverhangs_bbox;
-    new_layer->vertical_brim_paths = original->vertical_brim_paths;
-    
-    // Deep copy LayerRegions - 🔒 保护容器访问防止并发修改
-    {
-        static std::mutex regions_access_mutex;
-        std::lock_guard<std::mutex> lock(regions_access_mutex);
-        
-        // 创建regions的快照，避免在遍历时被其他线程修改
-        std::vector<const LayerRegion*> regions_snapshot;
-        regions_snapshot.reserve(original->regions().size());
-        for (const LayerRegion* region : original->regions()) {
-            regions_snapshot.push_back(region);
-        }
-        
-        // 安全地遍历快照进行深度拷贝
-        for (const LayerRegion* region : regions_snapshot) {
-            if (!region) {
-                BOOST_LOG_TRIVIAL(warning) << "deep_copy_layer: Skipping null LayerRegion";
-                continue;
-            }
-            auto new_region = GCode::deep_copy_layer_region(region, new_layer.get());
-            if (new_region) {
-                // 🔧 Fix: Exception-safe ownership transfer for LayerRegion
-                try {
-                    LayerRegion* raw_ptr = new_region.get();
-                    // Ensure the container can accept the pointer before releasing ownership
-                    const_cast<LayerRegionPtrs&>(new_layer->regions()).push_back(raw_ptr);
-                    // Only release ownership after successful insertion
-                    new_region.release();
-                } catch (const std::exception& e) {
-                    BOOST_LOG_TRIVIAL(error) << "deep_copy_layer: Exception during LayerRegion ownership transfer: " << e.what();
-                    // new_region will be automatically destroyed, cleaning up memory
-                }
-            } else {
-                BOOST_LOG_TRIVIAL(warning) << "deep_copy_layer: Failed to copy LayerRegion";
-            }
-        }
-    }
-    
-    // 验证新层的基本属性
-    if (new_layer->regions().empty() && !original->regions().empty()) {
-        BOOST_LOG_TRIVIAL(warning) << "deep_copy_layer: No regions copied successfully (original had " 
-                                 << original->regions().size() << " regions)";
-    }
-    
-    return new_layer;
-}
-
-// Deep copy function for SupportLayer
-std::unique_ptr<SupportLayer, GCode::SupportLayerDeleter> GCode::deep_copy_support_layer(const SupportLayer* original, PrintObjectProxy* proxy_object) {
-    if (!original) {
-        BOOST_LOG_TRIVIAL(debug) << "deep_copy_support_layer: original is null, returning null";
-        return nullptr;
-    }
-    if (!proxy_object) {
-        BOOST_LOG_TRIVIAL(error) << "deep_copy_support_layer: proxy_object is null!";
-        return nullptr;
-    }
-    
-    // 验证代理对象转换的有效性
-    PrintObject* proxy_print_object = proxy_object->as_print_object();
-    if (!proxy_print_object) {
-        BOOST_LOG_TRIVIAL(error) << "deep_copy_support_layer: proxy_object->as_print_object() returned null!";
-        return nullptr;
-    }
-    
-    // Create new SupportLayer with proxy PrintObject - now safe!
-    auto new_layer = std::unique_ptr<SupportLayer, SupportLayerDeleter>(
-        new SupportLayer(original->id(), original->interface_id(), 
-                        proxy_print_object,
-                        original->height, original->print_z, original->slice_z)
-    );
-    
-    BOOST_LOG_TRIVIAL(debug) << "deep_copy_support_layer: Created copy of support layer " << original->id()
-                           << " for object at address " << std::hex << reinterpret_cast<uintptr_t>(proxy_object->get_original()) << std::dec;
-    
-    // Copy SupportLayer specific data
-    new_layer->support_islands = original->support_islands;
-    new_layer->support_fills = original->support_fills;  // ExtrusionEntityCollection has proper copy constructor
-    new_layer->support_type = original->support_type;
-    new_layer->base_areas = original->base_areas;
-    
-    // Copy Layer base class data
-    new_layer->upper_layer = nullptr;
-    new_layer->lower_layer = nullptr;
-    new_layer->slicing_errors = original->slicing_errors;
-    new_layer->curled_lines = original->curled_lines;
-    new_layer->sharp_tails = original->sharp_tails;
-    new_layer->cantilevers = original->cantilevers;
-    new_layer->sharp_tails_height = original->sharp_tails_height;
-    new_layer->lslices = original->lslices;
-    new_layer->lslices_extrudable = original->lslices_extrudable;
-    new_layer->lslices_bboxes = original->lslices_bboxes;
-    new_layer->loverhangs = original->loverhangs;
-    new_layer->loverhangs_bbox = original->loverhangs_bbox;
-    new_layer->vertical_brim_paths = original->vertical_brim_paths;
-    
-    // Deep copy LayerRegions (SupportLayer can also have regions) - 🔒 保护容器访问防止并发修改  
-    {
-        static std::mutex support_regions_access_mutex;
-        std::lock_guard<std::mutex> lock(support_regions_access_mutex);
-        
-        // 创建regions的快照，避免在遍历时被其他线程修改
-        std::vector<const LayerRegion*> regions_snapshot;
-        regions_snapshot.reserve(original->regions().size());
-        for (const LayerRegion* region : original->regions()) {
-            regions_snapshot.push_back(region);
-        }
-        
-        // 安全地遍历快照进行深度拷贝
-        for (const LayerRegion* region : regions_snapshot) {
-            if (!region) {
-                BOOST_LOG_TRIVIAL(warning) << "deep_copy_support_layer: Skipping null LayerRegion";
-                continue;
-            }
-            auto new_region = GCode::deep_copy_layer_region(region, new_layer.get());
-            if (new_region) {
-                // 🔧 Fix: Exception-safe ownership transfer for LayerRegion
-                try {
-                    LayerRegion* raw_ptr = new_region.get();
-                    // Ensure the container can accept the pointer before releasing ownership
-                    const_cast<LayerRegionPtrs&>(new_layer->regions()).push_back(raw_ptr);
-                    // Only release ownership after successful insertion
-                    new_region.release();
-                } catch (const std::exception& e) {
-                    BOOST_LOG_TRIVIAL(error) << "deep_copy_support_layer: Exception during LayerRegion ownership transfer: " << e.what();
-                    // new_region will be automatically destroyed, cleaning up memory
-                }
-            } else {
-                BOOST_LOG_TRIVIAL(warning) << "deep_copy_support_layer: Failed to copy LayerRegion";
-            }
-        }
-    }
-    
-    // 验证新支撑层的基本属性
-    if (new_layer->regions().empty() && !original->regions().empty()) {
-        BOOST_LOG_TRIVIAL(warning) << "deep_copy_support_layer: No regions copied successfully (original had " 
-                                 << original->regions().size() << " regions)";
-    }
-    
-    return new_layer;
-}
 
 // Collect pairs of object_layer + support_layer sorted by print_z.
 // object_layer & support_layer are considered to be on the same print_z, if they are not further than EPSILON.
@@ -1492,9 +1202,9 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
             }
         } else {
             bool deep_copy_successful = true;
-            auto proxy_object = std::make_unique<PrintObjectProxy>(&object);
-            PrintObjectProxy* proxy_ptr = proxy_object.get();
-            m_temp_proxy_objects.push_back(std::move(proxy_object));
+            auto proxy_object = std::make_unique<BeltGcodeHelper::PrintObjectProxy>(&object);
+            BeltGcodeHelper::PrintObjectProxy* proxy_ptr = proxy_object.get();
+            m_belt_gcode_helper.m_temp_proxy_objects.push_back(std::move(proxy_object));
             
             // 验证代理对象的有效性
             if (!proxy_ptr->get_original()) {
@@ -1503,8 +1213,8 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
             }
         
             // Create deep copies with modified print_z and store in member variables
-            size_t start_obj_idx = m_temp_object_layers.size();
-            m_temp_object_layers.reserve(m_temp_object_layers.size() + object.layers().size());
+            size_t start_obj_idx = m_belt_gcode_helper.m_temp_object_layers.size();
+            m_belt_gcode_helper.m_temp_object_layers.reserve(m_belt_gcode_helper.m_temp_object_layers.size() + object.layers().size());
             object_layers_to_use.reserve(object.layers().size());
             
             size_t layer_count = 0;
@@ -1516,7 +1226,7 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
                         object_layers_to_use.push_back(nullptr);
                         continue;
                     }
-                    auto temp_layer = GCode::deep_copy_layer(original_layer, proxy_ptr);
+                    auto temp_layer = BeltGcodeHelper::deep_copy_layer(original_layer, proxy_ptr);
                     if (!temp_layer) {
                         BOOST_LOG_TRIVIAL(error) << "🚨 Failed to create deep copy of layer " << layer_count;
                         object_layers_to_use.push_back(nullptr);
@@ -1546,15 +1256,15 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
                                            << original_print_z << " -> adjusted_print_z=" << temp_layer->print_z 
                                            << " (+dynamic_z_offset=" << dynamic_z_offset << ")";
                     object_layers_to_use.push_back(temp_layer.get());
-                    m_temp_object_layers.push_back(std::move(temp_layer));
+                    m_belt_gcode_helper.m_temp_object_layers.push_back(std::move(temp_layer));
                         layer_count++;
                 } else {
                     object_layers_to_use.push_back(nullptr);
                 }
             }
 
-            size_t start_support_idx = m_temp_support_layers.size();
-            m_temp_support_layers.reserve(m_temp_support_layers.size() + object.support_layers().size());
+            size_t start_support_idx = m_belt_gcode_helper.m_temp_support_layers.size();
+            m_belt_gcode_helper.m_temp_support_layers.reserve(m_belt_gcode_helper.m_temp_support_layers.size() + object.support_layers().size());
             support_layers_to_use.reserve(object.support_layers().size());
         
             size_t support_layer_count = 0;
@@ -1567,7 +1277,7 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
                         continue;
                     }
                     
-                    auto temp_layer = GCode::deep_copy_support_layer(original_layer, proxy_ptr);
+                    auto temp_layer = BeltGcodeHelper::deep_copy_support_layer(original_layer, proxy_ptr);
                     if (!temp_layer) {
                         BOOST_LOG_TRIVIAL(error) << "🚨 Failed to create deep copy of support layer " << support_layer_count;
                         support_layers_to_use.push_back(nullptr);
@@ -1604,7 +1314,7 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print_unstatic(const P
                                            << " (+dynamic_z_offset=" << dynamic_z_offset << ")";
                     
                     support_layers_to_use.push_back(temp_layer.get());
-                    m_temp_support_layers.push_back(std::move(temp_layer));
+                    m_belt_gcode_helper.m_temp_support_layers.push_back(std::move(temp_layer));
                         support_layer_count++;
                 } else {
                     support_layers_to_use.push_back(nullptr);

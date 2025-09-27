@@ -181,6 +181,8 @@ set(lisbslic3r_sources
     GCode/WipeTower.hpp
     GCode/WipeTower2.cpp
     GCode/WipeTower2.hpp
+    GCode/BeltGcodeHelper.cpp
+    GCode/BeltGcodeHelper.hpp
     GCode/GCodeProcessor.cpp
     GCode/GCodeProcessor.hpp
     GCode/AvoidCrossingPerimeters.cpp

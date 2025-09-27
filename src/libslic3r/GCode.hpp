@@ -17,6 +17,7 @@
 #include "GCode/WipeTower.hpp"
 #include "GCode/SeamPlacer.hpp"
 #include "GCode/GCodeProcessor.hpp"
+#include "GCode/BeltGcodeHelper.hpp"
 #include "EdgeGrid.hpp"
 #include "GCode/ThumbnailData.hpp"
 #include "libslic3r/ObjectID.hpp"
@@ -165,55 +166,9 @@ struct LayerResult {
 };
 
 class GCode {
-public:
-    // Custom deleters for Layer, SupportLayer and LayerRegion to access protected destructors
-    struct LayerDeleter {
-        void operator()(Layer* ptr) const { delete ptr; }
-    };
-    struct SupportLayerDeleter {
-        void operator()(SupportLayer* ptr) const { delete ptr; }
-    };
-    struct LayerRegionDeleter {
-        void operator()(LayerRegion* ptr) const { delete ptr; }
-    };
-
-    // PrintObjectProxy - A safe proxy that stores original PrintObject pointer
-    class PrintObjectProxy {
-    private:
-        const PrintObject* m_original;  // Store pointer to original object
-        uintptr_t m_object_address;     // Store object address for debugging copied objects
-        
-    public:
-        PrintObjectProxy(const PrintObject* original);
-        ~PrintObjectProxy() = default;
-        
-        // Delegate all methods to the original object
-        size_t get_id() const;
-        const Vec3crd& size() const;
-        const PrintObjectConfig& config() const;
-        const Transform3d& trafo() const;
-        const Point& center_offset() const;
-        const std::vector<PrintInstance>& instances() const;
-        Print* print() const;
-        ModelObject* model_object() const;
-        double max_z() const;
-        coord_t height() const;
-        BoundingBox bounding_box() const;
-        
-        // Safe access to original object
-        const PrintObject* get_original() const;
-        PrintObject* as_print_object() const;
-    };
-
-    // Deep copy functions for Layer and SupportLayer
-    static std::unique_ptr<LayerRegion, LayerRegionDeleter> deep_copy_layer_region(const LayerRegion* original, Layer* new_layer);
-    static std::unique_ptr<Layer, LayerDeleter> deep_copy_layer(const Layer* original, PrintObjectProxy* proxy_object);
-    static std::unique_ptr<SupportLayer, SupportLayerDeleter> deep_copy_support_layer(const SupportLayer* original, PrintObjectProxy* proxy_object);
-
-    // Temporary objects management for layer deep copying
-    std::vector<std::unique_ptr<PrintObjectProxy>> m_temp_proxy_objects;
-    std::vector<std::unique_ptr<Layer, LayerDeleter>> m_temp_object_layers;
-    std::vector<std::unique_ptr<SupportLayer, SupportLayerDeleter>> m_temp_support_layers;
+private:
+    // Belt Gcode helper for layer deep copying and temporary objects management
+    BeltGcodeHelper m_belt_gcode_helper;
 
 public:
     GCode() :
@@ -250,10 +205,12 @@ public:
     
     // Clear temporary objects for new G-code generation
     void            clear_temp_objects() {
-        m_temp_proxy_objects.clear();
-        m_temp_object_layers.clear();
-        m_temp_support_layers.clear();
+        m_belt_gcode_helper.clear_temp_objects();
     }
+    
+    // Access to belt gcode helper
+    BeltGcodeHelper& belt_gcode_helper() { return m_belt_gcode_helper; }
+    const BeltGcodeHelper& belt_gcode_helper() const { return m_belt_gcode_helper; }
 
     //BBS: set offset for gcode writer
     void set_gcode_offset(double x, double y) { m_writer.set_xy_offset(x, y); m_processor.set_xy_offset(x, y);}

@@ -18,6 +18,7 @@ using LayerRegionPtrs = std::vector<LayerRegion*>;
 class PrintRegion;
 class PrintObject;
 class GCode;
+class BeltGcodeHelper;
 
 namespace FillAdaptive {
     struct Octree;
@@ -109,6 +110,7 @@ protected:
     friend class Layer;
     friend class PrintObject;
     friend class GCode;
+    friend class BeltGcodeHelper;
 
     LayerRegion(Layer *layer, const PrintRegion *region) : m_layer(layer), m_region(region) {}
     ~LayerRegion() {}
@@ -255,6 +257,7 @@ public:
 protected:
     friend class PrintObject;
     friend class GCode;
+    friend class BeltGcodeHelper;
     friend std::vector<Layer*> new_layers(PrintObject*, const std::vector<coordf_t>&);
     friend std::string fix_slicing_errors(PrintObject* object, LayerPtrs&, const std::function<void()>&, int &);
 
@@ -308,6 +311,7 @@ protected:
     friend class PrintObject;
     friend class TreeSupport;
     friend class GCode;
+    friend class BeltGcodeHelper;
 
     // The constructor has been made public to be able to insert additional support layers for the skirt or a wipe tower
     // between the raft and the object first layer.
