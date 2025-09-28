@@ -298,7 +298,6 @@ public:
 private:
     bool is_belt_printer {false};
     using InstanceMap = std::map<size_t, Slic3r::Vec3d>;
-    using CenterMap = std::map<size_t, Slic3r::Vec2d>;
     static InstanceMap m_object_instance_max_map;
     
     // 动态z基准模型相关变量

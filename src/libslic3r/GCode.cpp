@@ -1140,12 +1140,6 @@ void GCode::PlaceholderParserIntegration::validate_output_vector_variables()
     }
 }
 
-// PrintObjectProxy and deep copy implementations moved to BeltGcodeHelper.cpp
-
-
-
-
-
 // Collect pairs of object_layer + support_layer sorted by print_z.
 // object_layer & support_layer are considered to be on the same print_z, if they are not further than EPSILON.
 // y_distance: currently unused (previously for Y distance offset, now handled in set_origin)

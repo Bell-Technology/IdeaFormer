@@ -1991,31 +1991,6 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
         }
     }
 
-    // 为所有对象（不仅仅是need_slicing_objects）收集边界盒信息
-    size_t object_id = 0;
-    for (PrintObject* object : m_objects) {
-        for (PrintInstance& inst : object->instances()) {
-            auto bbox      = inst.get_bounding_box();
-            auto center    = this->translate_to_print_space(Vec2d(bbox.center().x(), bbox.center().y()));
-            m_object_max_map.try_emplace(object_id, bbox.max);
-            m_object_min_map.try_emplace(object_id, bbox.min); // 添加最小值映射
-            BOOST_LOG_TRIVIAL(warning)
-            << boost::format("ALL_OBJECTS bbox.max: (%.3f, %.3f) bbox.min: (%.3f, %.3f) ,object_id: %d")
-               % bbox.max.x() % bbox.max.y() % bbox.min.x() % bbox.min.y() % object_id;
-            BOOST_LOG_TRIVIAL(warning)
-            << boost::format("ALL_OBJECTS Center point in print space: (%.3f, %.3f) ,object_id: %d")
-               % center.x() % center.y() % object_id;
-            Vec3f bottom_layer_point = {static_cast<float>(center.x()),static_cast<float>(center.y()),0.0f};
-            m_bottom_center_map.try_emplace(object_id, bottom_layer_point);
-            break; // 只处理第一个实例
-        }
-        object_id++;
-    }
-
-    // Y偏移计算已移至GCode中进行动态计算（每次切片时重新评估）
-    // 这里只需要初始化空的y_offsets映射，真正的计算在GCode::init_z_offset_system中进行
-    BOOST_LOG_TRIVIAL(warning) << "🔄 Y-offset calculation delegated to GCode::init_z_offset_system for DYNAMIC reference selection";
-    
     // 初始化空的y_offsets映射（将被GCode中的动态计算覆盖）
     for (size_t obj_id = 0; obj_id < m_objects.size(); ++obj_id) {
         m_object_y_offsets[obj_id] = 0.0;  // 临时值，将被动态更新
