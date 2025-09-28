@@ -1039,7 +1039,6 @@ private:
     std::map<size_t, double> m_object_y_offsets; // 存储每个对象的y偏移量
     std::map<size_t, double> m_object_z_offsets; // 存储每个对象的z偏移量（基于y边界距离）
 
-
     // Ordered collections of extrusion paths to build skirt loops and brim.
     ExtrusionEntityCollection               m_skirt;
     // BBS: collecting extrusion paths to build brim by objs
