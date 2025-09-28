@@ -38,11 +38,6 @@ namespace Slic3r {
 
 // Forward declarations.
 class GCode;
-class Print;
-class PrintObject;
-class ModelObject;
-typedef std::vector<Layer*> LayerPtrs;
-typedef std::vector<SupportLayer*> SupportLayerPtrs;
 
 namespace { struct Item; }
 struct PrintInstance;
