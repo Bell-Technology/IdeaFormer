@@ -1,5 +1,5 @@
-#ifndef slic3r_BeltGcodeHelper_hpp_
-#define slic3r_BeltGcodeHelper_hpp_
+#ifndef SLIC3R_BELTGCODEHELPER_HPP
+#define SLIC3R_BELTGCODEHELPER_HPP
 
 #include "libslic3r.h"
 #include <memory>
@@ -147,4 +147,4 @@ private:
 
 } // namespace Slic3r
 
-#endif // slic3r_BeltGcodeHelper_hpp_
+#endif // SLIC3R_BELTGCODEHELPER_HPP
