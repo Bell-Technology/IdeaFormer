@@ -56,6 +56,7 @@ namespace GUI {
 //        _u8L("Tool"),
 //        _u8L("Filament")
 //    };
+bool GCodeViewer::is_belt_printer{ false };
 
 static std::string get_view_type_string(GCodeViewer::EViewType view_type)
 {
@@ -189,10 +190,36 @@ bool GCodeViewer::Path::matches(const GCodeProcessorResult::MoveVertex& move) co
     case EMoveType::Seam:
     case EMoveType::Extrude: {
         // use rounding to reduce the number of generated paths
-        return type == move.type && extruder_id == move.extruder_id && cp_color_id == move.cp_color_id && role == move.extrusion_role &&
-            move.position.z() <= sub_paths.front().first.position.z() && feedrate == move.feedrate && fan_speed == move.fan_speed &&
-            height == round_to_bin(move.height) && width == round_to_bin(move.width) &&
-            matches_percent(volumetric_rate, move.volumetric_rate(), 0.05f) && layer_time == move.layer_duration;
+        float expected_height, expected_width;
+        if (GCodeViewer::is_belt_printer) {
+            float belt_height = move.height * std::sqrt(2.0f) + 0.01f;
+            expected_height = round_to_bin(belt_height);
+            expected_width = round_to_bin(move.width * std::sqrt(2.0f));
+        } else {
+            expected_height = round_to_bin(move.height);
+            expected_width = round_to_bin(move.width);
+        }
+        // For belt printer, relax matching conditions due to angled transformation
+        if (GCodeViewer::is_belt_printer) {
+            // More tolerant z-coordinate check for belt printer
+            float z_tolerance = std::max(expected_height * 3.0f, 1.0f);
+            bool z_check_passed = move.position.z() <= (sub_paths.front().first.position.z() + z_tolerance);
+            
+            // More tolerant volumetric rate check (15% instead of 5%)
+            bool volumetric_rate_match = matches_percent(volumetric_rate, move.volumetric_rate(), 0.15f);
+            
+            return type == move.type && extruder_id == move.extruder_id && cp_color_id == move.cp_color_id && role == move.extrusion_role &&
+                z_check_passed && feedrate == move.feedrate && fan_speed == move.fan_speed &&
+                height == expected_height && width == expected_width && volumetric_rate_match;
+                // Skip layer_time check for belt printer as it may vary significantly
+        } else {
+            // Standard matching for regular printers
+            bool z_check_passed = move.position.z() <= sub_paths.front().first.position.z();
+            return type == move.type && extruder_id == move.extruder_id && cp_color_id == move.cp_color_id && role == move.extrusion_role &&
+                z_check_passed && feedrate == move.feedrate && fan_speed == move.fan_speed &&
+                height == expected_height && width == expected_width &&
+                matches_percent(volumetric_rate, move.volumetric_rate(), 0.05f) && layer_time == move.layer_duration;
+        }
     }
     case EMoveType::Travel: {
         return type == move.type && feedrate == move.feedrate && extruder_id == move.extruder_id && cp_color_id == move.cp_color_id;
@@ -223,10 +250,18 @@ void GCodeViewer::TBuffer::add_path(const GCodeProcessorResult::MoveVertex& move
 {
     Path::Endpoint endpoint = { b_id, i_id, s_id, move.position };
     // use rounding to reduce the number of generated paths
-    paths.push_back({ move.type, move.extrusion_role, move.delta_extruder,
-        round_to_bin(move.height), round_to_bin(move.width),
-        move.feedrate, move.fan_speed, move.temperature,
-        move.volumetric_rate(), move.layer_duration, move.extruder_id, move.cp_color_id, { { endpoint, endpoint } } });
+    if(move.type == EMoveType::Extrude && GCodeViewer::is_belt_printer){
+        // Apply unified belt transformation to ensure path matching works
+        paths.push_back({ move.type, move.extrusion_role, move.delta_extruder,
+            round_to_bin(move.height * std::sqrt(2.0f) + 0.01f), round_to_bin(move.width * std::sqrt(2.0f)),
+            move.feedrate, move.fan_speed, move.temperature,
+            move.volumetric_rate(), move.layer_duration, move.extruder_id, move.cp_color_id, { { endpoint, endpoint } } });
+    }else{
+        paths.push_back({ move.type, move.extrusion_role, move.delta_extruder,
+            round_to_bin(move.height), round_to_bin(move.width),
+            move.feedrate, move.fan_speed, move.temperature,
+            move.volumetric_rate(), move.layer_duration, move.extruder_id, move.cp_color_id, { { endpoint, endpoint } } });
+    }
 }
 
 ColorRGBA GCodeViewer::Extrusions::Range::get_color_at(float value) const
@@ -1161,8 +1196,17 @@ void GCodeViewer::refresh(const GCodeProcessorResult& gcode_result, const std::v
         {
         case EMoveType::Extrude:
         {
-            m_extrusions.ranges.height.update_from(round_to_bin(curr.height));
-            m_extrusions.ranges.width.update_from(round_to_bin(curr.width));
+            float range_height, range_width;
+            if (is_belt_printer) {
+                // Apply unified belt transformation to ensure consistency
+                range_height = round_to_bin(curr.height * std::sqrt(2.0f) + 0.01f);
+                range_width = round_to_bin(curr.width * std::sqrt(2.0f));
+            } else {
+                range_height = round_to_bin(curr.height);
+                range_width = round_to_bin(curr.width);
+            }
+            m_extrusions.ranges.height.update_from(range_height);
+            m_extrusions.ranges.width.update_from(range_width);
             m_extrusions.ranges.fan_speed.update_from(curr.fan_speed);
             m_extrusions.ranges.temperature.update_from(curr.temperature);
             if (curr.delta_extruder > 0.005 && curr.travel_dist > 0.01) {
@@ -2971,6 +3015,26 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     {
         MultiVertexBuffer& saem_vertices = vertices[buffer_id(EMoveType::Seam)];
         for (VertexBuffer& v_buffer : saem_vertices) {
+            for (size_t i = 0; i + 2 < v_buffer.size(); i += 6) {
+                Vec3f position_modify(v_buffer[i + 0], v_buffer[i + 1], v_buffer[i + 2]);
+                applyTransform_Vec3f(position_modify, m_transform_matrix);
+                v_buffer[i + 0] = position_modify.x();
+                v_buffer[i + 1] = position_modify.y();
+                v_buffer[i + 2] = position_modify.z();
+            }
+        }
+        MultiVertexBuffer& Retract_vertices = vertices[buffer_id(EMoveType::Retract)];
+        for (VertexBuffer& v_buffer : Retract_vertices) {
+            for (size_t i = 0; i + 2 < v_buffer.size(); i += 6) {
+                Vec3f position_modify(v_buffer[i + 0], v_buffer[i + 1], v_buffer[i + 2]);
+                applyTransform_Vec3f(position_modify, m_transform_matrix);
+                v_buffer[i + 0] = position_modify.x();
+                v_buffer[i + 1] = position_modify.y();
+                v_buffer[i + 2] = position_modify.z();
+            }
+        }
+        MultiVertexBuffer& Unretract_vertices = vertices[buffer_id(EMoveType::Unretract)];
+        for (VertexBuffer& v_buffer : Unretract_vertices) {
             for (size_t i = 0; i + 2 < v_buffer.size(); i += 6) {
                 Vec3f position_modify(v_buffer[i + 0], v_buffer[i + 1], v_buffer[i + 2]);
                 applyTransform_Vec3f(position_modify, m_transform_matrix);

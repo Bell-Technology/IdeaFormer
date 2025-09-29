@@ -796,6 +796,7 @@ mutable bool m_no_render_path { false };
 public:
     GCodeViewer();
     ~GCodeViewer();
+    static bool is_belt_printer;
     void setMarkerParam(bool &belt_printer, double &gantry_angle);
     Transform3d trafo_belt_transform_inverse_matrix();
     void applyTransform_Vec3f(Slic3r::Vec3f& vertice, const Transform3d& transform);
@@ -900,7 +901,6 @@ public:
 
 private:
     double m_gantry_angle { 0.0 };
-    bool is_belt_printer { false };
     Transform3d m_transform_matrix = Transform3d::Identity();
 
     void load_toolpaths(const GCodeProcessorResult& gcode_result, const BuildVolume& build_volume, const std::vector<BoundingBoxf3>& exclude_bounding_box);
