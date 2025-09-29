@@ -1991,6 +1991,13 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
         }
     }
 
+    // 初始化空的y_offsets映射（将被GCode中的动态计算覆盖）
+    for (size_t obj_id = 0; obj_id < m_objects.size(); ++obj_id) {
+        m_object_y_offsets[obj_id] = 0.0;  // 临时值，将被动态更新
+    }
+    
+    BOOST_LOG_TRIVIAL(warning) << "📋 Initialized " << m_object_y_offsets.size() << " y_offset entries (will be dynamically updated during GCode generation)";
+
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": total object counts %1% in current print, need to slice %2%")%m_objects.size()%need_slicing_objects.size();
     BOOST_LOG_TRIVIAL(info) << "Starting the slicing process." << log_memory_info();
     if (!use_cache) {
@@ -2133,7 +2140,8 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
         bool         has_wipe_tower = false;
         std::vector<const PrintInstance*> 					print_object_instances_ordering;
         std::vector<const PrintInstance*>::const_iterator 	print_object_instance_sequential_active;
-        std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> layers_to_print = GCode::collect_layers_to_print(*this);
+        GCode gcode_temp;  // Temporary GCode object for collecting layers
+        std::vector<std::pair<coordf_t, std::vector<GCode::LayerToPrint>>> layers_to_print = is_Belt_printer() ? gcode_temp.collect_layers_to_print_unstatic(*this) : GCode::collect_layers_to_print(*this);
         std::vector<unsigned int> printExtruders;
         if (this->config().print_sequence == PrintSequence::ByObject) {
             // Order object instances for sequential print.
@@ -3076,6 +3084,12 @@ std::string PrintStatistics::finalize_output_path(const std::string &path_in) co
         final_path = path_in;
     }
     return final_path;
+}
+
+bool &Print::is_Belt_printer() {
+    double gantry_angle = this->config().gantry_angle.value;
+    m_isBeltPrinter = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
+    return m_isBeltPrinter;
 }
 
 // Orca: Implement prusa's filament shrink compensation approach

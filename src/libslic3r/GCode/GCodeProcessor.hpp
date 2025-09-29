@@ -190,8 +190,7 @@ class Print;
             std::string error_code;             // error code for studio
             std::vector<std::string> params;    // extra msg info
         };
-        Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
-
+        std::vector<Vec3f> m_bottom_layer_points = {};
         std::string filename;
         unsigned int id;
         std::vector<MoveVertex> moves;
@@ -547,7 +546,9 @@ class Print;
         };
 
     public:
-        void setResultBottomCenter(Vec3f& bottom_layer_points) { m_result.m_bottom_layer_points = bottom_layer_points;};
+        void setResultBottomCenter(Vec3f& bottom_layer_point) { 
+            m_result.m_bottom_layer_points.emplace_back(bottom_layer_point);
+        };
         class SeamsDetector
         {
             bool m_active{ false };

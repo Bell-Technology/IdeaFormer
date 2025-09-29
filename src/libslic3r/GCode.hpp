@@ -17,6 +17,7 @@
 #include "GCode/WipeTower.hpp"
 #include "GCode/SeamPlacer.hpp"
 #include "GCode/GCodeProcessor.hpp"
+#include "GCode/BeltGcodeHelper.hpp"
 #include "EdgeGrid.hpp"
 #include "GCode/ThumbnailData.hpp"
 #include "libslic3r/ObjectID.hpp"
@@ -160,6 +161,9 @@ struct LayerResult {
 };
 
 class GCode {
+private:
+    // Belt Gcode helper for layer deep copying and temporary objects management
+    BeltGcodeHelper m_belt_gcode_helper;
 
 public:
     GCode() :
@@ -193,6 +197,15 @@ public:
     // throws std::runtime_exception on error,
     // throws CanceledException through print->throw_if_canceled().
     void            do_export(Print* print, const char* path, GCodeProcessorResult* result = nullptr, ThumbnailsGeneratorCallback thumbnail_cb = nullptr);
+    
+    // Clear temporary objects for new G-code generation
+    void            clear_temp_objects() {
+        m_belt_gcode_helper.clear_temp_objects();
+    }
+    
+    // Access to belt gcode helper
+    BeltGcodeHelper& belt_gcode_helper() { return m_belt_gcode_helper; }
+    const BeltGcodeHelper& belt_gcode_helper() const { return m_belt_gcode_helper; }
 
     //BBS: set offset for gcode writer
     void set_gcode_offset(double x, double y) { m_writer.set_xy_offset(x, y); m_processor.set_xy_offset(x, y);}
@@ -239,10 +252,11 @@ public:
     // public, so that it could be accessed by free helper functions from GCode.cpp
     struct LayerToPrint
     {
-        LayerToPrint() : object_layer(nullptr), support_layer(nullptr), original_object(nullptr) {}
+        LayerToPrint() : object_layer(nullptr), support_layer(nullptr), original_object(nullptr), original_print_z(0.0) {}
         const Layer* 		object_layer;
         const SupportLayer* support_layer;
         const PrintObject*  original_object; //BBS: used for shared object logic
+        coordf_t            original_print_z;  // 保存用于LayerTools查找的原始print_z值
         const Layer* 		layer()   const
         {
             if (object_layer != nullptr)
@@ -277,7 +291,15 @@ public:
     };
 
 private:
-    Vec3f m_bottom_layer_points = {0.0f, 0.0f, 0.0f};
+    bool is_belt_printer {false};
+    using InstanceMap = std::map<size_t, Slic3r::Vec3d>;
+    static InstanceMap m_object_instance_max_map;
+    
+    // 动态z基准模型相关变量
+    double m_reference_max_y = 0.0;  // 基准模型的max_y值
+    size_t m_reference_unique_id = 0; // 基准模型的unique_id
+    std::map<size_t, double> m_z_offset_map; // unique_id -> z_offset映射
+    std::map<size_t, size_t> m_object_id_to_unique_id_map; // object_id -> unique_id映射
     class GCodeOutputStream {
     public:
         GCodeOutputStream(FILE *f, GCodeProcessor &processor) : f(f), m_processor(processor) {}
@@ -307,9 +329,10 @@ private:
     };
     void            _do_export(Print &print, GCodeOutputStream &file, ThumbnailsGeneratorCallback thumbnail_cb);
 
+    std::vector<LayerToPrint>                  		                   collect_layers_to_print_unstatic(const PrintObject &object, const double& z_distance = 0.0);
+    std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>>        collect_layers_to_print_unstatic(const Print &print);
     static std::vector<LayerToPrint>        		                   collect_layers_to_print(const PrintObject &object);
     static std::vector<std::pair<coordf_t, std::vector<LayerToPrint>>> collect_layers_to_print(const Print &print);
-
     std::string generate_skirt(const Print &print,
         const ExtrusionEntityCollection &skirt,
         const Point& offset,
@@ -364,6 +387,16 @@ private:
     void            set_last_pos(const Point &pos) { m_last_pos = pos; m_last_pos_defined = true; }
     bool            last_pos_defined() const { return m_last_pos_defined; }
     void            set_extruders(const std::vector<unsigned int> &extruder_ids);
+    
+    // 获取指定unique_id的z偏移量
+    double          get_z_offset(size_t unique_id) const {
+        auto it = m_z_offset_map.find(unique_id);
+        return (it != m_z_offset_map.end()) ? it->second : 0.0;
+    }
+    
+    // 动态更新基准模型和z偏移量
+    void            update_dynamic_z_offsets(const Print* print);
+    
     std::string     preamble();
     // BBS
     std::string     change_layer(coordf_t print_z);
@@ -473,6 +506,11 @@ private:
        This affects the input arguments supplied to the extrude*() and travel_to()
        methods. */
     Vec2d                               m_origin;
+    // Current object being processed (to determine if offset should be applied)
+    size_t                              m_current_object_id { 0 };
+    // Whether to align other objects' Y to the first object's Y
+    bool                                m_align_to_first_object_y { false };
+
     FullPrintConfig                     m_config;
     DynamicConfig                       m_calib_config;
     // scaled G-code resolution

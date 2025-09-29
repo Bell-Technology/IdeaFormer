@@ -4822,7 +4822,6 @@ void GCodeProcessor::Analyzing_Gcode(const std::string& line){
     // 计算y坐标的最大差值
     float center_x = (max_x + min_x) / 2.0;
     float center_y = (max_y + min_y) / 2.0;
-    m_result.m_bottom_layer_points={center_x,center_y,0.0f};
     return;
 }
 
@@ -4842,7 +4841,7 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type)
                       m_processing_start_custom_gcode ? m_first_layer_height : m_interpolation_points[i].z()) +
                 m_extruder_offsets[m_extruder_id];
     }
-    
+
     m_result.moves.push_back({
         m_last_line_id,
         type,

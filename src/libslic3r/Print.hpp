@@ -4,6 +4,7 @@
 #include "Fill/FillAdaptive.hpp"
 #include "Fill/FillLightning.hpp"
 #include "PrintBase.hpp"
+#include "BeltPrinterHelper.hpp"
 
 #include "BoundingBox.hpp"
 #include "ExtrusionEntityCollection.hpp"
@@ -975,6 +976,7 @@ public:
 
     //SoftFever
     bool &is_BBL_printer() { return m_isBBLPrinter; }
+    bool &is_Belt_printer() ;
     const bool is_BBL_printer() const { return m_isBBLPrinter; }
     CalibMode& calib_mode() { return m_calib_params.mode; }
     const CalibMode calib_mode() const { return m_calib_params.mode; }
@@ -1033,6 +1035,9 @@ private:
     
     //SoftFever
     bool m_isBBLPrinter;
+    bool m_isBeltPrinter{false};
+    std::map<size_t, double> m_object_y_offsets; // 存储每个对象的y偏移量
+    std::map<size_t, double> m_object_z_offsets; // 存储每个对象的z偏移量（基于y边界距离）
 
     // Ordered collections of extrusion paths to build skirt loops and brim.
     ExtrusionEntityCollection               m_skirt;
