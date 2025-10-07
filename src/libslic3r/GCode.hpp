@@ -296,7 +296,7 @@ private:
     static InstanceMap m_object_instance_max_map;
     
     // 动态z基准模型相关变量
-    double m_reference_max_y = 0.0;  // 基准模型的max_y值
+    double m_reference_max_y = 0.0;  // 基准模型的底面最大y坐标（用于z偏移计算）
     size_t m_reference_unique_id = 0; // 基准模型的unique_id
     std::map<size_t, double> m_z_offset_map; // unique_id -> z_offset映射
     std::map<size_t, size_t> m_object_id_to_unique_id_map; // object_id -> unique_id映射
@@ -394,6 +394,8 @@ private:
         return (it != m_z_offset_map.end()) ? it->second : 0.0;
     }
     
+    // 计算模型底面的最大Y值
+    double          get_model_bottom_max_y(const PrintObject* object, const Print* print) const;
     // 动态更新基准模型和z偏移量
     void            update_dynamic_z_offsets(const Print* print);
     

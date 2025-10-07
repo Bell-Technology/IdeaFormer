@@ -7550,6 +7550,48 @@ std::string GCode::set_object_info(Print *print) {
     return gcode.str();
 }
 
+// 计算模型底面的最大Y值
+double GCode::get_model_bottom_max_y(const PrintObject* object, const Print* print) const {
+    if (!object || !print) return 0.0;
+    
+    // 获取模型的mesh数据
+    auto mesh = object->model_object()->mesh();
+    const auto& vertices = mesh.its.vertices;
+    
+    if (vertices.empty()) return 0.0;
+    
+    // 找到模型的最小z坐标（底面z值）
+    float min_z = std::numeric_limits<float>::max();
+    for (const auto& vertex : vertices) {
+        min_z = std::min(min_z, vertex.z());
+    }
+    
+    // 定义底面容差（考虑到浮点精度）
+    const float bottom_tolerance = 0.01f; // 1mm容差
+    
+    // 找到底面上的最大y值
+    double max_y_on_bottom = std::numeric_limits<double>::lowest();
+    bool found_bottom_vertex = false;
+    
+    for (const auto& vertex : vertices) {
+        // 如果顶点在底面上（z坐标接近最小z值）
+        if (std::abs(vertex.z() - min_z) <= bottom_tolerance) {
+            // 转换到打印空间坐标
+            Vec2d print_space_point = print->translate_to_print_space(Vec2d(vertex.x(), vertex.y()));
+            max_y_on_bottom = std::max(max_y_on_bottom, print_space_point.y());
+            found_bottom_vertex = true;
+        }
+    }
+    
+    if (!found_bottom_vertex) {
+        // 如果没有找到底面顶点，回退到使用边界盒
+        BOOST_LOG_TRIVIAL(warning) << "No bottom vertices found for object, using bounding box fallback";
+        return 0.0;
+    }
+    
+    return max_y_on_bottom;
+}
+
 // 动态更新基准模型和z偏移量
 void GCode::update_dynamic_z_offsets(const Print* print) {
     if (!print) return;
@@ -7559,8 +7601,9 @@ void GCode::update_dynamic_z_offsets(const Print* print) {
     m_reference_max_y = 0.0;
     m_reference_unique_id = 0;
     
-    // 第一阶段：找到y最大的模型作为基准模型，并计算所有模型的整体边界盒
-    double max_y = std::numeric_limits<double>::lowest();
+    // 第一阶段：找到底面最大y值最大的模型作为基准模型，并计算所有模型的整体边界盒
+    double max_bottom_y = std::numeric_limits<double>::lowest();
+    double reference_bottom_max_y = 0.0; // 基准模型的底面最大y坐标
     size_t reference_unique_id = 0;
     bool found_reference_model = false;
     Vec3f reference_model_center = {0.0f, 0.0f, 0.0f};
@@ -7590,14 +7633,21 @@ void GCode::update_dynamic_z_offsets(const Print* print) {
             overall_max_y = std::max(overall_max_y, max_pt.y());
             found_any_model = true;
             
-            // 检查这个模型的y最大值是否是当前最大的（用于基准模型选择）
-            if (max_pt.y() > max_y) {
-                max_y = max_pt.y();
+            // 计算当前模型的底面最大y值
+            double current_bottom_max_y = get_model_bottom_max_y(object, print);
+            
+            // 检查这个模型的底面最大y值是否是当前最大的（用于基准模型选择）
+            if (current_bottom_max_y > max_bottom_y) {
+                max_bottom_y = current_bottom_max_y;
+                reference_bottom_max_y = current_bottom_max_y; // 记录基准模型的底面最大y坐标
                 // 计算这个模型的中心点
                 auto center = print->translate_to_print_space(Vec2d(inst_bbox.center().x(), inst_bbox.center().y()));
                 reference_model_center = {static_cast<float>(center.x()), static_cast<float>(center.y()), 0.0f};
                 reference_unique_id = current_unique_id;
                 found_reference_model = true;
+                
+                BOOST_LOG_TRIVIAL(warning) << boost::format("New reference model candidate: unique_id=%d, bottom_max_y=%.3f") 
+                    % current_unique_id % current_bottom_max_y;
             }
         }
     }
@@ -7605,7 +7655,7 @@ void GCode::update_dynamic_z_offsets(const Print* print) {
     if (!found_reference_model || !found_any_model) return;
     
     // 更新基准模型信息
-    m_reference_max_y = max_y;
+    m_reference_max_y = reference_bottom_max_y; // 存储基准模型的底面最大y坐标
     m_reference_unique_id = reference_unique_id;
     
     // 计算所有模型组成的边界盒中心点
@@ -7621,8 +7671,8 @@ void GCode::update_dynamic_z_offsets(const Print* print) {
     BOOST_LOG_TRIVIAL(warning) << boost::format("🎯 Overall bounding box center: (%.3f, %.3f), bbox: min(%.3f,%.3f) max(%.3f,%.3f)")
         % overall_center[0] % overall_center[1] % overall_min_x % overall_min_y % overall_max_x % overall_max_y;
     
-    BOOST_LOG_TRIVIAL(warning) << boost::format("Dynamic reference model updated: (max Y=%.3f) center: (%.3f, %.3f), unique_id=%d") 
-        % max_y % reference_model_center[0] % reference_model_center[1] % reference_unique_id;
+    BOOST_LOG_TRIVIAL(warning) << boost::format("Dynamic reference model updated: bottom_max_y=%.3f, center: (%.3f, %.3f), unique_id=%d") 
+        % reference_bottom_max_y % reference_model_center[0] % reference_model_center[1] % reference_unique_id;
     
     // 第二阶段：计算每个模型相对于基准模型的z偏移量
     unique_id = 0;
@@ -7630,19 +7680,19 @@ void GCode::update_dynamic_z_offsets(const Print* print) {
         for (PrintInstance& inst : object->instances()) {
             size_t current_unique_id = unique_id++;
             
-            auto inst_bbox = inst.get_bounding_box();
-            auto max_pt = print->translate_to_print_space(Vec2d(inst_bbox.max.x(), inst_bbox.max.y()));
+            // 计算当前模型的底面最大y值
+            double current_bottom_max_y = get_model_bottom_max_y(object, print);
             
             double z_offset = 0.0;
             if (current_unique_id != reference_unique_id) {
-                // 对于非基准模型，计算z偏移量 = |当前模型max_y - 基准模型max_y|
-                z_offset = std::abs(max_pt.y() - max_y);
+                // 对于非基准模型，计算z偏移量 = |当前模型底面最大y - 基准模型底面最大y|
+                z_offset = std::abs(current_bottom_max_y - m_reference_max_y);
             }
             
             m_z_offset_map[current_unique_id] = z_offset;
             
-            BOOST_LOG_TRIVIAL(warning) << boost::format("Dynamic z_offset updated: unique_id=%d, z_offset=%.3f, max_y=%.3f") 
-                % current_unique_id % z_offset % max_pt.y();
+            BOOST_LOG_TRIVIAL(warning) << boost::format("Dynamic z_offset updated: unique_id=%d, z_offset=%.3f, bottom_max_y=%.3f, reference_bottom_max_y=%.3f") 
+                % current_unique_id % z_offset % current_bottom_max_y % m_reference_max_y;
         }
     }
 }
