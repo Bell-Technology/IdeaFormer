@@ -2154,6 +2154,10 @@ void TabPrint::build()
         optgroup->append_single_option_line("print_flow_ratio", "quality_settings_wall_and_surfaces#surface-flow-ratio");
         optgroup->append_single_option_line("top_solid_infill_flow_ratio", "quality_settings_wall_and_surfaces#surface-flow-ratio");
         optgroup->append_single_option_line("bottom_solid_infill_flow_ratio", "quality_settings_wall_and_surfaces#surface-flow-ratio");
+        optgroup->append_single_option_line("belt_bottom_flow_ratio", "quality_settings_wall_and_surfaces#surface-flow-ratio");
+        optgroup->append_single_option_line("belt_bottom_flow_width", "quality_settings_wall_and_surfaces#surface-flow-ratio");
+        optgroup->append_single_option_line("belt_bottom_flow_height", "quality_settings_wall_and_surfaces#surface-flow-ratio");
+        optgroup->append_single_option_line("belt_bottom_flow_spacing", "quality_settings_wall_and_surfaces#surface-flow-ratio");
         optgroup->append_single_option_line("only_one_wall_top", "quality_settings_wall_and_surfaces#only-one-wall");
         optgroup->append_single_option_line("min_width_top_surface", "quality_settings_wall_and_surfaces#threshold");
         optgroup->append_single_option_line("only_one_wall_first_layer", "quality_settings_wall_and_surfaces#only-one-wall");
@@ -2187,6 +2191,12 @@ void TabPrint::build()
         optgroup->append_single_option_line("overhang_reverse", "quality_settings_overhangs#reverse-on-even");
         optgroup->append_single_option_line("overhang_reverse_internal_only", "quality_settings_overhangs#reverse-internal-only");
         optgroup->append_single_option_line("overhang_reverse_threshold", "quality_settings_overhangs#reverse-threshold");
+
+        // Belt printer custom flow settings - temporarily disabled for debugging
+        // optgroup = page->new_optgroup(L("Belt printer flow"), L"param_belt_flow");
+        // optgroup->append_single_option_line("belt_bottom_flow_width", "quality_settings_wall_and_surfaces#surface-flow-ratio");
+        // optgroup->append_single_option_line("belt_bottom_flow_height", "quality_settings_wall_and_surfaces#surface-flow-ratio");
+        // optgroup->append_single_option_line("belt_bottom_flow_spacing", "quality_settings_wall_and_surfaces#surface-flow-ratio");
 
     page = add_options_page(L("Strength"), "custom-gcode_strength"); // ORCA: icon only visible on placeholders
         optgroup = page->new_optgroup(L("Walls"), L"param_wall");
