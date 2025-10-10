@@ -429,6 +429,14 @@ std::vector<PerExtruderAdjustments> CoolingBuffer::parse_layer_gcode(const std::
             bool adjust_external = true;
             if(adjustment->dont_slow_down_outer_wall && external_perimeter) adjust_external = false;
             
+            // 🏃 Belt printer: Don't slowdown bottom surface for consistent flow
+            bool is_bottom_surface = boost::contains(sline, ";TYPE:Bottom surface");
+            if (is_bottom_surface) {
+                // For bottom surface, disable cooling slowdown to maintain consistent flow
+                // This is particularly important for belt printers where bottom surface quality is critical
+                adjust_external = false;
+            }
+            
             // ORCA: Dont slowdown external perimeters for layer time works by not marking the external perimeter as adjustable, 
             // hence the slowdown algorithm ignores it.
             if (boost::contains(sline, ";_EXTRUDE_SET_SPEED") && ! wipe && adjust_external) {

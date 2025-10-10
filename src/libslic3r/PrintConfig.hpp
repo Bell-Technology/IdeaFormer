@@ -1063,9 +1063,7 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloat,                top_solid_infill_flow_ratio))
     ((ConfigOptionFloat,                bottom_solid_infill_flow_ratio))
     ((ConfigOptionFloat,                belt_bottom_flow_ratio))
-    ((ConfigOptionFloatOrPercent,       belt_bottom_flow_width))
-    ((ConfigOptionFloat,                belt_bottom_flow_height))
-    ((ConfigOptionFloat,                belt_bottom_flow_spacing))
+    ((ConfigOptionFloatOrPercent,       belt_bottom_speed))
     ((ConfigOptionFloatOrPercent,       infill_anchor))
     ((ConfigOptionFloatOrPercent,       infill_anchor_max))
 

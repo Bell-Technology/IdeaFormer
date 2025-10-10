@@ -30,6 +30,7 @@
 #include <imgui/imgui_internal.h>
 
 #include <GL/glew.h>
+#include <iomanip>
 #include <boost/log/trivial.hpp>
 #include <boost/algorithm/string/split.hpp>
 #include <boost/nowide/cstdio.hpp>
@@ -248,14 +249,53 @@ void GCodeViewer::TBuffer::reset()
 
 void GCodeViewer::TBuffer::add_path(const GCodeProcessorResult::MoveVertex& move, unsigned int b_id, size_t i_id, size_t s_id)
 {
+    // Log belt bottom flow rendering data (Point 3: Render Data Reception) 
+    if (move.type == EMoveType::Extrude && move.extrusion_role == erBottomSurface && GCodeViewer::is_belt_printer) {
+        static int bottom_count = 0;
+        bottom_count++;
+        
+        BOOST_LOG_TRIVIAL(warning) << "[Bottom Surface Debug #" << bottom_count << "] Z=" << std::fixed << std::setprecision(3) << move.position.z();
+        BOOST_LOG_TRIVIAL(warning) << "  feedrate: " << std::fixed << std::setprecision(6) << move.feedrate;
+        BOOST_LOG_TRIVIAL(warning) << "  mm3_per_mm: " << std::fixed << std::setprecision(9) << move.mm3_per_mm;
+        BOOST_LOG_TRIVIAL(warning) << "  volumetric_rate(): " << std::fixed << std::setprecision(9) << move.volumetric_rate();
+        BOOST_LOG_TRIVIAL(warning) << "  Manual calc (f*m): " << std::fixed << std::setprecision(9) << (move.feedrate * move.mm3_per_mm);
+        BOOST_LOG_TRIVIAL(warning) << "  round_to_bin(vol_rate): " << std::fixed << std::setprecision(6) << round_to_bin(move.volumetric_rate());
+        BOOST_LOG_TRIVIAL(warning) << "  width: " << std::fixed << std::setprecision(6) << move.width;
+        BOOST_LOG_TRIVIAL(warning) << "  height: " << std::fixed << std::setprecision(6) << move.height;
+        
+        // Log position to understand layer progression
+        BOOST_LOG_TRIVIAL(warning) << "  position: (" << std::fixed << std::setprecision(3) 
+                                  << move.position.x() << ", " << move.position.y() << ", " << move.position.z() << ")";
+        
+        // Show exact binary representation to detect tiny differences
+        float vol_rate = move.volumetric_rate();
+        float feedrate_val = move.feedrate;
+        float mm3 = move.mm3_per_mm;
+        BOOST_LOG_TRIVIAL(warning) << "  volumetric_rate hex: 0x" << std::hex << *reinterpret_cast<const uint32_t*>(&vol_rate);
+        BOOST_LOG_TRIVIAL(warning) << "  feedrate hex: 0x" << std::hex << *reinterpret_cast<const uint32_t*>(&feedrate_val);
+        BOOST_LOG_TRIVIAL(warning) << "  mm3_per_mm hex: 0x" << std::hex << *reinterpret_cast<const uint32_t*>(&mm3) << std::dec;
+    }
+
     Path::Endpoint endpoint = { b_id, i_id, s_id, move.position };
     // use rounding to reduce the number of generated paths
     if(move.type == EMoveType::Extrude && GCodeViewer::is_belt_printer){
         // Apply unified belt transformation to ensure path matching works
+        // For belt printer, keep volumetric_rate consistent with original G-code data (not transformed)
+        // The transformation only affects visual rendering, not flow calculations
+        
+        // For belt printer bottom surface, use fine rounding for uniform coloring  
+        float path_volumetric_rate = move.volumetric_rate();
+        if (move.extrusion_role == erBottomSurface) {
+            // Use fine rounding since speed variations are now eliminated at source
+            path_volumetric_rate = std::round(path_volumetric_rate * 10.0f) / 10.0f;  // 0.1 precision
+            BOOST_LOG_TRIVIAL(warning) << "[Belt Bottom Fine Rate] " << move.volumetric_rate() 
+                                      << " -> " << path_volumetric_rate;
+        }
+        
         paths.push_back({ move.type, move.extrusion_role, move.delta_extruder,
             round_to_bin(move.height * std::sqrt(2.0f) + 0.01f), round_to_bin(move.width * std::sqrt(2.0f)),
             move.feedrate, move.fan_speed, move.temperature,
-            move.volumetric_rate(), move.layer_duration, move.extruder_id, move.cp_color_id, { { endpoint, endpoint } } });
+            path_volumetric_rate, move.layer_duration, move.extruder_id, move.cp_color_id, { { endpoint, endpoint } } });
     }else{
         paths.push_back({ move.type, move.extrusion_role, move.delta_extruder,
             round_to_bin(move.height), round_to_bin(move.width),
@@ -1212,8 +1252,18 @@ void GCodeViewer::refresh(const GCodeProcessorResult& gcode_result, const std::v
             if (curr.delta_extruder > 0.005 && curr.travel_dist > 0.01) {
                 // Ignore very tiny extrusions from flow rate calculation, because
                 // it could give very imprecise result due to rounding in gcode generation
-                if (curr.extrusion_role != erCustom || is_visible(erCustom))
-                    m_extrusions.ranges.volumetric_rate.update_from(round_to_bin(curr.volumetric_rate()));
+                if (curr.extrusion_role != erCustom || is_visible(erCustom)) {
+                    // For belt printer bottom surface, use fine rounding for range calculation
+                    float volumetric_rate_value = curr.volumetric_rate();
+                    // Remove static caching to allow configuration changes to take effect
+                    if (is_belt_printer && curr.extrusion_role == erBottomSurface) {
+                        // Use fine rounding since speed variations are now eliminated at source
+                        volumetric_rate_value = std::round(volumetric_rate_value * 10.0f) / 10.0f;  // 0.1 precision
+                        BOOST_LOG_TRIVIAL(warning) << "[Belt Bottom Range Fine] " << curr.volumetric_rate() 
+                                                  << " -> " << volumetric_rate_value;
+                    }
+                    m_extrusions.ranges.volumetric_rate.update_from(round_to_bin(volumetric_rate_value));
+                }
             }
 
             if (curr.layer_duration > 0.f) {

@@ -55,76 +55,10 @@ public:
 
 using BeltPrintPerimeterGeneratorLoops = std::vector<BeltPrintPerimeterGeneratorLoop>;
 
-// Helper function to create custom Flow for belt printer bottom surface
-static Flow create_belt_bottom_flow(const PrintRegionConfig* config, 
-                                   const Flow& base_flow, 
-                                   double layer_height, 
-                                   double nozzle_diameter) {
-    // Safety check for null config
-    if (!config) {
-        BOOST_LOG_TRIVIAL(warning) << "Null config in create_belt_bottom_flow, using base_flow";
-        return base_flow;
-    }
-    
-    try {
-        // Get user-configured values with safety checks
-        float custom_width = 0;
-        float custom_height = 0; 
-        float custom_spacing = 0;
-        
-        // Try to get configuration values, use defaults if not available
-        try {
-            custom_width = config->belt_bottom_flow_width.get_abs_value(nozzle_diameter);
-        } catch (...) {
-            custom_width = 0; // Will use default below
-        }
-        
-        try {
-            custom_height = config->belt_bottom_flow_height.value;
-        } catch (...) {
-            custom_height = 0; // Will use default below
-        }
-        
-        try {
-            custom_spacing = config->belt_bottom_flow_spacing.value;
-        } catch (...) {
-            custom_spacing = 0; // Will use auto-calculated spacing
-        }
-        
-        // Use smart defaults if user set to 0 (auto) or if config access failed
-        if (custom_width <= 0) {
-            // Default to 85% of nozzle diameter for finer detail
-            custom_width = nozzle_diameter * 0.85f;
-        }
-        
-        if (custom_height <= 0) {
-            // Default to 80% of layer height for smoother surface
-            custom_height = layer_height * 0.8f;
-        }
-        
-        // Validate final values
-        if (custom_width <= 0 || custom_height <= 0 || nozzle_diameter <= 0) {
-            BOOST_LOG_TRIVIAL(warning) << "Invalid parameters in create_belt_bottom_flow, using base_flow";
-            return base_flow;
-        }
-        
-        // Create custom Flow object using public constructor (auto-calculates spacing)
-        Flow custom_flow(custom_width, custom_height, nozzle_diameter);
-        
-        // Apply custom spacing only if user explicitly specified it (> 0)
-        if (custom_spacing > 0) {
-            custom_flow = custom_flow.with_spacing(custom_spacing);
-        }
-        
-        return custom_flow;
-    } catch (const std::exception& e) {
-        BOOST_LOG_TRIVIAL(warning) << "Exception in create_belt_bottom_flow: " << e.what() << ", using base_flow";
-        return base_flow;
-    } catch (...) {
-        BOOST_LOG_TRIVIAL(warning) << "Unknown exception in create_belt_bottom_flow, using base_flow";
-        return base_flow;
-    }
-}
+// Note: Belt printer now uses the same bottom surface flow logic as regular printers:
+// - Uses solid_infill_flow as base
+// - Gets additional adjustment via bottom_solid_infill_flow_ratio in GCode.cpp
+// - Custom belt_bottom_flow_* configurations are preserved for future use if needed
 
 template<class _T>
 static bool detect_steep_overhang_belt(const PrintRegionConfig *config,
@@ -262,31 +196,53 @@ static ExtrusionEntityCollection traverse_loops_belt(const BeltPrintPerimeterGen
 
             if (imitated_bottom_surface_polylines.size() != 0)
             {
-                // Create custom belt bottom flow
-                double nozzle_diameter = perimeter_generator.print_config->nozzle_diameter.get_at(perimeter_generator.config->wall_filament - 1);
-                Flow bottom_flow = create_belt_bottom_flow(perimeter_generator.config, 
-                                                         perimeter_generator.overhang_flow, 
-                                                         perimeter_generator.layer_height, 
-                                                         nozzle_diameter);
-                // Apply additional flow ratio if configured
+                // Create standardized bottom flow using proper Belt printer Flow calculation
+                // This ensures consistency with LayerRegion::flow() which also uses Belt Flow calculation
+                // Calculate flow every time to ensure configuration changes take effect
+                
+                // Use the same Belt printer flow calculation as LayerRegion::flow()
+                // This ensures consistency between BeltPrintPerimeterGenerator and Fill systems
+                auto layer_height_val = perimeter_generator.layer_height;
+                auto gantry_angle = perimeter_generator.print_config->gantry_angle.value;
+                
+                Flow belt_standard_bottom_flow;
                 try {
-                    double flow_ratio = perimeter_generator.config->belt_bottom_flow_ratio;
-                    if (flow_ratio > 0 && std::isfinite(flow_ratio) && flow_ratio != 1.0) {
-                        bottom_flow = bottom_flow.with_flow_ratio(flow_ratio);
-                    }
-                } catch (...) {
-                    // Ignore flow ratio adjustment if config access fails
+                    belt_standard_bottom_flow = Flow::new_from_config_width_belt_printer(
+                        frSolidInfill, 
+                        perimeter_generator.config->internal_solid_infill_line_width, 
+                        perimeter_generator.solid_infill_flow.nozzle_diameter(), 
+                        static_cast<float>(layer_height_val), 
+                        gantry_angle);
+                    BOOST_LOG_TRIVIAL(warning) << "[Belt Bottom Standardized] Using Belt printer flow calculation: w=" 
+                                               << belt_standard_bottom_flow.width() << "mm, h=" << belt_standard_bottom_flow.height() << "mm";
+                } catch (const std::exception& e) {
+                    // Fallback to solid_infill_flow if Belt calculation fails
+                    belt_standard_bottom_flow = perimeter_generator.solid_infill_flow;
+                    BOOST_LOG_TRIVIAL(warning) << "[Belt Bottom Standardized] Belt calculation failed, using solid_infill_flow: " << e.what();
                 }
-                double mm3_multiplier = 1.0;
-                try {
-                    mm3_multiplier = perimeter_generator.config->belt_bottom_flow_ratio;
-                } catch (...) {
-                    mm3_multiplier = 1.0; // Default ratio if config access fails
-                }
+                
+                Flow bottom_flow = belt_standard_bottom_flow;
+                
+                // Apply belt bottom flow ratio from UI configuration
+                // This ensures consistency with GCode.cpp belt bottom flow calculation
+                double belt_flow_ratio = perimeter_generator.config->belt_bottom_flow_ratio.value;
+                bottom_flow = bottom_flow.with_flow_ratio(belt_flow_ratio);
+                
+                // Log belt bottom flow creation (Point 1: Flow Creation)
+                BOOST_LOG_TRIVIAL(error) << "🔧 [BELT PERIMETER GENERATOR #1] Flow Creation:";
+                BOOST_LOG_TRIVIAL(error) << "  Layer ID: " << perimeter_generator.layer_id;
+                BOOST_LOG_TRIVIAL(error) << "  Width: " << bottom_flow.width() << "mm";
+                BOOST_LOG_TRIVIAL(error) << "  Height: " << bottom_flow.height() << "mm"; 
+                BOOST_LOG_TRIVIAL(error) << "  Spacing: " << bottom_flow.spacing() << "mm";
+                BOOST_LOG_TRIVIAL(error) << "  mm3_per_mm (base): " << belt_standard_bottom_flow.mm3_per_mm();
+                BOOST_LOG_TRIVIAL(error) << "  belt_flow_ratio: " << belt_flow_ratio << " ⭐ CONFIG VALUE ⭐";
+                BOOST_LOG_TRIVIAL(error) << "  mm3_per_mm (final): " << bottom_flow.mm3_per_mm();
+                BOOST_LOG_TRIVIAL(error) << "  Bridge: " << (bottom_flow.bridge() ? "true" : "false");
+                BOOST_LOG_TRIVIAL(error) << "  Polylines count: " << imitated_bottom_surface_polylines.size();
+                
                 extrusion_paths_append(paths, std::move(imitated_bottom_surface_polylines),
-                                       erBottomSurface, perimeter_generator.mm3_per_mm_overhang()*mm3_multiplier,
-                                       perimeter_generator.overhang_flow.width(),
-                                       perimeter_generator.overhang_flow.height() );
+                                       erBottomSurface, bottom_flow.mm3_per_mm(), 
+                                       bottom_flow.width(), bottom_flow.height());
             }
             
         }
@@ -711,35 +667,46 @@ static ExtrusionEntityCollection traverse_extrusions_belt(const BeltPrintPerimet
             {
                 ClipperLib_Z::Paths y0_segments_move = y0_segments;
                 
-                // Add safety check for belt printer flow calculations
+                // Use proper Belt printer flow calculation for consistency
+                // Calculate flow every time to ensure configuration changes take effect
+                
+                auto layer_height_val = perimeter_generator.layer_height;
+                auto gantry_angle = perimeter_generator.print_config->gantry_angle.value;
+                
+                Flow belt_standard_bottom_flow_2;
                 try {
-                    // Create custom belt bottom flow
-                    double nozzle_diameter = perimeter_generator.print_config->nozzle_diameter.get_at(perimeter_generator.config->wall_filament - 1);
-                    bottom_flow = create_belt_bottom_flow(perimeter_generator.config, 
-                                                        perimeter_generator.overhang_flow, 
-                                                        perimeter_generator.layer_height, 
-                                                        nozzle_diameter);
-                    
-                    // Validate custom flow
-                    if (bottom_flow.height() <= 0 || !std::isfinite(bottom_flow.height()) ||
-                        bottom_flow.width() <= 0 || !std::isfinite(bottom_flow.width()) ||
-                        bottom_flow.spacing() <= 0 || !std::isfinite(bottom_flow.spacing())) {
-                        BOOST_LOG_TRIVIAL(warning) << "Invalid custom belt bottom flow detected, using perimeter_flow as fallback";
-                        bottom_flow = perimeter_generator.perimeter_flow;
-                    } else {
-                        // Apply additional flow ratio if configured
-                        double flow_ratio = perimeter_generator.config->belt_bottom_flow_ratio;
-                        if (flow_ratio > 0 && std::isfinite(flow_ratio) && flow_ratio != 1.0) {
-                            bottom_flow = bottom_flow.with_flow_ratio(flow_ratio);
-                        }
-                    }
-                    
-                    extrusion_paths_append(paths, std::move(y0_segments_move), erBottomSurface, bottom_flow);
+                    belt_standard_bottom_flow_2 = Flow::new_from_config_width_belt_printer(
+                        frSolidInfill, 
+                        perimeter_generator.config->internal_solid_infill_line_width, 
+                        perimeter_generator.solid_infill_flow.nozzle_diameter(), 
+                        static_cast<float>(layer_height_val), 
+                        gantry_angle);
+                    BOOST_LOG_TRIVIAL(warning) << "[Belt Bottom Standardized 2] Using Belt flow for traverse_extrusions_belt";
                 } catch (const std::exception& e) {
-                    BOOST_LOG_TRIVIAL(warning) << "Flow calculation failed in traverse_extrusions_belt: " << e.what() << ", using default flow";
-                    // Fallback to perimeter flow if bottom flow calculation fails
-                    extrusion_paths_append(paths, std::move(y0_segments_move), erBottomSurface, perimeter_generator.perimeter_flow);
+                    belt_standard_bottom_flow_2 = perimeter_generator.solid_infill_flow;
+                    BOOST_LOG_TRIVIAL(warning) << "[Belt Bottom Standardized 2] Fallback to solid_infill_flow: " << e.what();
                 }
+                
+                bottom_flow = belt_standard_bottom_flow_2;
+                
+                // Apply belt bottom flow ratio from UI configuration
+                // This ensures consistency with GCode.cpp belt bottom flow calculation
+                double belt_flow_ratio = perimeter_generator.config->belt_bottom_flow_ratio.value;
+                bottom_flow = bottom_flow.with_flow_ratio(belt_flow_ratio);
+                
+                // Log belt bottom flow creation (Point 1b: Flow Creation - traverse_extrusions_belt)
+                BOOST_LOG_TRIVIAL(error) << "🔧 [BELT PERIMETER GENERATOR #2] traverse_extrusions_belt:";
+                BOOST_LOG_TRIVIAL(error) << "  Layer ID: " << perimeter_generator.layer_id;
+                BOOST_LOG_TRIVIAL(error) << "  Width: " << bottom_flow.width() << "mm";
+                BOOST_LOG_TRIVIAL(error) << "  Height: " << bottom_flow.height() << "mm"; 
+                BOOST_LOG_TRIVIAL(error) << "  Spacing: " << bottom_flow.spacing() << "mm";
+                BOOST_LOG_TRIVIAL(error) << "  mm3_per_mm (base): " << belt_standard_bottom_flow_2.mm3_per_mm();
+                BOOST_LOG_TRIVIAL(error) << "  belt_flow_ratio: " << belt_flow_ratio << " ⭐ CONFIG VALUE ⭐";
+                BOOST_LOG_TRIVIAL(error) << "  mm3_per_mm (final): " << bottom_flow.mm3_per_mm();
+                BOOST_LOG_TRIVIAL(error) << "  Bridge: " << (bottom_flow.bridge() ? "true" : "false");
+                BOOST_LOG_TRIVIAL(error) << "  y0_segments count: " << y0_segments_move.size();
+                
+                extrusion_paths_append(paths, std::move(y0_segments_move), erBottomSurface, bottom_flow);
             }
 
             ClipperLib_Z::ClipperOffset offset;
@@ -914,21 +881,45 @@ static ExtrusionEntityCollection traverse_extrusions_belt(const BeltPrintPerimet
                 Flow bottom_flow;
                 if (y0_segments.size() != 0)
                 {
-                    // Create custom belt bottom flow
-                    double nozzle_diameter = perimeter_generator.print_config->nozzle_diameter.get_at(perimeter_generator.config->wall_filament - 1);
-                    bottom_flow = create_belt_bottom_flow(perimeter_generator.config, 
-                                                        perimeter_generator.overhang_flow, 
-                                                        perimeter_generator.layer_height, 
-                                                        nozzle_diameter);
-                    // Apply additional flow ratio if configured
+                    // Use proper Belt printer flow calculation for consistency
+                    // Calculate flow every time to ensure configuration changes take effect
+                    
+                    auto layer_height_val = perimeter_generator.layer_height;
+                    auto gantry_angle = perimeter_generator.print_config->gantry_angle.value;
+                    
+                    Flow belt_standard_bottom_flow_3;
                     try {
-                        double flow_ratio = perimeter_generator.config->belt_bottom_flow_ratio;
-                        if (flow_ratio > 0 && std::isfinite(flow_ratio) && flow_ratio != 1.0) {
-                            bottom_flow = bottom_flow.with_flow_ratio(flow_ratio);
-                        }
-                    } catch (...) {
-                        // Ignore flow ratio adjustment if config access fails
+                        belt_standard_bottom_flow_3 = Flow::new_from_config_width_belt_printer(
+                            frSolidInfill, 
+                            perimeter_generator.config->internal_solid_infill_line_width, 
+                            perimeter_generator.solid_infill_flow.nozzle_diameter(), 
+                            static_cast<float>(layer_height_val), 
+                            gantry_angle);
+                        BOOST_LOG_TRIVIAL(warning) << "[Belt Bottom Standardized 3] Using Belt flow for overhangs processing";
+                    } catch (const std::exception& e) {
+                        belt_standard_bottom_flow_3 = perimeter_generator.solid_infill_flow;
+                        BOOST_LOG_TRIVIAL(warning) << "[Belt Bottom Standardized 3] Fallback to solid_infill_flow: " << e.what();
                     }
+                    
+                    bottom_flow = belt_standard_bottom_flow_3;
+                    
+                    // Apply belt bottom flow ratio from UI configuration
+                    // This ensures consistency with GCode.cpp belt bottom flow calculation
+                    double belt_flow_ratio = perimeter_generator.config->belt_bottom_flow_ratio.value;
+                    bottom_flow = bottom_flow.with_flow_ratio(belt_flow_ratio);
+                    
+                    // Log belt bottom flow creation (Point 1c: Flow Creation - overhangs processing)
+                    BOOST_LOG_TRIVIAL(error) << "🔧 [BELT PERIMETER GENERATOR #3] overhangs processing:";
+                    BOOST_LOG_TRIVIAL(error) << "  Layer ID: " << perimeter_generator.layer_id;
+                    BOOST_LOG_TRIVIAL(error) << "  Width: " << bottom_flow.width() << "mm";
+                    BOOST_LOG_TRIVIAL(error) << "  Height: " << bottom_flow.height() << "mm"; 
+                    BOOST_LOG_TRIVIAL(error) << "  Spacing: " << bottom_flow.spacing() << "mm";
+                    BOOST_LOG_TRIVIAL(error) << "  mm3_per_mm (base): " << belt_standard_bottom_flow_3.mm3_per_mm();
+                    BOOST_LOG_TRIVIAL(error) << "  belt_flow_ratio: " << belt_flow_ratio << " ⭐ CONFIG VALUE ⭐";
+                    BOOST_LOG_TRIVIAL(error) << "  mm3_per_mm (final): " << bottom_flow.mm3_per_mm();
+                    BOOST_LOG_TRIVIAL(error) << "  Bridge: " << (bottom_flow.bridge() ? "true" : "false");
+                    BOOST_LOG_TRIVIAL(error) << "  y0_segments count: " << y0_segments.size();
+                    
                     extrusion_paths_append(paths, std::move(y0_segments),erBottomSurface, bottom_flow);
                 }
             }

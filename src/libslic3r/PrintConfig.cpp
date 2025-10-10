@@ -1100,38 +1100,17 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloat(1.0));
 
-    def = this->add("belt_bottom_flow_width", coFloatOrPercent);
-    def->label = L("Belt bottom flow width");
+
+    def = this->add("belt_bottom_speed", coFloatOrPercent);
+    def->label = L("Belt bottom speed");
     def->category = L("Belt Printer");
-    def->tooltip = L("Extrusion width for belt printer bottom surface paths. This controls the width of material extruded for bottom surface.\n\n"
-                     "Set to 0 for automatic width based on nozzle diameter. Percentage values are relative to nozzle diameter.\n"
-                     "Lower values (80-90%) create finer detail, higher values improve strength.");
+    def->tooltip = L("Print speed for belt printer bottom surface. This controls how fast the bottom surface is printed.\n\n"
+                     "Can be expressed in mm/s or as percentage of default speed.\n"
+                     "Lower values improve surface quality, higher values reduce print time.");
     def->min = 0;
     def->max = 1000;
     def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionFloatOrPercent(85, true)); // 85% of nozzle diameter
-
-    def = this->add("belt_bottom_flow_height", coFloat);
-    def->label = L("Belt bottom flow height");
-    def->category = L("Belt Printer");
-    def->tooltip = L("Layer height for belt printer bottom surface extrusion. This controls the thickness of bottom surface layers.\n\n"
-                     "Set to 0 for automatic height based on current layer height.\n"
-                     "Lower values create smoother finish but may affect adhesion.");
-    def->min = 0;
-    def->max = 10;
-    def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionFloat(0)); // 0 = auto, will use 0.8 * layer_height in code
-
-    def = this->add("belt_bottom_flow_spacing", coFloat);
-    def->label = L("Belt bottom flow spacing");
-    def->category = L("Belt Printer");
-    def->tooltip = L("Line spacing for belt printer bottom surface extrusion. This controls the distance between adjacent extrusion lines.\n\n"
-                     "Set to 0 for automatic spacing calculated from width and height.\n"
-                     "Smaller values create denser infill, larger values save material.");
-    def->min = 0;
-    def->max = 10;
-    def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionFloat(0)); // 0 = auto
+    def->set_default_value(new ConfigOptionFloatOrPercent(100, true)); // 100% of default speed
 
 
     def = this->add("precise_outer_wall",coBool);
