@@ -85,7 +85,21 @@ std::string AdaptivePAProcessor::process_layer(std::string &&gcode) {
         if ( (line.find("G1 F") == 0) && (!wipe_command) ) { // prune lines quickly before running pattern matching
             std::size_t pos = line.find('F');
             if (pos != std::string::npos){
+                double old_feedrate = m_current_feedrate;
                 m_current_feedrate = std::stod(line.substr(pos + 1)) / 60.0; // Convert from mm/min to mm/s
+                
+                // 检测角色类型
+                std::string role_type = "Unknown";
+                if (line.find(";TYPE:Bottom surface") != std::string::npos) role_type = "BottomSurface";
+                else if (line.find(";TYPE:External perimeter") != std::string::npos) role_type = "ExternalPerimeter";
+                else if (line.find(";TYPE:Internal perimeter") != std::string::npos) role_type = "InternalPerimeter";
+                else if (line.find(";TYPE:Overhang perimeter") != std::string::npos) role_type = "OverhangPerimeter";
+                else if (line.find(";TYPE:Top solid infill") != std::string::npos) role_type = "TopSolidInfill";
+                else if (line.find(";TYPE:Solid infill") != std::string::npos) role_type = "SolidInfill";
+                else if (line.find(";TYPE:Internal infill") != std::string::npos) role_type = "InternalInfill";
+                else if (line.find(";TYPE:Bridge infill") != std::string::npos) role_type = "BridgeInfill";
+                
+                BOOST_LOG_TRIVIAL(debug) << "⚡ [PA_PROCESSOR_FEEDRATE] AdaptivePAProcessor updated feedrate | role=" << role_type << " | old_feedrate=" << old_feedrate << "mm/s new_feedrate=" << m_current_feedrate << "mm/s F_value=" << line.substr(pos + 1) << "mm/min";
             }
         }
         
