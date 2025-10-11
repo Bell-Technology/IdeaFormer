@@ -1105,12 +1105,13 @@ void PrintConfigDef::init_fff_params()
     def->label = L("Belt bottom speed");
     def->category = L("Belt Printer");
     def->tooltip = L("Print speed for belt printer bottom surface. This controls how fast the bottom surface is printed.\n\n"
-                     "Can be expressed in mm/s or as percentage of default speed.\n"
-                     "Lower values improve surface quality, higher values reduce print time.");
+                     "Absolute value (e.g. 50): Sets exact speed in mm/s, completely independent of other settings.\n"
+                     "Percentage value (e.g. 80%): Calculates speed as percentage of initial layer infill speed.\n"
+                     "Recommended: Use absolute values (30-90 mm/s) for predictable results.");
     def->min = 0;
     def->max = 1000;
     def->mode = comAdvanced;
-    def->set_default_value(new ConfigOptionFloatOrPercent(100, true)); // 100% of default speed
+    def->set_default_value(new ConfigOptionFloatOrPercent(50, false)); // 50 mm/s absolute by default
 
 
     def = this->add("precise_outer_wall",coBool);
