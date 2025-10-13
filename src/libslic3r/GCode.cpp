@@ -6234,7 +6234,6 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
                     ? m_config.get_abs_value("initial_layer_speed")
                     : m_config.get_abs_value("initial_layer_infill_speed");
             if (first_layer_speed < speed) {
-                double old_speed = speed;
                 speed = std::min(
                     speed,
                     Slic3r::lerp(first_layer_speed, speed,
