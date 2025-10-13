@@ -3554,7 +3554,6 @@ void GCode::process_layers(
 
     const auto fan_mover = tbb::make_filter<std::string, std::string>(slic3r_tbb_filtermode::serial_in_order,
             [&fan_mover = this->m_fan_mover, &config = this->config(), &writer = this->m_writer](std::string in)->std::string {
-
         if (config.fan_speedup_time.value != 0 || config.fan_kickstart.value > 0) {
             if (fan_mover.get() == nullptr)
                 fan_mover.reset(new Slic3r::FanMover(
@@ -3564,7 +3563,6 @@ void GCode::process_layers(
                     config.use_relative_e_distances.value,
                     config.fan_speedup_overhangs.value,
                     (float)config.fan_kickstart.value));
-            
             //flush as it's a whole layer
             return fan_mover->process_gcode(in, true);
         }
@@ -3659,9 +3657,6 @@ void GCode::process_layers(
 
     const auto fan_mover = tbb::make_filter<std::string, std::string>(slic3r_tbb_filtermode::serial_in_order,
         [&fan_mover = this->m_fan_mover, &config = this->config(), &writer = this->m_writer](std::string in)->std::string {
-
-        CNumericLocalesSetter locales_setter;
-
         if (config.fan_speedup_time.value != 0 || config.fan_kickstart.value > 0) {
             if (fan_mover.get() == nullptr)
                 fan_mover.reset(new Slic3r::FanMover(
@@ -3671,7 +3666,6 @@ void GCode::process_layers(
                     config.use_relative_e_distances.value,
                     config.fan_speedup_overhangs.value,
                     (float)config.fan_kickstart.value));
-            
             //flush as it's a whole layer
             return fan_mover->process_gcode(in, true);
         }
@@ -3686,9 +3680,9 @@ void GCode::process_layers(
     else if (m_pressure_equalizer)
         tbb::parallel_pipeline(12, generator & pressure_equalizer & cooling & fan_mover & pa_processor_filter & output);
     else
-	    tbb::parallel_pipeline(12, generator & cooling & fan_mover & pa_processor_filter & output);
-    
+        tbb::parallel_pipeline(12, generator & cooling & fan_mover & pa_processor_filter & output);
 }
+
 std::string GCode::placeholder_parser_process(const std::string &name, const std::string &templ, unsigned int current_extruder_id, const DynamicConfig *config_override)
 {
     // Orca: Added CMake config option since debug is rarely used in current workflow.
@@ -6323,7 +6317,6 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         (is_bridge(path.role()) || is_perimeter(path.role())) &&
         !(is_belt_printer && path.role() == erBottomSurface)) {  // 🔧 Extra protection: explicitly exclude all bottom surfaces
             bool is_external = is_external_perimeter(path.role());
-            // 🔧 FIX: Use role-specific speed as reference to avoid cross-contamination
             double ref_speed   = is_external ? m_config.get_abs_value("outer_wall_speed") : m_config.get_abs_value("inner_wall_speed");
             if (ref_speed == 0)
                 ref_speed = EXTRUDER_CONFIG(filament_max_volumetric_speed) / _mm3_per_mm;

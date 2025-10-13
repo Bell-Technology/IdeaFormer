@@ -277,24 +277,8 @@ void FanMover::_process_gcode_line(GCodeReader& reader, const GCodeReader::GCode
     double time = 0;
     int16_t fan_speed = -1;
     if (cmd.length() > 1) {
-        if (line.has_f()) {
-            float old_speed = m_current_speed;
+        if (line.has_f())
             m_current_speed = line.f() / 60.0f;
-            
-            // 检测角色类型
-            std::string role_type = "Unknown";
-            std::string raw_line = line.raw();
-            if (raw_line.find(";TYPE:Bottom surface") != std::string::npos) role_type = "BottomSurface";
-            else if (raw_line.find(";TYPE:External perimeter") != std::string::npos) role_type = "ExternalPerimeter";
-            else if (raw_line.find(";TYPE:Internal perimeter") != std::string::npos) role_type = "InternalPerimeter";
-            else if (raw_line.find(";TYPE:Overhang perimeter") != std::string::npos) role_type = "OverhangPerimeter";
-            else if (raw_line.find(";TYPE:Top solid infill") != std::string::npos) role_type = "TopSolidInfill";
-            else if (raw_line.find(";TYPE:Solid infill") != std::string::npos) role_type = "SolidInfill";
-            else if (raw_line.find(";TYPE:Internal infill") != std::string::npos) role_type = "InternalInfill";
-            else if (raw_line.find(";TYPE:Bridge infill") != std::string::npos) role_type = "BridgeInfill";
-            
-            BOOST_LOG_TRIVIAL(debug) << "🌀 [FANMOVER_SPEED_UPDATE] FanMover updated current speed | role=" << role_type << " | old_speed=" << old_speed << "mm/s new_speed=" << m_current_speed << "mm/s F_value=" << line.f() << "mm/min";
-        }
         switch (::toupper(cmd[0])) {
         case 'T':
         case 't':

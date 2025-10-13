@@ -75,7 +75,7 @@ struct CoolingLine
 
     CoolingLine(unsigned int type, size_t  line_start, size_t  line_end) :
         type(type), line_start(line_start), line_end(line_end),
-        length(0.f), feedrate(0.f), time(0.f), time_max(0.f), slowdown(false), role_type("Unknown") {}
+        length(0.f), feedrate(0.f), time(0.f), time_max(0.f), slowdown(false) {}
 
     bool adjustable(bool slowdown_external_perimeters) const {
         return (this->type & TYPE_ADJUSTABLE) && 
@@ -102,8 +102,6 @@ struct CoolingLine
     float   time_max;
     // If marked with the "slowdown" flag, the line has been slowed down.
     bool    slowdown;
-    // Role type for debugging (BottomSurface, ExternalPerimeter, etc.)
-    std::string role_type;
 };
 
 // Calculate the required per extruder time stretches.
@@ -155,9 +153,7 @@ struct PerExtruderAdjustments
                 assert(line.time_max >= 0.f && line.time_max < FLT_MAX);
                 line.slowdown = true;
                 line.time     = line.time_max;
-                float old_feedrate = line.feedrate;
                 line.feedrate = line.length / line.time;
-                BOOST_LOG_TRIVIAL(debug) << "🧊 [COOLING_TIME_MAX_ADJUST] Feedrate adjusted for time_max limit | role=" << line.role_type << " | old_feedrate=" << old_feedrate << " new_feedrate=" << line.feedrate << " time_max=" << line.time_max;
             }
             time_total += line.time;
         }
@@ -173,9 +169,7 @@ struct PerExtruderAdjustments
             if (line.adjustable(slowdown_external_perimeters)) {
                 line.slowdown = true;
                 line.time     = std::min(line.time_max, line.time * factor);
-                float old_feedrate = line.feedrate;
                 line.feedrate = line.length / line.time;
-                BOOST_LOG_TRIVIAL(debug) << "🧊 [COOLING_PROPORTIONAL_ADJUST] Feedrate adjusted proportionally | role=" << line.role_type << " | old_feedrate=" << old_feedrate << " new_feedrate=" << line.feedrate << " factor=" << factor;
             }
             time_total += line.time;
         }
@@ -222,11 +216,9 @@ struct PerExtruderAdjustments
         for (size_t i = 0; i < n_lines_adjustable; ++ i) {
             CoolingLine &line = lines[i];
             if (line.feedrate > min_feedrate) {
-                float old_feedrate = line.feedrate;
                 line.time *= std::max(1.f, line.feedrate / min_feedrate);
                 line.feedrate = min_feedrate;
                 line.slowdown = true;
-                BOOST_LOG_TRIVIAL(debug) << "🧊 [COOLING_MIN_FEEDRATE_CLAMP] Feedrate clamped to minimum | role=" << line.role_type << " | old_feedrate=" << old_feedrate << " min_feedrate=" << min_feedrate;
             }
             time_total += line.time;
         }
@@ -343,6 +335,8 @@ std::string CoolingBuffer::process_layer(std::string &&gcode, size_t layer_id, b
 // Return the list of parsed lines, bucketed by an extruder.
 std::vector<PerExtruderAdjustments> CoolingBuffer::parse_layer_gcode(const std::string &gcode, std::vector<float> &current_pos) const
 {
+    double gantry_angle = m_config.gantry_angle.value;
+    bool isBeltPrinter = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
     std::vector<PerExtruderAdjustments> per_extruder_adjustments(m_extruder_ids.size());
     std::vector<size_t>                 map_extruder_to_per_extruder_adjustment(m_num_extruders, 0);
     for (size_t i = 0; i < m_extruder_ids.size(); ++ i) {
@@ -382,20 +376,6 @@ std::vector<PerExtruderAdjustments> CoolingBuffer::parse_layer_gcode(const std::
         if (*line_end == '\n')
             ++ line_end;
         CoolingLine line(0, line_start - gcode.c_str(), line_end - gcode.c_str());
-        
-        // 检测并更新当前角色类型
-        if (sline.find(";TYPE:Bottom surface") != std::string::npos) current_role_type = "BottomSurface";
-        else if (sline.find(";TYPE:External perimeter") != std::string::npos) current_role_type = "ExternalPerimeter";
-        else if (sline.find(";TYPE:Internal perimeter") != std::string::npos) current_role_type = "InternalPerimeter";
-        else if (sline.find(";TYPE:Overhang perimeter") != std::string::npos) current_role_type = "OverhangPerimeter";
-        else if (sline.find(";TYPE:Top solid infill") != std::string::npos) current_role_type = "TopSolidInfill";
-        else if (sline.find(";TYPE:Solid infill") != std::string::npos) current_role_type = "SolidInfill";
-        else if (sline.find(";TYPE:Internal infill") != std::string::npos) current_role_type = "InternalInfill";
-        else if (sline.find(";TYPE:Bridge infill") != std::string::npos) current_role_type = "BridgeInfill";
-        
-        // 为所有G1行设置当前角色类型
-        line.role_type = current_role_type;
-        
         if (boost::starts_with(sline, "G0 "))
             line.type = CoolingLine::TYPE_G0;
         else if (boost::starts_with(sline, "G1 "))
@@ -458,11 +438,10 @@ std::vector<PerExtruderAdjustments> CoolingBuffer::parse_layer_gcode(const std::
             // Similar to overhang perimeter protection, bottom surface needs stable speeds
             bool is_bottom_surface = boost::contains(sline, ";TYPE:Bottom surface");
             bool bottom_surface_marker = boost::contains(sline, ";_BOTTOM_SURFACE");
-            if (is_bottom_surface || bottom_surface_marker) {
+            if ((is_bottom_surface || bottom_surface_marker) && isBeltPrinter) {
                 // Apply same protection logic as overhang perimeters
                 // Bottom surface quality is critical and requires consistent F values
                 adjust_external = false;
-                BOOST_LOG_TRIVIAL(debug) << "🛡️ [BOTTOM_SURFACE_PROTECTION] Bottom surface protected from cooling slowdown, maintaining original F value | marker=" << (bottom_surface_marker ? "YES" : "NO");
             }
             
             // ORCA: Dont slowdown external perimeters for layer time works by not marking the external perimeter as adjustable, 
@@ -942,9 +921,6 @@ std::string CoolingBuffer::apply_layer_cooldown(
             bool        remove          = false;
             assert(fpos != nullptr);
             new_feedrate = line->slowdown ? int(floor(60. * line->feedrate + 0.5)) : atoi(fpos);
-            if (line->slowdown) {
-                BOOST_LOG_TRIVIAL(debug) << "🧊 [COOLING_GCODE_OUTPUT] Final feedrate modified by cooling | role=" << line->role_type << " | original_F=" << atoi(fpos) << " new_F=" << new_feedrate << " (from feedrate=" << line->feedrate << "mm/s)";
-            }
             if (new_feedrate == current_feedrate) {
                 // No need to change the F value.
                 if ((line->type & (CoolingLine::TYPE_ADJUSTABLE | CoolingLine::TYPE_EXTERNAL_PERIMETER | CoolingLine::TYPE_WIPE)) || line->length == 0.)
