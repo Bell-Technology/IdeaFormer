@@ -677,6 +677,10 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, co
     bool is_belt_printer = std::abs(gantry_angle) > 0.001;
     toggle_line("brim_flow_ratio", is_belt_printer && have_brim);
     
+    // Belt printer specific options - only visible when gantry_angle > 0
+    toggle_line("belt_bottom_flow_ratio", is_belt_printer);
+    toggle_line("belt_bottom_speed", is_belt_printer);
+    
     // wall_filament uses the same logic as in Print::extruders()
     toggle_field("wall_filament", have_perimeters || have_brim);
 

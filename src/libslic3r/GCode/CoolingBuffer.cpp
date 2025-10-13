@@ -7,6 +7,7 @@
 #include <float.h>
 #include <system_error>
 #include <unordered_map>
+#include "BeltPrinterHelper.hpp"
 
 #if 0
     #define DEBUG
@@ -335,6 +336,8 @@ std::string CoolingBuffer::process_layer(std::string &&gcode, size_t layer_id, b
 // Return the list of parsed lines, bucketed by an extruder.
 std::vector<PerExtruderAdjustments> CoolingBuffer::parse_layer_gcode(const std::string &gcode, std::vector<float> &current_pos) const
 {
+    double gantry_angle = m_config.gantry_angle.value;
+    bool isBeltPrinter = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
     std::vector<PerExtruderAdjustments> per_extruder_adjustments(m_extruder_ids.size());
     std::vector<size_t>                 map_extruder_to_per_extruder_adjustment(m_num_extruders, 0);
     for (size_t i = 0; i < m_extruder_ids.size(); ++ i) {
@@ -428,6 +431,16 @@ std::vector<PerExtruderAdjustments> CoolingBuffer::parse_layer_gcode(const std::
             // use the adjustment pointer to ensure the value for the current extruder (filament) is used.
             bool adjust_external = true;
             if(adjustment->dont_slow_down_outer_wall && external_perimeter) adjust_external = false;
+            
+            // 🎯 Bottom Surface Protection: Don't slowdown bottom surface for consistent quality
+            // Similar to overhang perimeter protection, bottom surface needs stable speeds
+            bool is_bottom_surface = boost::contains(sline, ";TYPE:Bottom surface");
+            bool bottom_surface_marker = boost::contains(sline, ";_BOTTOM_SURFACE");
+            if ((is_bottom_surface || bottom_surface_marker) && isBeltPrinter) {
+                // Apply same protection logic as overhang perimeters
+                // Bottom surface quality is critical and requires consistent F values
+                adjust_external = false;
+            }
             
             // ORCA: Dont slowdown external perimeters for layer time works by not marking the external perimeter as adjustable, 
             // hence the slowdown algorithm ignores it.

@@ -183,6 +183,8 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
         "thumbnails",
         "thumbnails_format",
         "seam_gap",
+        "belt_bottom_flow_ratio",
+        "belt_bottom_speed",
         "role_based_wipe_speed",
         "wipe_speed",
         "use_relative_e_distances",

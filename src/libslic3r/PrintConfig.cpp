@@ -1090,6 +1090,29 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloat(1));
 
+    def = this->add("belt_bottom_flow_ratio", coFloat);
+    def->label = L("Belt bottom flow ratio");
+    def->category = L("Belt Printer");
+    def->tooltip = L("Specific flow ratio for belt printer bottom surface. This controls the extrusion flow for bottom surface paths in belt printing mode.\n\n"
+                     "Lower values (0.8-0.9) reduce material for smoother finish, higher values (1.1-1.2) improve adhesion.");
+    def->min = 0.1;
+    def->max = 2.0;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(1.0));
+
+
+    def = this->add("belt_bottom_speed", coFloatOrPercent);
+    def->label = L("Belt bottom speed");
+    def->category = L("Belt Printer");
+    def->tooltip = L("Print speed for belt printer bottom surface. This controls how fast the bottom surface is printed.\n\n"
+                     "Absolute value (e.g. 50): Sets exact speed in mm/s, completely independent of other settings.\n"
+                     "Percentage value (e.g. 80%): Calculates speed as percentage of initial layer infill speed.\n"
+                     "Recommended: Use absolute values (30-90 mm/s) for predictable results.");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloatOrPercent(50, false)); // 50 mm/s absolute by default
+
 
     def = this->add("precise_outer_wall",coBool);
     def->label = L("Precise wall");
