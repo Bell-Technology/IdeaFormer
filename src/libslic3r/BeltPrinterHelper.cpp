@@ -700,16 +700,19 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
                 }
             }
             
-            // 🎯 计算底面平面上所有X坐标的中心点
-            double bottom_plane_x_center = transformed_bbox.center().x();  // 默认值
-            if (!bottom_plane_x_coords.empty()) {
-                double x_sum = 0.0;
-                for (double x : bottom_plane_x_coords) {
-                    x_sum += x;
-                }
-                bottom_plane_x_center = x_sum / bottom_plane_x_coords.size();
-                BOOST_LOG_TRIVIAL(info) << "🎯 Bottom plane X center: " << bottom_plane_x_center;
-            }
+            // 🔧 Fix: 使用包围盒X中心，避免凹陷区域顶点影响X坐标计算
+            double bottom_plane_x_center = transformed_bbox.center().x();
+            BOOST_LOG_TRIVIAL(info) << "🎯 Bottom plane X center (bbox): " << bottom_plane_x_center;
+            
+            // 🚫 **关键修复**: 不使用所有底面顶点的平均值，避免凹陷区域影响
+            // if (!bottom_plane_x_coords.empty()) {
+            //     double x_sum = 0.0;
+            //     for (double x : bottom_plane_x_coords) {
+            //         x_sum += x;
+            //     }
+            //     bottom_plane_x_center = x_sum / bottom_plane_x_coords.size();
+            //     BOOST_LOG_TRIVIAL(info) << "🎯 Bottom plane X center: " << bottom_plane_x_center;
+            // }
             
             if (found_bottom_vertex) {
                 // 🎯 从实际顶点找到的真正底面接触点（使用底面X中心和Y中心）
@@ -789,13 +792,13 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
             brim_min_y = std::min(brim_min_y, pt.y());
             brim_max_y = std::max(brim_max_y, pt.y());
         }
-        // 检查孔洞点
-        for (const std::vector<Vec3d>& hole : region.hole_points) {
-            for (const Vec3d& pt : hole) {
-                brim_min_y = std::min(brim_min_y, pt.y());
-                brim_max_y = std::max(brim_max_y, pt.y());
-            }
-        }
+        // 🔧 Fix: 不包括孔洞点，避免底面凹陷区域影响Y坐标计算
+        // for (const std::vector<Vec3d>& hole : region.hole_points) {
+        //     for (const Vec3d& pt : hole) {
+        //         brim_min_y = std::min(brim_min_y, pt.y());
+        //         brim_max_y = std::max(brim_max_y, pt.y());
+        //     }
+        // }
     }
     
     // 🎯 获取模型在平台上的真实X、Y中心位置（未变换前的原始坐标）
@@ -841,12 +844,13 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
             brim_min_x = std::min(brim_min_x, pt.x());
             brim_max_x = std::max(brim_max_x, pt.x());
         }
-        for (const std::vector<Vec3d>& hole : region.hole_points) {
-            for (const Vec3d& pt : hole) {
-                brim_min_x = std::min(brim_min_x, pt.x());
-                brim_max_x = std::max(brim_max_x, pt.x());
-            }
-        }
+        // 🔧 Fix: 不包括孔洞点，避免底面凹陷区域影响X坐标计算
+        // for (const std::vector<Vec3d>& hole : region.hole_points) {
+        //     for (const Vec3d& pt : hole) {
+        //         brim_min_x = std::min(brim_min_x, pt.x());
+        //         brim_max_x = std::max(brim_max_x, pt.x());
+        //     }
+        // }
     }
     
     double brim_center_x = (brim_min_x + brim_max_x) * 0.5;  // brim当前的X中心
@@ -1002,12 +1006,13 @@ static double get_y_from_xz_brim(const BrimRegion3D& region, double layer_z) {
         point_count++;
     }
     
-    for (const std::vector<Vec3d>& hole : region.hole_points) {
-        for (const Vec3d& pt : hole) {
-            y_sum += pt.y();
-            point_count++;
-        }
-    }
+    // 🔧 Fix: 不包括孔洞点，避免底面凹陷区域影响Y坐标计算
+    // for (const std::vector<Vec3d>& hole : region.hole_points) {
+    //     for (const Vec3d& pt : hole) {
+    //         y_sum += pt.y();
+    //         point_count++;
+    //     }
+    // }
     
     return point_count > 0 ? y_sum / point_count : 0.0;
 }
