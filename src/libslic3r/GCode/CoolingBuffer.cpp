@@ -7,6 +7,7 @@
 #include <float.h>
 #include <system_error>
 #include <unordered_map>
+#include "BeltPrinterHelper.hpp"
 
 #if 0
     #define DEBUG
