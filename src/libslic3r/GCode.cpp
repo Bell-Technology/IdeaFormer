@@ -2302,10 +2302,6 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
     clear_temp_objects();
     
     is_belt_printer = print.is_Belt_printer();
-    BOOST_LOG_TRIVIAL(error) << "🚨 BELT PRINTER DETECTION: " << (is_belt_printer ? "✅ ENABLED" : "❌ DISABLED");
-    if (is_belt_printer) {
-        BOOST_LOG_TRIVIAL(error) << "🚨 Belt Bottom Flow debugging is ACTIVE - watch for belt flow config messages!";
-    }
     BOOST_LOG_TRIVIAL(warning) << __FUNCTION__ <<  boost::format("is_belt_printer = (%.3f)") % is_belt_printer;
     PROFILE_FUNC();
 
@@ -3520,7 +3516,6 @@ void GCode::process_layers(
                 //BBS
                 check_placeholder_parser_failed();
                 print.throw_if_canceled();
-                BOOST_LOG_TRIVIAL(warning) << "📋 [GENERATOR_1] Process layers 1 - Processing layer " << layer_to_print_idx;
                 return this->process_layer(print, layer.second, layer_tools, &layer == &layers_to_print.back(), &print_object_instances_ordering, size_t(-1));
             }
         });
@@ -3533,44 +3528,32 @@ void GCode::process_layers(
         [&spiral_mode = *this->m_spiral_vase.get(), &layers_to_print](LayerResult in) -> LayerResult {
         	if (in.nop_layer_result)
                 return in;
-            
             spiral_mode.enable(in.spiral_vase_enable);
             bool last_layer = in.layer_id == layers_to_print.size() - 1;
             return { spiral_mode.process_layer(std::move(in.gcode), last_layer), in.layer_id, in.spiral_vase_enable, in.cooling_buffer_flush};
         });
     const auto pressure_equalizer = tbb::make_filter<LayerResult, LayerResult>(slic3r_tbb_filtermode::serial_in_order,
         [pressure_equalizer = this->m_pressure_equalizer.get()](LayerResult in) -> LayerResult {
-            // 正常处理压力均衡，不跳过底面
             return pressure_equalizer->process_layer(std::move(in));
         });
     const auto cooling = tbb::make_filter<LayerResult, std::string>(slic3r_tbb_filtermode::serial_in_order,
         [&cooling_buffer = *this->m_cooling_buffer.get()](LayerResult in) -> std::string {
         	if (in.nop_layer_result)
                 return in.gcode;
-            
             return cooling_buffer.process_layer(std::move(in.gcode), in.layer_id, in.cooling_buffer_flush);
         });
     const auto pa_processor_filter = tbb::make_filter<std::string, std::string>(slic3r_tbb_filtermode::serial_in_order,
             [&pa_processor = *this->m_pa_processor](std::string in) -> std::string {
-                // 正常处理PA，不跳过底面
                 return pa_processor.process_layer(std::move(in));
             }
     );
     
     const auto output = tbb::make_filter<std::string, void>(slic3r_tbb_filtermode::serial_in_order,
-        [&output_stream](std::string s) { 
-            bool has_bottom_surface = s.find("TYPE:Bottom surface") != std::string::npos;
-            if (has_bottom_surface || (s.find("G1") != std::string::npos && s.length() < 200)) {
-                BOOST_LOG_TRIVIAL(warning) << "📝 [OUTPUT_WRITE_1] Writing to file, length: " << s.length() << " chars, has_bottom_surface: " << has_bottom_surface;
-            }
-            output_stream.write(s); 
-        }
+        [&output_stream](std::string s) { output_stream.write(s); }
     );
 
     const auto fan_mover = tbb::make_filter<std::string, std::string>(slic3r_tbb_filtermode::serial_in_order,
             [&fan_mover = this->m_fan_mover, &config = this->config(), &writer = this->m_writer](std::string in)->std::string {
-
-        CNumericLocalesSetter locales_setter;
 
         if (config.fan_speedup_time.value != 0 || config.fan_kickstart.value > 0) {
             if (fan_mover.get() == nullptr)
@@ -3582,7 +3565,6 @@ void GCode::process_layers(
                     config.fan_speedup_overhangs.value,
                     (float)config.fan_kickstart.value));
             
-            // 正常处理风扇，不跳过底面
             //flush as it's a whole layer
             return fan_mover->process_gcode(in, true);
         }
@@ -3651,34 +3633,28 @@ void GCode::process_layers(
         [&spiral_mode = *this->m_spiral_vase.get(), &layers_to_print](LayerResult in)->LayerResult {
             if (in.nop_layer_result)
                 return in;
-            
             spiral_mode.enable(in.spiral_vase_enable);
             bool last_layer = in.layer_id == layers_to_print.size() - 1;
             return { spiral_mode.process_layer(std::move(in.gcode), last_layer), in.layer_id, in.spiral_vase_enable, in.cooling_buffer_flush };
         });
     const auto pressure_equalizer = tbb::make_filter<LayerResult, LayerResult>(slic3r_tbb_filtermode::serial_in_order,
         [pressure_equalizer = this->m_pressure_equalizer.get()](LayerResult in) -> LayerResult {
-            // 正常处理压力均衡，不跳过底面
             return pressure_equalizer->process_layer(std::move(in));
         });
     const auto cooling = tbb::make_filter<LayerResult, std::string>(slic3r_tbb_filtermode::serial_in_order,
         [&cooling_buffer = *this->m_cooling_buffer.get()](LayerResult in)->std::string {
             if (in.nop_layer_result)
                 return in.gcode;
-            
             return cooling_buffer.process_layer(std::move(in.gcode), in.layer_id, in.cooling_buffer_flush);
         });
     const auto pa_processor_filter = tbb::make_filter<std::string, std::string>(slic3r_tbb_filtermode::serial_in_order,
         [&pa_processor = *this->m_pa_processor](std::string in) -> std::string {
-            // 正常处理PA，不跳过底面
             return pa_processor.process_layer(std::move(in));
         }
     );
     
     const auto output = tbb::make_filter<std::string, void>(slic3r_tbb_filtermode::serial_in_order,
-        [&output_stream](std::string s) { 
-            output_stream.write(s); 
-        }
+        [&output_stream](std::string s) { output_stream.write(s); }
     );
 
     const auto fan_mover = tbb::make_filter<std::string, std::string>(slic3r_tbb_filtermode::serial_in_order,
@@ -3696,7 +3672,6 @@ void GCode::process_layers(
                     config.fan_speedup_overhangs.value,
                     (float)config.fan_kickstart.value));
             
-            // 正常处理风扇，不跳过底面
             //flush as it's a whole layer
             return fan_mover->process_gcode(in, true);
         }
@@ -3704,15 +3679,15 @@ void GCode::process_layers(
     });
 
     // The pipeline elements are joined using const references, thus no copying is performed.
-    if (m_spiral_vase && m_pressure_equalizer) {
+    if (m_spiral_vase && m_pressure_equalizer)
         tbb::parallel_pipeline(12, generator & spiral_mode & pressure_equalizer & cooling & fan_mover & output);
-    } else if (m_spiral_vase) {
+    else if (m_spiral_vase)
     	tbb::parallel_pipeline(12, generator & spiral_mode & cooling & fan_mover & output);
-    } else if (m_pressure_equalizer) {
+    else if (m_pressure_equalizer)
         tbb::parallel_pipeline(12, generator & pressure_equalizer & cooling & fan_mover & pa_processor_filter & output);
-    } else {
-    	tbb::parallel_pipeline(12, generator & cooling & fan_mover & pa_processor_filter & output);
-    }
+    else
+	    tbb::parallel_pipeline(12, generator & cooling & fan_mover & pa_processor_filter & output);
+    
 }
 std::string GCode::placeholder_parser_process(const std::string &name, const std::string &templ, unsigned int current_extruder_id, const DynamicConfig *config_override)
 {
@@ -5688,10 +5663,6 @@ std::string GCode::extrude_loop(ExtrusionLoop loop, std::string description, dou
     
     if (!enable_seam_slope) {
         for (ExtrusionPaths::iterator path = paths.begin(); path != paths.end(); ++path) {
-            // 🔍 Debug: Check if bottom surface is processed through loop path
-            if (path->role() == erBottomSurface) {
-                BOOST_LOG_TRIVIAL(warning) << "🎯 [LOOP_BOTTOM_DETECTED] Bottom surface found in loop path | is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE") << " | role=" << ExtrusionEntity::role_to_string(path->role());
-            }
             gcode += this->_extrude(*path, description, speed_for_path(*path));
             // Orca: Adaptive PA - dont adapt PA after the first pultipath extrusion is completed
             // as we have already set the PA value to the average flow over the totality of the path
@@ -5728,10 +5699,6 @@ std::string GCode::extrude_loop(ExtrusionLoop loop, std::string description, dou
 
         // Then extrude it
         for (const auto& p : new_loop.get_all_paths()) {
-            // 🔍 Debug: Check if bottom surface is processed through sloped loop path
-            if (p->role() == erBottomSurface) {
-                BOOST_LOG_TRIVIAL(warning) << "🎯 [SLOPED_LOOP_BOTTOM_DETECTED] Bottom surface found in sloped loop path | is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE") << " | role=" << ExtrusionEntity::role_to_string(p->role());
-            }
             gcode += this->_extrude(*p, description, speed_for_path(*p));
             // Orca: Adaptive PA - dont adapt PA after the first pultipath extrusion is completed
             // as we have already set the PA value to the average flow over the totality of the path
@@ -5892,13 +5859,8 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
                 : (m_config.is_infill_first == is_infill_first);
             if (!should_print) continue;
 
-            for (const ExtrusionEntity* ee : region.perimeters) {
-                // 🔍 Debug: Check if bottom surface is processed through perimeters path
-                if (ee->role() == erBottomSurface) {
-                    BOOST_LOG_TRIVIAL(warning) << "🎯 [PERIMETER_BOTTOM_DETECTED] Bottom surface found in perimeter path | is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE") << " | role=" << ExtrusionEntity::role_to_string(ee->role());
-                }
+            for (const ExtrusionEntity* ee : region.perimeters)
                 gcode += this->extrude_entity(*ee, "perimeter", -1., region.perimeters);
-            }
         }
     return gcode;
 }
@@ -6076,7 +6038,6 @@ bool GCode::_needSAFC(const ExtrusionPath &path)
 std::string GCode::_extrude(const ExtrusionPath &path, std::string description, double speed)
 {
     std::string gcode;
-    
 
     if (is_bridge(path.role()))
         description += " (bridge)";
@@ -6174,35 +6135,10 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
     double filament_flow_ratio = m_config.option<ConfigOptionFloats>("filament_flow_ratio")->get_at(0);
     // We set _mm3_per_mm to effectove flow = Geometric volume * print flow ratio * filament flow ratio * role-based-flow-ratios
     auto _mm3_per_mm = path.mm3_per_mm * this->config().print_flow_ratio;
-    
-    // Log flow calculation for belt printer debugging - COMPREHENSIVE
-    if (is_belt_printer && path.role() == erBottomSurface) {
-        static int flow_debug_counter = 0;
-        flow_debug_counter++;
-        
-        BOOST_LOG_TRIVIAL(warning) << "[Belt Flow TRACE #" << flow_debug_counter << "] Layer " << layer_id() << " Bottom Surface:";
-        BOOST_LOG_TRIVIAL(warning) << "  path.mm3_per_mm: " << std::fixed << std::setprecision(9) << path.mm3_per_mm;
-        BOOST_LOG_TRIVIAL(warning) << "  path.width: " << std::fixed << std::setprecision(6) << path.width;
-        BOOST_LOG_TRIVIAL(warning) << "  path.height: " << std::fixed << std::setprecision(6) << path.height;
-        BOOST_LOG_TRIVIAL(warning) << "  calculated w*h: " << std::fixed << std::setprecision(9) << (path.width * path.height);
-        BOOST_LOG_TRIVIAL(warning) << "  print_flow_ratio: " << this->config().print_flow_ratio;
-        BOOST_LOG_TRIVIAL(warning) << "  Layer Z: " << m_layer->print_z << ", height: " << m_last_height;
-        BOOST_LOG_TRIVIAL(warning) << "  First layer: " << (this->on_first_layer() ? "YES" : "NO");
-        
-        // Check if this matches our expected standardized flow
-        if (std::abs(path.width - 0.4f) > 0.001f || std::abs(path.height - 0.2f) > 0.001f) {
-            BOOST_LOG_TRIVIAL(warning) << "  ⚠️  NON-STANDARD FLOW DETECTED! Expected w=0.4, h=0.2";
-            BOOST_LOG_TRIVIAL(warning) << "  ⚠️  This path did NOT use our standardized flow!";
-        } else {
-            BOOST_LOG_TRIVIAL(warning) << "  ✅ Using standardized flow parameters";
-        }
-    }
     _mm3_per_mm *= filament_flow_ratio;
     if (path.role() == erTopSolidInfill)
         _mm3_per_mm *= m_config.top_solid_infill_flow_ratio;
     else if (path.role() == erBottomSurface) {
-        double original_mm3_per_mm = _mm3_per_mm;
-        
         // For belt printer, force constant bottom flow using UI configuration
         if (is_belt_printer) {
             // Use belt printer UI configuration for bottom flow
@@ -6220,19 +6156,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
             double belt_flow = belt_bottom_width * belt_bottom_height * 
                               this->config().print_flow_ratio * filament_flow_ratio *
                               m_config.belt_bottom_flow_ratio.value;
-            
-            BOOST_LOG_TRIVIAL(error) << "=== BELT BOTTOM FLOW CONFIG TEST ===";
-            BOOST_LOG_TRIVIAL(error) << "[Belt Bottom Flow FORCE] Using simplified config:";
-            BOOST_LOG_TRIVIAL(error) << "  Width: " << belt_bottom_width << "mm (85% of nozzle diameter)";
-            BOOST_LOG_TRIVIAL(error) << "  Height: " << belt_bottom_height << "mm (80% of layer height)"; 
-            BOOST_LOG_TRIVIAL(error) << "  Flow ratio: " << m_config.belt_bottom_flow_ratio.value << " ⭐ THIS IS THE KEY VALUE TO WATCH ⭐";
-            BOOST_LOG_TRIVIAL(error) << "  print_flow_ratio: " << this->config().print_flow_ratio;
-            BOOST_LOG_TRIVIAL(error) << "  filament_flow_ratio: " << filament_flow_ratio;
-            BOOST_LOG_TRIVIAL(error) << "  Calculated flow: " << belt_flow;
-            
             _mm3_per_mm = belt_flow;
-            BOOST_LOG_TRIVIAL(error) << "[Belt Bottom Flow FORCE] Final Override: " << original_mm3_per_mm << " -> " << _mm3_per_mm;
-            BOOST_LOG_TRIVIAL(error) << "=== END BELT BOTTOM FLOW CONFIG TEST ===";
         } else {
             // Normal printer: apply bottom_solid_infill_flow_ratio
             _mm3_per_mm *= m_config.bottom_solid_infill_flow_ratio;
@@ -6246,17 +6170,6 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
     // m_writer.extruder()->e_per_mm3() below is (filament flow ratio / cross-sectional area)
     double e_per_mm = m_writer.extruder()->e_per_mm3() * _mm3_per_mm;
     e_per_mm /= filament_flow_ratio;
-
-    // Log final E value calculation for belt bottom surface
-    if (is_belt_printer && path.role() == erBottomSurface) {
-        BOOST_LOG_TRIVIAL(error) << "🎯 [FINAL E CALCULATION] Belt Bottom Surface:";
-        BOOST_LOG_TRIVIAL(error) << "  _mm3_per_mm (after all modifiers): " << _mm3_per_mm;
-        BOOST_LOG_TRIVIAL(error) << "  e_per_mm3(): " << m_writer.extruder()->e_per_mm3();
-        BOOST_LOG_TRIVIAL(error) << "  e_per_mm (FINAL): " << e_per_mm << " ⭐ THIS IS THE E VALUE IN GCODE ⭐";
-        BOOST_LOG_TRIVIAL(error) << "  path.width: " << path.width << ", path.height: " << path.height;
-    }
-
-
 
     // set speed
     if (speed == -1) {
@@ -6284,34 +6197,19 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         } else if (path.role() == erIroning) {
             speed = m_config.get_abs_value("ironing_speed");
         } else if (path.role() == erBottomSurface) {
-            // 🔧 CRITICAL FIX: 底面速度完全独立处理，绝不影响其他角色
-            BOOST_LOG_TRIVIAL(error) << "🔧 [BOTTOM SURFACE DETECTION] is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE") 
-                                     << " | gantry_angle=" << m_config.gantry_angle.value
-                                     << " | belt_bottom_speed.value=" << m_config.belt_bottom_speed.value 
-                                     << " | belt_bottom_speed.percent=" << (m_config.belt_bottom_speed.percent ? "TRUE" : "FALSE");
             if (is_belt_printer) {
                 // 🔒 ISOLATION: 使用完全独立的底面速度配置
                 if (m_config.belt_bottom_speed.percent) {
                     // 百分比模式：基于initial_layer_infill_speed计算，但不影响其他角色
                     double base_speed = m_config.get_abs_value("initial_layer_infill_speed");
                     speed = m_config.belt_bottom_speed.get_abs_value(base_speed);
-                    BOOST_LOG_TRIVIAL(error) << "🏃 [BELT BOTTOM SPEED - ISOLATED] Layer " << layer_id() 
-                                             << " | Using percentage: " << m_config.belt_bottom_speed.value << "% of " << base_speed << "mm/s = " << speed << "mm/s"
-                                             << " | 🚨 SPEED SET TO: " << speed << "mm/s [ISOLATED FROM OTHER ROLES]";
                 } else {
                     // 绝对值模式：直接使用，完全独立
                     speed = m_config.belt_bottom_speed.value;
-                    BOOST_LOG_TRIVIAL(error) << "🏃 [BELT BOTTOM SPEED - ISOLATED] Layer " << layer_id() 
-                                             << " | Using absolute value: " << speed << "mm/s (completely independent)"
-                                             << " | Config value=" << m_config.belt_bottom_speed.value 
-                                             << " | Is percent=" << (m_config.belt_bottom_speed.percent ? "TRUE" : "FALSE")
-                                             << " | 🚨 SPEED SET TO: " << speed << "mm/s [ISOLATED FROM OTHER ROLES]";
                 }
             } else {
                 // 非带式打印机：使用标准底面速度
                 speed = m_config.get_abs_value("initial_layer_infill_speed");
-                BOOST_LOG_TRIVIAL(error) << "🏃 [NORMAL BOTTOM SPEED INIT] Layer " << layer_id() 
-                                         << " | speed=" << speed << " mm/s [STANDARD BOTTOM SPEED]";
             }
         } else if (path.role() == erGapFill) {
             speed = m_config.get_abs_value("gap_infill_speed");
@@ -6326,7 +6224,6 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         }
     }
     //BBS: if not set the speed, then use the filament_max_volumetric_speed directly
-    // Skip this for belt printer bottom surface to maintain user-configured speed
     if (speed == 0 && !(is_belt_printer && path.role() == erBottomSurface))
         speed = EXTRUDER_CONFIG(filament_max_volumetric_speed) / _mm3_per_mm;
     if (this->on_first_layer()) {
@@ -6334,50 +6231,21 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         //wall lines have be attached
         if (path.role() != erBottomSurface) 
             speed = m_config.get_abs_value("initial_layer_speed");
-        // Note: Belt printer bottom surface on first layer will use original speed
-        // to maintain consistency with other layers (no initial_layer_speed applied)
     }
     else if(m_config.slow_down_layers > 1){
         const auto _layer = layer_id();
-        BOOST_LOG_TRIVIAL(error) << "📊 [SLOW_DOWN_LAYERS] Layer " << _layer 
-                                 << " | slow_down_layers=" << m_config.slow_down_layers
-                                 << " | role=" << ExtrusionEntity::role_to_string(path.role())
-                                 << " | speed_before=" << speed << " mm/s"
-                                 << " | is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE")
-                                 << " | gantry_angle=" << m_config.gantry_angle.value;
-        if (_layer > 0 && _layer < m_config.slow_down_layers) {
-            // Skip slow_down_layers for belt printer bottom surface to maintain constant flow
-            // Skip slow_down_layers for belt printer bottom surface to maintain constant flow
-            // Similar to overhang logic, belt bottom surface uses independent speed control
-            if (is_belt_printer && path.role() == erBottomSurface) {
-                // Belt printer bottom surface uses constant speed, skip gradual adjustment
-                BOOST_LOG_TRIVIAL(error) << "🚫 [BELT SKIP LERP] Layer " << _layer << " | Bottom surface bypassing slow_down_layers interpolation | speed_unchanged=" << speed << " mm/s"
-                                         << " | is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE") 
-                                         << " | path.role()=" << ExtrusionEntity::role_to_string(path.role());
-            } else {
-                const auto first_layer_speed =
-                    is_perimeter(path.role())
-                        ? m_config.get_abs_value("initial_layer_speed")
-                        : m_config.get_abs_value("initial_layer_infill_speed");
-                BOOST_LOG_TRIVIAL(error) << "🔄 [LERP CALCULATION] first_layer_speed=" << first_layer_speed 
-                                         << " | current_speed=" << speed 
-                                         << " | interpolation_factor=" << ((double)_layer / m_config.slow_down_layers);
-                if (first_layer_speed < speed) {
-                    double old_speed = speed;
-                    speed = std::min(
-                        speed,
-                        Slic3r::lerp(first_layer_speed, speed,
-                                     (double)_layer / m_config.slow_down_layers));
-                    BOOST_LOG_TRIVIAL(error) << "⚡ [LERP APPLIED] speed_before=" << old_speed 
-                                             << " | speed_after=" << speed << " mm/s"
-                                             << " | ⚠️ THIS SHOULD NOT HAPPEN FOR BELT BOTTOM SURFACE! ⚠️";
-                } else {
-                    BOOST_LOG_TRIVIAL(error) << "❌ [LERP SKIPPED] first_layer_speed (" << first_layer_speed 
-                                             << ") >= current_speed (" << speed << ")";
-                }
+        if (_layer > 0 && _layer < m_config.slow_down_layers && !(is_belt_printer && path.role() == erBottomSurface)) {
+            const auto first_layer_speed =
+                is_perimeter(path.role())
+                    ? m_config.get_abs_value("initial_layer_speed")
+                    : m_config.get_abs_value("initial_layer_infill_speed");
+            if (first_layer_speed < speed) {
+                double old_speed = speed;
+                speed = std::min(
+                    speed,
+                    Slic3r::lerp(first_layer_speed, speed,
+                                 (double)_layer / m_config.slow_down_layers));
             }
-        } else {
-            BOOST_LOG_TRIVIAL(error) << "❌ [SLOW_DOWN_LAYERS SKIPPED] Layer " << _layer << " outside range (0, " << m_config.slow_down_layers << ")";
         }
     }
     // Override skirt speed if set
@@ -6400,21 +6268,9 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         double max_vol_speed = EXTRUDER_CONFIG(filament_max_volumetric_speed) / _mm3_per_mm;
         // For belt printer bottom surface, use a consistent volumetric speed limit
         // to avoid variations due to different _mm3_per_mm values
-        if (is_belt_printer && path.role() == erBottomSurface) {
-            // Use the belt bottom speed setting directly, bypass volumetric limit
-            // This ensures consistent speed regardless of _mm3_per_mm variations
-            BOOST_LOG_TRIVIAL(warning) << "[Belt Bottom Speed] Bypassing volumetric speed limit for consistent rendering"
-                                       << " | speed_maintained=" << speed << "mm/s"
-                                       << " | max_vol_speed_would_be=" << max_vol_speed << "mm/s"
-                                       << " | _mm3_per_mm=" << _mm3_per_mm
-                                       << " | width=" << path.width << ", height=" << path.height;
-        } else {
+        if (!(is_belt_printer && path.role() == erBottomSurface)) {
             // cap speed with max_volumetric_speed anyway (even if user is not using autospeed)
-            double old_speed = speed;
             speed = std::min(speed, max_vol_speed);
-            if (path.role() == erBottomSurface) {
-                BOOST_LOG_TRIVIAL(error) << "⚠️ [NON-BELT BOTTOM] Volumetric limit applied | speed_before=" << old_speed << " | speed_after=" << speed << " | max_vol_speed=" << max_vol_speed;
-            }
         }
     }
     
@@ -6438,16 +6294,10 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         if (EXTRUDER_CONFIG(filament_max_volumetric_speed) > 0) {
             // Skip volumetric cap for belt printer bottom surface to maintain consistency
             if (!(is_belt_printer && path.role() == erBottomSurface)) {
-                double old_speed = speed;
                 speed = std::min(
                     speed,
                     EXTRUDER_CONFIG(filament_max_volumetric_speed) / _mm3_per_mm
                 );
-                if (path.role() == erBottomSurface) {
-                    BOOST_LOG_TRIVIAL(error) << "🚫 [RESONANCE RE-APPLY VOLUMETRIC] Non-belt bottom speed limited | speed_before=" << old_speed << " | speed_after=" << speed;
-                }
-            } else if (path.role() == erBottomSurface) {
-                BOOST_LOG_TRIVIAL(warning) << "✅ [RESONANCE SKIP VOLUMETRIC] Belt bottom surface skipped re-apply volumetric cap | speed_maintained=" << speed;
             }
         }
 
@@ -6471,28 +6321,13 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
     // 🔧 CRITICAL: Bottom surface should NEVER be processed by overhang speed logic
     if (m_config.enable_overhang_speed && !this->on_first_layer() &&
         (is_bridge(path.role()) || is_perimeter(path.role())) &&
-        !(is_belt_printer && path.role() == erBottomSurface) &&
-        path.role() != erBottomSurface) {  // 🔧 Extra protection: explicitly exclude all bottom surfaces
+        !(is_belt_printer && path.role() == erBottomSurface)) {  // 🔧 Extra protection: explicitly exclude all bottom surfaces
             bool is_external = is_external_perimeter(path.role());
             // 🔧 FIX: Use role-specific speed as reference to avoid cross-contamination
-            double ref_speed;
-            if (path.role() == erBridgeInfill || path.role() == erOverhangPerimeter) {
-                ref_speed = m_config.get_abs_value("bridge_speed");
-            } else if (is_external) {
-                ref_speed = m_config.get_abs_value("outer_wall_speed");
-            } else {
-                ref_speed = m_config.get_abs_value("inner_wall_speed");
-            }
-            
+            double ref_speed   = is_external ? m_config.get_abs_value("outer_wall_speed") : m_config.get_abs_value("inner_wall_speed");
             if (ref_speed == 0)
                 ref_speed = EXTRUDER_CONFIG(filament_max_volumetric_speed) / _mm3_per_mm;
             
-            // 🔍 DEBUG: Log ref_speed calculation to track cross-role contamination
-            BOOST_LOG_TRIVIAL(warning) << "🔧 [REF_SPEED_FIX] Role=" << ExtrusionEntity::role_to_string(path.role()) 
-                                       << " | calculated_ref_speed=" << ref_speed << "mm/s"
-                                       << " | is_external=" << (is_external ? "TRUE" : "FALSE")
-                                       << " | current_speed=" << speed << "mm/s";
-
             if (EXTRUDER_CONFIG(filament_max_volumetric_speed) > 0) {
                 ref_speed = std::min(ref_speed, EXTRUDER_CONFIG(filament_max_volumetric_speed) / _mm3_per_mm);
             }
@@ -6546,44 +6381,8 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
             variable_speed = std::any_of(new_points.begin(), new_points.end(),
                                          [speed](const ProcessedPoint &p) { return fabs(double(p.speed) - speed) > 1; }); // Ignore small speed variations (under 1mm/sec)
     }
-    
-    // 🔧 Note: Belt printer bottom surface speed is now controlled at process_layer level
-    // No need to force variable_speed here anymore
-    
-    // 🔍 Debug: Track ALL paths with their roles to identify what's going through
-    BOOST_LOG_TRIVIAL(warning) << "🔍 [PATH_DEBUG] Role=" << ExtrusionEntity::role_to_string(path.role()) 
-                                << " | variable_speed=" << (variable_speed ? "TRUE" : "FALSE")
-                                << " | is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE")
-                                << " | calculated_speed=" << speed << "mm/s | F=" << (speed * 60) << "mm/min";
-    
-    // 🔍 Debug: Track variable_speed decision for all paths
-    if (path.role() == erBottomSurface) {
-        BOOST_LOG_TRIVIAL(error) << "🤔 [VARIABLE_SPEED_DECISION] Bottom surface | variable_speed=" << (variable_speed ? "TRUE" : "FALSE") 
-                                 << " | new_points.size()=" << new_points.size() << " | calculated_speed=" << speed << " mm/s"
-                                 << " | is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE")
-                                 << " | enable_overhang_speed=" << (m_config.enable_overhang_speed ? "TRUE" : "FALSE");
-    }
 
     double F = speed * 60;  // convert mm/sec to mm/min
-    
-    // 🔍 Debug: Track bottom surface speed calculation
-    if (path.role() == erBottomSurface) {
-        if (is_belt_printer) {
-            // 专门显示皮带打印机底面F值
-            BOOST_LOG_TRIVIAL(warning) << "🎯 [BELT BOTTOM F] Layer " << layer_id() 
-                                       << " | F=" << F << " mm/min"
-                                       << " | speed=" << speed << "mm/s"
-                                       << " | width=" << path.width << ", height=" << path.height
-                                       << " | _mm3_per_mm=" << _mm3_per_mm;
-        }
-        
-        BOOST_LOG_TRIVIAL(error) << "🔍 [BOTTOM F FINAL] Layer " << layer_id() 
-                                 << " | Path width=" << path.width << ", height=" << path.height
-                                 << " | final_speed=" << speed << "mm/s, F=" << F << "mm/min"
-                                 << " | _mm3_per_mm=" << _mm3_per_mm
-                                 << " | is_belt_printer=" << (is_belt_printer ? "YES" : "NO")
-                                 << " | filament_max_volumetric_speed=" << EXTRUDER_CONFIG(filament_max_volumetric_speed);
-    }
     
     // Orca: Dynamic PA
     // If adaptive PA is enabled, by default evaluate PA on all extrusion moves
@@ -6643,14 +6442,12 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         m_last_processor_extrusion_role = path.role();
         sprintf(buf, ";%s%s\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Role).c_str(), ExtrusionEntity::role_to_string(m_last_processor_extrusion_role).c_str());
         gcode += buf;
-        
     }
 
     if (last_was_wipe_tower || m_last_width != path.width) {
         m_last_width = path.width;
         sprintf(buf, ";%s%g\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Width).c_str(), m_last_width);
         gcode += buf;
-        
     }
 
 #if ENABLE_GCODE_VIEWER_DATA_CHECKING
@@ -6665,11 +6462,6 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         m_last_height = path.height;
         sprintf(buf, ";%s%g\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height).c_str(), m_last_height);
         gcode += buf;
-        
-        // 为底面类型添加height标记日志
-        if (path.role() == erBottomSurface) {
-            BOOST_LOG_TRIVIAL(warning) << "📐 [BOTTOM_SURFACE_HEIGHT] Generated HEIGHT comment: " << buf;
-        }
     }
     
     // Orca: Dynamic PA
@@ -6790,11 +6582,6 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
     };
 
     if (!variable_speed) {
-        if (path.role() == erBottomSurface) {
-            BOOST_LOG_TRIVIAL(warning) << "🚀 [VARIABLE_SPEED=FALSE] Bottom surface using unified speed branch | F=" << F << " mm/min"
-                                     << " | is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE")
-                                     << " | 🔧 Using single F value for entire path";
-        }
         // F is mm per minute.
         // 🔧 CRITICAL FIX: 完全隔离底面速度，防止影响其他角色
         double current_cached_speed = writer().get_current_speed();
@@ -6802,15 +6589,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description, 
         
         // 🚨 ISOLATION CHECK: 如果是底面角色，完全跳过速度比较逻辑
         if (is_belt_printer && path.role() == erBottomSurface) {
-            BOOST_LOG_TRIVIAL(error) << "🔒 [BOTTOM_SPEED_ISOLATION] Bottom surface completely isolated"
-                                     << " | F=" << F << "mm/min | cached_speed=" << current_cached_speed << "mm/min"
-                                     << " | ⚠️ SKIPPING ALL SPEED COMPARISON LOGIC TO PREVENT CROSS-CONTAMINATION";
         } else {
-            BOOST_LOG_TRIVIAL(error) << "🔧 [SPEED_CACHE_FIX] Role=" << ExtrusionEntity::role_to_string(path.role()) 
-                                     << " | current_cached_speed=" << current_cached_speed << "mm/min"
-                                     << " | new_F=" << F << "mm/min"
-                                     << " | use_cached_speed_comparison=" << (use_cached_speed_comparison ? "TRUE" : "FALSE")
-                                     << " | is_belt_printer=" << (is_belt_printer ? "TRUE" : "FALSE");
         }
         
         if( (use_cached_speed_comparison && std::abs(current_cached_speed - F) > EPSILON) || (std::abs(_mm3_per_mm - m_last_mm3_mm) > EPSILON) ){

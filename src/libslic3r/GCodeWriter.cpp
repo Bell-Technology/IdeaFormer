@@ -483,10 +483,7 @@ std::string GCodeWriter::set_speed(double F, const std::string &comment, const s
     assert(F > 0.);
     assert(F < 100000.);
     
-    // double old_speed = m_current_speed;
     m_current_speed = F;
-    // BOOST_LOG_TRIVIAL(debug) << "📝 [GCODE_WRITER_SET_SPEED] Final G-code F value set | old_speed=" << old_speed << " new_F=" << F << " comment='" << comment << "' cooling_marker='" << cooling_marker << "'";
-    
     GCodeG1Formatter w;
     w.emit_f(F);
     //BBS
