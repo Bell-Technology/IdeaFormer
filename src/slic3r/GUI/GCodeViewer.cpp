@@ -3663,9 +3663,21 @@ m_no_render_path = false;
             for (size_t i = 0; i < buffer.model.instances.s_ids.size(); ++i) {
                 if (buffer.model.instances.s_ids[i] == m_sequential_view.current.last) {
                     size_t offset = i * buffer.model.instances.instance_size_floats();
-                    sequential_view->current_position.x() = buffer.model.instances.buffer[offset + 0];
-                    sequential_view->current_position.y() = buffer.model.instances.buffer[offset + 1];
-                    sequential_view->current_position.z() = buffer.model.instances.buffer[offset + 2];
+                    Vec3f original_position(
+                        buffer.model.instances.buffer[offset + 0],
+                        buffer.model.instances.buffer[offset + 1],
+                        buffer.model.instances.buffer[offset + 2]
+                    );
+                    
+                    // Apply belt printer transformation if needed (same as retract/unretract vertices)
+                    if (is_belt_printer && std::abs(m_gantry_angle) > EPSILON) {
+                        // Use local variable to avoid const issue
+                        Eigen::Vector3d pos(original_position.x(), original_position.y(), original_position.z());
+                        Eigen::Vector3d transformed = m_transform_matrix * pos;
+                        original_position = Vec3f(transformed.x(), transformed.y(), transformed.z());
+                    }
+                    
+                    sequential_view->current_position = original_position;
                     sequential_view->current_offset = buffer.model.instances.offsets[i];
                     found = true;
                     break;
