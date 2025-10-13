@@ -659,10 +659,20 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
             continue;
         }
         
-        // 🎯 使用现有的变换函数获取变换后的包围盒
+        // 🎯 获取模型的完整变换矩阵（包括Z轴旋转）
         const ModelVolume* first_volume = model_obj->volumes.front();
+        Transform3d model_transform = Transform3d::Identity();
+        
+        // 获取第一个实例的完整变换矩阵（包括旋转、缩放、位移等）
+        if (!model_obj->instances.empty()) {
+            const Geometry::Transformation& trsf = model_obj->instances[0]->get_transformation();
+            model_transform = trsf.get_matrix_no_offset();  // 获取变换矩阵（不包括位移）
+            BOOST_LOG_TRIVIAL(info) << "🎯 Model transformation matrix (including Z-axis rotation):\n" << model_transform.matrix();
+        }
+        
+        // 🎯 使用模型的完整变换矩阵进行皮带打印机变换
         Transform3d belt_trafo = BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
-            gantry_angle, first_volume, Transform3d::Identity());
+            gantry_angle, first_volume, model_transform);
         
         // 🎯 获取变换后的包围盒，使用Y中心而不是Y最小值
         auto transformed_bbox = first_volume->mesh().transformed_bounding_box(belt_trafo);
@@ -681,64 +691,76 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
             // 获取变换后的顶点
             const indexed_triangle_set& its = first_volume->mesh().its;
             
-            // 遍历所有顶点，寻找Y坐标接近bottom_plane_y的点
+            // 第一遍：找到底面平面上的最小Z值
             for (const Vec3f& vertex : its.vertices) {
-                // 应用变换矩阵
                 Vec3d transformed_vertex = belt_trafo * vertex.cast<double>();
                 
-                // 检查是否在底面平面上（Y坐标接近bottom_plane_y）
                 if (std::abs(transformed_vertex.y() - bottom_plane_y) <= tolerance) {
-                    // 记录底面平面上所有点的X坐标
-                    bottom_plane_x_coords.push_back(transformed_vertex.x());
-                    
-                    // 在底面平面上，检查是否是Z最小的点
                     if (transformed_vertex.z() < min_z_on_bottom_plane) {
                         min_z_on_bottom_plane = transformed_vertex.z();
-                        contact_x = transformed_vertex.x();
                         found_bottom_vertex = true;
                     }
                 }
             }
             
-            // 🔧 Fix: 使用包围盒X中心，避免凹陷区域顶点影响X坐标计算
-            double bottom_plane_x_center = transformed_bbox.center().x();
-            BOOST_LOG_TRIVIAL(info) << "🎯 Bottom plane X center (bbox): " << bottom_plane_x_center;
+            // 第二遍：只收集Z值接近最小值的点（真正的底面接触点），排除凹陷区域
+            if (found_bottom_vertex) {
+                double z_tolerance = 0.1;  // 0.1mm的Z值容差，只保留真正的底面接触点
+                for (const Vec3f& vertex : its.vertices) {
+                    Vec3d transformed_vertex = belt_trafo * vertex.cast<double>();
+                    
+                    // 只保留底面平面上且Z值接近最小值的点（排除凹陷区域的高Z值点）
+                    if (std::abs(transformed_vertex.y() - bottom_plane_y) <= tolerance &&
+                        std::abs(transformed_vertex.z() - min_z_on_bottom_plane) <= z_tolerance) {
+                        bottom_plane_x_coords.push_back(transformed_vertex.x());
+                    }
+                }
+            }
             
-            // 🚫 **关键修复**: 不使用所有底面顶点的平均值，避免凹陷区域影响
-            // if (!bottom_plane_x_coords.empty()) {
-            //     double x_sum = 0.0;
-            //     for (double x : bottom_plane_x_coords) {
-            //         x_sum += x;
-            //     }
-            //     bottom_plane_x_center = x_sum / bottom_plane_x_coords.size();
-            //     BOOST_LOG_TRIVIAL(info) << "🎯 Bottom plane X center: " << bottom_plane_x_center;
-            // }
+            // 🎯 计算真正的底面接触区域X中心（排除凹陷区域）
+            double bottom_plane_x_center = transformed_bbox.center().x();  // 默认值
+            
+            if (!bottom_plane_x_coords.empty()) {
+                // 使用真正的底面接触点X坐标平均值（已排除凹陷区域）
+                double x_sum = 0.0;
+                for (double x : bottom_plane_x_coords) {
+                    x_sum += x;
+                }
+                bottom_plane_x_center = x_sum / bottom_plane_x_coords.size();
+                BOOST_LOG_TRIVIAL(info) << "🎯 Bottom plane X center (from " << bottom_plane_x_coords.size() 
+                                       << " contact vertices, excluding concave areas): " << bottom_plane_x_center;
+            } else {
+                BOOST_LOG_TRIVIAL(info) << "🎯 Bottom plane X center (bbox fallback): " << bottom_plane_x_center;
+            }
             
             if (found_bottom_vertex) {
-                // 🎯 从实际顶点找到的真正底面接触点（使用底面X中心和Y中心）
+                // 🎯 从实际顶点找到的真正底面接触点（使用实际底面坐标）
                 model_bottom_contact_point = Vec3d(
-                    bottom_plane_x_center,    // X坐标（底面平面X中心）
-                    model_center_y,           // Y坐标（模型Y中心）
+                    bottom_plane_x_center,    // X坐标（底面接触区域X中心）
+                    bottom_plane_y,           // Y坐标（实际底面Y坐标，不是模型中心）
                     min_z_on_bottom_plane     // Z坐标（底面上的最小Z）
                 );
+                BOOST_LOG_TRIVIAL(info) << "🎯 Using actual bottom contact point";
             } else {
-                // 没找到底面顶点，回退到包围盒方法（使用Y中心）
+                // 没找到底面顶点，回退到包围盒方法（使用实际底面Y）
                 model_bottom_contact_point = Vec3d(
                     bottom_plane_x_center,    // X坐标（底面平面X中心）
-                    model_center_y,           // Y坐标（模型Y中心）
+                    bottom_plane_y,           // Y坐标（实际底面Y坐标）
                     transformed_bbox.min.z()
                 );
+                BOOST_LOG_TRIVIAL(info) << "🎯 Using bbox fallback with actual bottom Y";
             }
             
         } catch (const std::exception& e) {
             BOOST_LOG_TRIVIAL(error) << "Error during mesh vertex analysis: " << e.what();
-            // 回退到包围盒方法（使用Y中心和底面X中心）
+            // 回退到包围盒方法（使用实际底面坐标）
             double bottom_plane_x_center = transformed_bbox.center().x();  // 异常情况下的默认值
             model_bottom_contact_point = Vec3d(
                 bottom_plane_x_center,    // X坐标（包围盒X中心）
-                model_center_y,           // Y坐标（模型Y中心）
+                bottom_plane_y,           // Y坐标（实际底面Y坐标）
                 transformed_bbox.min.z()
             );
+            BOOST_LOG_TRIVIAL(info) << "🎯 Exception fallback with actual bottom Y";
         }
         
         BOOST_LOG_TRIVIAL(info) << "🎯 Model bottom contact: (" << model_bottom_contact_point.x() 
