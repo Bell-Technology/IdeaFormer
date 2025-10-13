@@ -363,9 +363,6 @@ std::vector<PerExtruderAdjustments> CoolingBuffer::parse_layer_gcode(const std::
     // Orca: Whether we had our first extrusion in this layer.
     // Time of any other movements before the first extrusion will be excluded from the layer time.
     bool layer_had_extrusion = false;
-    
-    // 跟踪当前角色类型
-    std::string current_role_type = "Unknown";
 
     for (; *line_start != 0; line_start = line_end) 
     {

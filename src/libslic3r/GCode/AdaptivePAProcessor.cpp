@@ -86,7 +86,7 @@ std::string AdaptivePAProcessor::process_layer(std::string &&gcode) {
             std::size_t pos = line.find('F');
             if (pos != std::string::npos){
                 m_current_feedrate = std::stod(line.substr(pos + 1)) / 60.0; // Convert from mm/min to mm/s
-                }
+            }
         }
         
         // Wipe end found, continue searching for current feed rate.
