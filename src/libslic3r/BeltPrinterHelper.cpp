@@ -216,7 +216,8 @@ SlicingParameters BeltPrinterHelper::get_belt_slicing_parameters(
 ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
     const PrintObject* print_object, double gantry_angle)
 {
-    BOOST_LOG_TRIVIAL(info) << "🏗️ Getting ORIGINAL bottom layer contours (without belt transformation) for brim calculation";
+    BOOST_LOG_TRIVIAL(warning) << "🏗️ Getting ORIGINAL bottom layer contours (without belt transformation) for brim calculation";
+    BOOST_LOG_TRIVIAL(warning) << "🎯 Input parameters: gantry_angle=" << gantry_angle;
     
     ExPolygons contours;
     
@@ -251,15 +252,23 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
     slicing_params.mode = MeshSlicingParams::SlicingMode::Regular;
     slicing_params.closing_radius = 0.049f; // 默认的闭合半径
     
-    // 获取第一层的Z高度
-    // 对于底层轮廓，我们使用一个很小的Z值来确保捕获底部
-    float first_layer_z = 0.01f; // 1mm的很小高度来捕获底层
+    // 🔧 动态计算模型变换后的实际底部Z坐标
+    BoundingBoxf3 transformed_bbox = raw_mesh.bounding_box().transformed(object_trafo);
     
-    // 如果有层高信息，使用实际的第一层高度
+    float actual_bottom_z = static_cast<float>(transformed_bbox.min.z());
+    float slice_z_offset = 0.01f; // 在底部上方一点进行切片
+    float first_layer_z = actual_bottom_z + slice_z_offset;
+    
+    BOOST_LOG_TRIVIAL(warning) << "🎯 Model bounds after transformation: Z=" << transformed_bbox.min.z() 
+                           << " to " << transformed_bbox.max.z();
+    BOOST_LOG_TRIVIAL(warning) << "🎯 Using dynamic bottom Z: " << actual_bottom_z 
+                           << ", slicing at Z: " << first_layer_z;
+    
+    // 如果有层高信息，进行验证但不覆盖动态计算的结果
     if (!print_object->layers().empty()) {
         const Layer* first_layer = print_object->layers().front();
-        first_layer_z = static_cast<float>(first_layer->slice_z);
-        BOOST_LOG_TRIVIAL(debug) << "Using actual first layer Z: " << first_layer_z;
+        BOOST_LOG_TRIVIAL(debug) << "First layer Z from slicing: " << first_layer->slice_z 
+                               << " vs dynamic calculation: " << first_layer_z;
     }
     
     try {
@@ -275,25 +284,61 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
             contours = base_contours;
             BOOST_LOG_TRIVIAL(debug) << "Using base contours without instance offset";
             
-            BOOST_LOG_TRIVIAL(info) << "Successfully extracted " << contours.size() 
-                                   << " bottom layer contours (including all instances)";
+            BOOST_LOG_TRIVIAL(warning) << "✅ Successfully extracted " << contours.size() 
+                                   << " bottom layer contours at Z=" << first_layer_z;
             
-            // 输出轮廓信息用于调试
+            // 输出详细轮廓信息用于调试（特别关注外轮廓vs孔洞）
             for (size_t i = 0; i < contours.size(); ++i) {
                 const ExPolygon& expoly = contours[i];
-                BOOST_LOG_TRIVIAL(debug) << "Contour " << i << ": outer points=" 
-                                        << expoly.contour.points.size()
-                                        << ", holes=" << expoly.holes.size();
+                double area_mm2 = expoly.area() / (scale_(1.0) * scale_(1.0));
+                bool is_positive_area = expoly.area() > 0;
+                
+                BOOST_LOG_TRIVIAL(warning) << "  - ExPolygon " << i << ": area=" << area_mm2 
+                                       << "mm² (" << (is_positive_area ? "POSITIVE" : "NEGATIVE") << ")";
+                BOOST_LOG_TRIVIAL(warning) << "    * Outer contour: " << expoly.contour.points.size() << " points";
+                BOOST_LOG_TRIVIAL(warning) << "    * Holes: " << expoly.holes.size() << " holes";
+                
+                // 详细输出每个孔洞的信息
+                for (size_t h = 0; h < expoly.holes.size(); ++h) {
+                    BOOST_LOG_TRIVIAL(warning) << "      - Hole " << h << ": " << expoly.holes[h].points.size() << " points";
+                }
             }
             
         } else {
-            BOOST_LOG_TRIVIAL(warning) << "No contours found at first layer Z=" << first_layer_z;
+            BOOST_LOG_TRIVIAL(warning) << "No contours found at calculated Z=" << first_layer_z;
+            
+            // 🔧 后备策略：尝试多个Z高度来找到有效的底面轮廓
+            BOOST_LOG_TRIVIAL(warning) << "🔄 Trying fallback strategy with multiple Z heights";
+            
+            float z_step = 0.1f; // 0.1mm步长
+            bool found_contours = false;
+            
+            for (int i = 0; i < 20 && !found_contours; ++i) {  // 尝试20次，总共2mm范围
+                float fallback_z = actual_bottom_z + (i + 1) * z_step;
+                
+                std::vector<float> fallback_zs = { fallback_z };
+                std::vector<ExPolygons> fallback_layers = slice_mesh_ex(
+                    raw_mesh.its, fallback_zs, slicing_params);
+                
+                if (!fallback_layers.empty() && !fallback_layers[0].empty()) {
+                    contours = std::move(fallback_layers[0]);
+                    found_contours = true;
+                    BOOST_LOG_TRIVIAL(warning) << "🎯 Found contours using fallback Z=" << fallback_z 
+                                           << " (offset=" << (fallback_z - actual_bottom_z) << "mm)";
+                    break;
+                }
+            }
+            
+            if (!found_contours) {
+                BOOST_LOG_TRIVIAL(warning) << "❌ Failed to find any bottom contours even with fallback strategy";
+            }
         }
         
     } catch (const std::exception& e) {
         BOOST_LOG_TRIVIAL(error) << "Error during mesh slicing: " << e.what();
     }
     
+    BOOST_LOG_TRIVIAL(warning) << "🎯 Final result: returning " << contours.size() << " bottom contours";
     return contours;
 }
 
@@ -1164,11 +1209,13 @@ void BeltPrinterHelper::generate_vertical_brim_for_layers(
     PrintObject* print_object) {
     
     if (transformed_brim_regions.empty() || !print_object) {
-        BOOST_LOG_TRIVIAL(warning) << "No transformed brim regions or invalid print object";
+        BOOST_LOG_TRIVIAL(warning) << "❌ No transformed brim regions (" << transformed_brim_regions.size() 
+                                   << ") or invalid print object - skipping vertical brim generation";
         return;
     }
     
-    BOOST_LOG_TRIVIAL(info) << "🎯 Generating vertical brim for " << print_object->layers().size() << " layers";
+    BOOST_LOG_TRIVIAL(warning) << "🎯 Generating vertical brim for " << print_object->layers().size() 
+                               << " layers with " << transformed_brim_regions.size() << " brim regions";
     
     // 🔧 修复：先清空所有层的垂直brim路径，避免叠加
     BOOST_LOG_TRIVIAL(info) << "🧹 Clearing existing vertical brim paths to prevent accumulation";
@@ -1264,7 +1311,8 @@ void BeltPrinterHelper::generate_belt_printer_brim(
     const std::map<ObjectID, ExPolygons>& supportBrimAreaMap,
     const Print& print)
 {
-    BOOST_LOG_TRIVIAL(info) << "🎯 Starting belt printer brim generation and processing";
+    BOOST_LOG_TRIVIAL(warning) << "🎯 Starting belt printer brim generation and processing";
+    BOOST_LOG_TRIVIAL(warning) << "🔍 Input: " << brimAreaMap.size() << " normal brim objects, " << supportBrimAreaMap.size() << " support brim objects";
     
     try {
         // 🔧 第一步：使用结构化方法收集所有brim区域数据
@@ -1272,9 +1320,11 @@ void BeltPrinterHelper::generate_belt_printer_brim(
             brimAreaMap, supportBrimAreaMap, 0.0);
         
         if (original_brim_regions.empty()) {
-            BOOST_LOG_TRIVIAL(warning) << "No brim data found to process";
+            BOOST_LOG_TRIVIAL(warning) << "❌ No brim data found to process - convert_expolygons_to_structured_3d returned empty";
             return;
         }
+        
+        BOOST_LOG_TRIVIAL(warning) << "✅ Successfully converted to " << original_brim_regions.size() << " structured 3D brim regions";
         
         BOOST_LOG_TRIVIAL(info) << "📊 Collected " << original_brim_regions.size() << " brim regions:";
         
@@ -1318,15 +1368,17 @@ void BeltPrinterHelper::generate_belt_printer_brim(
         }
         
         if (needs_belt_transformation(gantry_angle)) {
-            BOOST_LOG_TRIVIAL(info) << "🔄 Applying belt printer transformation (gantry_angle: " << gantry_angle << "°)";
+            BOOST_LOG_TRIVIAL(warning) << "🔄 Applying belt printer transformation (gantry_angle: " << gantry_angle << "°)";
             
             // 创建belt printer变换矩阵
             Transform3d belt_transform = create_belt_transform_matrix(gantry_angle);
             
             // 🔧 应用变换到结构化brim区域（保持完整的区域结构）
-            BOOST_LOG_TRIVIAL(info) << "🎯 Applying transformation to structured brim regions";
+            BOOST_LOG_TRIVIAL(warning) << "🎯 Applying transformation to structured brim regions";
             std::vector<BrimRegion3D> transformed_brim_regions = apply_transform_to_brim_regions(
                 original_brim_regions, belt_transform);
+            
+            BOOST_LOG_TRIVIAL(warning) << "✅ Belt transformation completed, got " << transformed_brim_regions.size() << " transformed regions";
             
             // 🔧 计算模型在平台坐标系下的中心Y坐标
             double model_center_y = 0.0;  // 默认值
@@ -1366,18 +1418,25 @@ void BeltPrinterHelper::generate_belt_printer_brim(
 
             
             // 🆕 为每个PrintObject生成垂直brim
-            BOOST_LOG_TRIVIAL(info) << "🎯 Starting vertical brim generation for all print objects";
+            BOOST_LOG_TRIVIAL(warning) << "🎯 Starting vertical brim generation for " << print.objects().size() << " print objects";
             for (const PrintObject* print_object : print.objects()) {
                 if (print_object && !print_object->layers().empty()) {
-                    BOOST_LOG_TRIVIAL(info) << "🎯 Generating vertical brim for PrintObject: " << print_object->model_object()->name;
+                    BOOST_LOG_TRIVIAL(warning) << "🎯 Generating vertical brim for PrintObject: " << print_object->model_object()->name 
+                                               << " (has " << print_object->layers().size() << " layers)";
                     
                     // 调用垂直brim生成函数
                     generate_vertical_brim_for_layers(
                         transformed_brim_regions, 
                         const_cast<PrintObject*>(print_object)  // 需要非const指针来修改层
                     );
+                    
+                    BOOST_LOG_TRIVIAL(warning) << "✅ Vertical brim generation completed for PrintObject: " << print_object->model_object()->name;
+                } else {
+                    BOOST_LOG_TRIVIAL(warning) << "⚠️ Skipping PrintObject (null or no layers)";
                 }
             }
+            
+            BOOST_LOG_TRIVIAL(warning) << "✅ All vertical brim generation completed";
             
         } else {
             BOOST_LOG_TRIVIAL(info) << "ℹ️ No belt printer transformation needed (gantry_angle: " << gantry_angle << "°)";
