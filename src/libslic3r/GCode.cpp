@@ -4335,7 +4335,7 @@ std::string GCode::generate_vertical_brim(
                             << " with " << layer.vertical_brim_paths.entities.size() << " paths";
     
     // 设置原点
-    set_origin(Vec2d::Zero());
+    // set_origin(Vec2d::Zero());
     
     // 使用外部移动路径
     m_avoid_crossing_perimeters.use_external_mp();

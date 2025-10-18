@@ -1421,17 +1421,31 @@ void BeltPrinterHelper::generate_belt_printer_brim(
 
 
             
-            // 🆕 为每个PrintObject生成垂直brim
+            // 🆕 为每个PrintObject生成垂直brim（修复：只传入属于该对象的brim区域）
             BOOST_LOG_TRIVIAL(warning) << "🎯 Starting vertical brim generation for " << print.objects().size() << " print objects";
             for (const PrintObject* print_object : print.objects()) {
                 if (print_object && !print_object->layers().empty()) {
                     BOOST_LOG_TRIVIAL(warning) << "🎯 Generating vertical brim for PrintObject: " << print_object->model_object()->name 
                                                << " (has " << print_object->layers().size() << " layers)";
                     
-                    // 调用垂直brim生成函数
+                    // 🔧 修复：筛选出属于当前对象的brim区域
+                    std::vector<BrimRegion3D> object_brim_regions;
+                    ObjectID current_object_id = print_object->id();
+                    
+                    for (const BrimRegion3D& region : transformed_brim_regions) {
+                        if (region.object_id.id == current_object_id.id) {
+                            object_brim_regions.push_back(region);
+                        }
+                    }
+                    
+                    BOOST_LOG_TRIVIAL(info) << "  📦 Filtered " << object_brim_regions.size() 
+                                           << " brim regions for Object " << current_object_id.id 
+                                           << " (out of " << transformed_brim_regions.size() << " total)";
+                    
+                    // 调用垂直brim生成函数（只传入该对象的brim）
                     generate_vertical_brim_for_layers(
-                        transformed_brim_regions, 
-                        const_cast<PrintObject*>(print_object)  // 需要非const指针来修改层
+                        object_brim_regions,  // ✅ 只传入当前对象的brim区域
+                        const_cast<PrintObject*>(print_object)
                     );
                     
                     BOOST_LOG_TRIVIAL(warning) << "✅ Vertical brim generation completed for PrintObject: " << print_object->model_object()->name;

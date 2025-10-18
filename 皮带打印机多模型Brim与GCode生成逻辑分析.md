@@ -1394,22 +1394,52 @@ BOOST_LOG_TRIVIAL(debug) << "Using vertical brim path with mm3_per_mm=" << path-
    - 改进 `apply_model_aligned_brim_offset()` 函数，支持按ObjectID分组处理
    - 每个对象的Brim独立计算X、Y、Z三轴偏移
 
-2. **改进日志输出**
+2. **✅ 修复垂直Brim重复生成Bug**
+   - **问题**：原代码在循环中对每个对象都传入所有对象的brim区域，导致重复生成
+   - **影响**：4个对象会产生4倍的冗余brim，GCode文件过大，打印时间增加
+   - **修复**：在调用 `generate_vertical_brim_for_layers()` 前按ObjectID筛选brim区域
+   - **效果**：每个对象只生成自己的brim，避免冗余
+
+3. **改进日志输出**
    - 详细输出每个对象的接触点计算过程
    - 显示每个对象的独立偏移量
+   - 显示筛选后的brim区域数量
    - 便于调试和验证多模型对齐效果
 
-3. **提高精度**
+4. **提高精度**
    - 解决了原先所有对象共用第一个对象偏移的问题
    - 适用于任意形状、位置的多模型组合
    - 确保每个模型的Brim都精确贴合各自的底面
 
 **代码变更**：
 - 文件：`src/libslic3r/BeltPrinterHelper.cpp`
-- 位置：行 683-973
-- 新增代码约 150 行
+- 位置：行 683-973（对齐改进）、行 1424-1457（重复生成修复）
+- 新增/修改代码约 170 行
 
 **向后兼容性**：✅ 完全兼容，无需修改调用代码
+
+**Bug修复详情**：
+```cpp
+// ❌ 修复前：每个对象都生成所有对象的brim（4倍冗余）
+for (const PrintObject* print_object : print.objects()) {
+    generate_vertical_brim_for_layers(
+        transformed_brim_regions,  // 包含所有对象！
+        print_object
+    );
+}
+
+// ✅ 修复后：每个对象只生成自己的brim
+for (const PrintObject* print_object : print.objects()) {
+    // 筛选属于当前对象的brim
+    std::vector<BrimRegion3D> object_brim_regions;
+    for (const BrimRegion3D& region : transformed_brim_regions) {
+        if (region.object_id.id == current_object_id.id) {
+            object_brim_regions.push_back(region);
+        }
+    }
+    generate_vertical_brim_for_layers(object_brim_regions, print_object);
+}
+```
 
 ---
 

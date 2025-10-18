@@ -219,6 +219,59 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(...) {
 
 **结论**：对于典型的2-3个对象场景，增加的时间约50-100ms，相对于整个切片过程（通常几秒到几十秒）可以忽略不计。
 
+## Bug修复记录
+
+### 修复：垂直Brim重复生成问题
+
+**问题描述**：
+在多模型场景下，每个对象的垂直brim会被重复生成4次（假设有4个对象）。
+
+**问题原因**：
+```cpp
+// ❌ 原代码：对每个对象都传入所有对象的brim
+for (const PrintObject* print_object : print.objects()) {
+    generate_vertical_brim_for_layers(
+        transformed_brim_regions,  // 包含所有对象的brim！
+        print_object
+    );
+}
+```
+
+这导致：
+- 对象A的层上生成了A+B+C+D所有对象的brim
+- 对象B的层上生成了A+B+C+D所有对象的brim
+- 对象C、D同理
+
+**修复方案**：
+在调用 `generate_vertical_brim_for_layers()` 前，先筛选出属于当前对象的brim区域：
+
+```cpp
+// ✅ 修复后：只传入属于当前对象的brim
+for (const PrintObject* print_object : print.objects()) {
+    // 筛选属于当前对象的brim区域
+    std::vector<BrimRegion3D> object_brim_regions;
+    ObjectID current_object_id = print_object->id();
+    
+    for (const BrimRegion3D& region : transformed_brim_regions) {
+        if (region.object_id.id == current_object_id.id) {
+            object_brim_regions.push_back(region);
+        }
+    }
+    
+    // 只传入当前对象的brim区域
+    generate_vertical_brim_for_layers(object_brim_regions, print_object);
+}
+```
+
+**修复效果**：
+- ✅ 每个对象只生成自己的brim，不会生成其他对象的brim
+- ✅ 避免了4倍的冗余计算和内存占用
+- ✅ GCode大小显著减少（从4倍减少到正常大小）
+
+**修复日期**：2025-01-XX
+
+---
+
 ## 未来改进方向
 
 1. **并行计算**
