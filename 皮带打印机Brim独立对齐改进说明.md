@@ -272,6 +272,82 @@ for (const PrintObject* print_object : print.objects()) {
 
 ---
 
+### 修复：Brim位置偏移问题（坐标系不一致）
+
+**问题描述**：
+在修改了 `set_origin` 调用后，垂直brim的位置与模型不对齐，出现明显偏移。
+
+**问题原因**：
+存在双重偏移问题：
+1. 在 `apply_model_aligned_brim_offset()` 中计算 `platform_center` 时，加上了 `instance_offset`
+2. 在 `generate_vertical_brim()` 中调用 `set_origin()` 时，又再次应用了 `instance_offset`
+3. 导致实例偏移被应用了两次，使brim位置错误
+
+```cpp
+// ❌ 问题1：platform_center 包含了instance_offset
+info.platform_center = Vec3d(
+    info.bottom_contact_point.x() + instance_offset.x(),  // 加了偏移
+    instance_offset.y(),                                   // 加了偏移
+    info.bottom_contact_point.z()
+);
+
+// ❌ 问题2：set_origin 被注释掉，导致坐标系不正确
+// set_origin(Vec2d::Zero());  // 被注释了
+
+// ❌ 问题3：或者即使恢复set_origin，也会再次应用偏移
+set_origin(unscale(offset));  // 又应用了一次偏移
+```
+
+**修复方案**：
+
+1. **修复 `calculate_object_contact_info()`**：
+   - 不在 `platform_center` 中包含 `instance_offset`
+   - 让 `set_origin` 来处理实例偏移
+
+```cpp
+// ✅ 修复后：platform_center 不包含instance_offset
+info.platform_center = Vec3d(
+    info.bottom_contact_point.x(),  // 不加instance_offset.x()
+    0.0,                             // 不使用instance_offset.y()
+    info.bottom_contact_point.z()
+);
+```
+
+2. **修复 `generate_vertical_brim()`**：
+   - 恢复 `set_origin()` 调用
+   - 在皮带打印机模式下设置正确的 `m_current_object_id`
+   - 在生成完brim后恢复原点
+
+```cpp
+// ✅ 修复后：正确设置坐标系
+if (is_belt_printer) {
+    m_current_object_id = print_object->get_id();
+}
+
+// 设置原点（会根据m_current_object_id应用正确的Y偏移）
+const Point& offset = print_object->instances()[0].shift;
+set_origin(unscale(offset));
+
+// ... 生成brim gcode ...
+
+// 恢复原点
+set_origin(Vec2d::Zero());
+```
+
+**修复效果**：
+- ✅ Brim位置与模型完美对齐
+- ✅ 每个对象的brim都在正确的位置
+- ✅ 实例偏移只应用一次（在set_origin中）
+- ✅ 坐标系转换正确处理
+
+**涉及文件**：
+- `src/libslic3r/BeltPrinterHelper.cpp` - 行 793-799
+- `src/libslic3r/GCode.cpp` - 行 4337-4382
+
+**修复日期**：2025-01-XX
+
+---
+
 ## 未来改进方向
 
 1. **并行计算**

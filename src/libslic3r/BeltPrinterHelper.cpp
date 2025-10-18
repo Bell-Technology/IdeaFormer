@@ -790,18 +790,13 @@ static ObjectContactInfo calculate_object_contact_info(
             );
         }
         
-        // 获取平台坐标系下的中心位置
-        if (!model_obj->instances.empty()) {
-            const ModelInstance* instance = model_obj->instances.front();
-            Vec3d instance_offset = instance->get_offset();
-            info.platform_center = Vec3d(
-                info.bottom_contact_point.x() + instance_offset.x(),
-                instance_offset.y(),
-                info.bottom_contact_point.z()
-            );
-        } else {
-            info.platform_center = info.bottom_contact_point;
-        }
+        // 🔧 修复：平台中心位置不应包含实例偏移，因为set_origin会处理实例偏移
+        // 我们只需要保存模型本身的中心位置（相对于模型自身坐标系）
+        info.platform_center = Vec3d(
+            info.bottom_contact_point.x(),  // 不加instance_offset.x()
+            0.0,                             // 不使用instance_offset.y()
+            info.bottom_contact_point.z()
+        );
         
         info.valid = true;
         
