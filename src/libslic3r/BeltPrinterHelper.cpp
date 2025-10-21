@@ -765,20 +765,29 @@ static ObjectContactInfo calculate_object_contact_info(
             }
         }
         
-        // 🔧 计算底面的2D投影中心（XY平面，忽略Z）
-        // 使用XY平面投影的质心，避免Z方向高度差异的影响
+        // 🔧 计算底面的边界框中心（XY平面）
+        // 使用底面顶点的bbox中心，而不是顶点平均值
         double bottom_face_center_x = transformed_bbox.center().x();  // 默认值
         double bottom_face_center_y = bottom_plane_y;  // 默认值
         
         if (!bottom_plane_vertices.empty()) {
-            double sum_x = 0.0;
-            double sum_y = 0.0;
+            double min_x = std::numeric_limits<double>::max();
+            double max_x = std::numeric_limits<double>::lowest();
+            double min_y = std::numeric_limits<double>::max();
+            double max_y = std::numeric_limits<double>::lowest();
+            
             for (const Vec3d& v : bottom_plane_vertices) {
-                sum_x += v.x();  // XY平面投影
-                sum_y += v.y();  // XY平面投影
+                min_x = std::min(min_x, v.x());
+                max_x = std::max(max_x, v.x());
+                min_y = std::min(min_y, v.y());
+                max_y = std::max(max_y, v.y());
             }
-            bottom_face_center_x = sum_x / bottom_plane_vertices.size();
-            bottom_face_center_y = sum_y / bottom_plane_vertices.size();
+            
+            bottom_face_center_x = (min_x + max_x) * 0.5;  // bbox中心
+            bottom_face_center_y = (min_y + max_y) * 0.5;  // bbox中心
+            
+            BOOST_LOG_TRIVIAL(warning) << "  📍 Bottom face bbox: X[" << min_x << ", " << max_x 
+                                       << "], Y[" << min_y << ", " << max_y << "]";
         }
         
         // 底面接触点（用于 Z 对齐）
@@ -806,10 +815,10 @@ static ObjectContactInfo calculate_object_contact_info(
         info.valid = true;
         
         BOOST_LOG_TRIVIAL(warning) << "  📍 Bottom face vertices (Y=" << bottom_plane_y << "): " << bottom_plane_vertices.size();
-        BOOST_LOG_TRIVIAL(warning) << "  📍 Bottom face 2D projection center (XY): (" << bottom_face_center_x << ", " << bottom_face_center_y << ")";
+        BOOST_LOG_TRIVIAL(warning) << "  📍 Bottom face bbox center (XY): (" << bottom_face_center_x << ", " << bottom_face_center_y << ")";
         BOOST_LOG_TRIVIAL(warning) << "  📍 Platform center (for alignment): (" 
                                    << info.platform_center.x() << ", " << info.platform_center.y() << ", " << info.platform_center.z() << ")";
-        BOOST_LOG_TRIVIAL(warning) << "  Note: Collecting all vertices on Y=min_y plane (including concave areas)";
+        BOOST_LOG_TRIVIAL(warning) << "  Note: Using bbox center (not vertex average) for concave bottom faces";
         
         BOOST_LOG_TRIVIAL(info) << "  ✅ Object " << info.object_id.id 
                                << " - Contact: (" << info.bottom_contact_point.x() 
@@ -922,64 +931,72 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
         
         BOOST_LOG_TRIVIAL(warning) << "📊 Brim min Z: " << min_z;
         
-        // 🔧 改进：使用 Brim 孔洞的2D投影中心（XY平面，忽略Z）
-        // 注意：孔洞可能是开放的（不闭合），bbox 中心会不准确
-        // 使用XY平面投影的质心，避免Z方向高度差异的影响
-        double brim_hole_sum_x = 0.0;
-        double brim_hole_sum_y = 0.0;
-        size_t brim_hole_point_count = 0;
+        // 🔧 改进：使用 Brim 孔洞的边界框中心（XY平面）
+        // 与模型底面的bbox中心计算方式一致
+        double brim_hole_min_x = std::numeric_limits<double>::max();
+        double brim_hole_max_x = std::numeric_limits<double>::lowest();
+        double brim_hole_min_y = std::numeric_limits<double>::max();
+        double brim_hole_max_y = std::numeric_limits<double>::lowest();
+        bool has_holes = false;
         
         for (const BrimRegion3D* region : regions) {
             for (const std::vector<Vec3d>& hole : region->hole_points) {
                 for (const Vec3d& pt : hole) {
-                    brim_hole_sum_x += pt.x();  // XY平面投影
-                    brim_hole_sum_y += pt.y();  // XY平面投影（忽略Z）
-                    brim_hole_point_count++;
+                    brim_hole_min_x = std::min(brim_hole_min_x, pt.x());
+                    brim_hole_max_x = std::max(brim_hole_max_x, pt.x());
+                    brim_hole_min_y = std::min(brim_hole_min_y, pt.y());
+                    brim_hole_max_y = std::max(brim_hole_max_y, pt.y());
+                    has_holes = true;
                 }
             }
         }
         
-        // 计算XY投影的质心
+        // 计算bbox中心
         double brim_bbox_center_x, brim_bbox_center_y;
-        if (brim_hole_point_count > 0) {
-            brim_bbox_center_x = brim_hole_sum_x / brim_hole_point_count;
-            brim_bbox_center_y = brim_hole_sum_y / brim_hole_point_count;
+        if (has_holes) {
+            brim_bbox_center_x = (brim_hole_min_x + brim_hole_max_x) * 0.5;
+            brim_bbox_center_y = (brim_hole_min_y + brim_hole_max_y) * 0.5;
             
-            BOOST_LOG_TRIVIAL(warning) << "📊 Brim holes 2D projection center (XY plane, " << brim_hole_point_count << " vertices):";
-            BOOST_LOG_TRIVIAL(warning) << "   - Projection center: (" << brim_bbox_center_x << ", " << brim_bbox_center_y << ")";
-            BOOST_LOG_TRIVIAL(warning) << "   Note: Ignoring Z to handle open holes and height variations";
+            BOOST_LOG_TRIVIAL(warning) << "📊 Brim holes bbox:";
+            BOOST_LOG_TRIVIAL(warning) << "   - X range: [" << brim_hole_min_x << ", " << brim_hole_max_x << "]";
+            BOOST_LOG_TRIVIAL(warning) << "   - Y range: [" << brim_hole_min_y << ", " << brim_hole_max_y << "]";
+            BOOST_LOG_TRIVIAL(warning) << "   - Bbox center: (" << brim_bbox_center_x << ", " << brim_bbox_center_y << ")";
         } else {
-            // 没有孔洞，使用外轮廓的XY投影质心
-            double brim_contour_sum_x = 0.0;
-            double brim_contour_sum_y = 0.0;
-            size_t brim_contour_point_count = 0;
+            // 没有孔洞，使用外轮廓的bbox中心
+            double brim_contour_min_x = std::numeric_limits<double>::max();
+            double brim_contour_max_x = std::numeric_limits<double>::lowest();
+            double brim_contour_min_y = std::numeric_limits<double>::max();
+            double brim_contour_max_y = std::numeric_limits<double>::lowest();
             
             for (const BrimRegion3D* region : regions) {
                 for (const Vec3d& pt : region->contour_points) {
-                    brim_contour_sum_x += pt.x();  // XY平面投影
-                    brim_contour_sum_y += pt.y();  // XY平面投影（忽略Z）
-                    brim_contour_point_count++;
+                    brim_contour_min_x = std::min(brim_contour_min_x, pt.x());
+                    brim_contour_max_x = std::max(brim_contour_max_x, pt.x());
+                    brim_contour_min_y = std::min(brim_contour_min_y, pt.y());
+                    brim_contour_max_y = std::max(brim_contour_max_y, pt.y());
                 }
             }
             
-            brim_bbox_center_x = (brim_contour_point_count > 0) ? (brim_contour_sum_x / brim_contour_point_count) : 0.0;
-            brim_bbox_center_y = (brim_contour_point_count > 0) ? (brim_contour_sum_y / brim_contour_point_count) : 0.0;
+            brim_bbox_center_x = (brim_contour_min_x + brim_contour_max_x) * 0.5;
+            brim_bbox_center_y = (brim_contour_min_y + brim_contour_max_y) * 0.5;
             
-            BOOST_LOG_TRIVIAL(warning) << "📊 Brim contour 2D projection center (no holes, " << brim_contour_point_count << " vertices):";
-            BOOST_LOG_TRIVIAL(warning) << "   - Projection center: (" << brim_bbox_center_x << ", " << brim_bbox_center_y << ")";
+            BOOST_LOG_TRIVIAL(warning) << "📊 Brim contour bbox (no holes):";
+            BOOST_LOG_TRIVIAL(warning) << "   - X range: [" << brim_contour_min_x << ", " << brim_contour_max_x << "]";
+            BOOST_LOG_TRIVIAL(warning) << "   - Y range: [" << brim_contour_min_y << ", " << brim_contour_max_y << "]";
+            BOOST_LOG_TRIVIAL(warning) << "   - Bbox center: (" << brim_bbox_center_x << ", " << brim_bbox_center_y << ")";
         }
         
-        // 🔧 核心对齐逻辑：2D投影中心对齐（XY平面，忽略Z）
-        // 两者都使用XY平面投影的质心，正确处理开放/不对称几何体及高度变化
+        // 🔧 核心对齐逻辑：底面边界框中心对齐
+        // 两者都使用底面顶点的bbox中心，正确处理凹陷底面
         double x_offset = contact_info.platform_center.x() - brim_bbox_center_x;
         double y_offset = contact_info.platform_center.y() - brim_bbox_center_y;
         double z_offset = contact_info.bottom_contact_point.z() - min_z;
         
         BOOST_LOG_TRIVIAL(warning) << "";
-        BOOST_LOG_TRIVIAL(warning) << "📐 Alignment Strategy (2D projection center to center):";
-        BOOST_LOG_TRIVIAL(warning) << "   - Brim holes 2D projection center: (" << brim_bbox_center_x << ", " << brim_bbox_center_y << ")";
-        BOOST_LOG_TRIVIAL(warning) << "   - Model bottom 2D projection center: (" << contact_info.platform_center.x() << ", " << contact_info.platform_center.y() << ")";
-        BOOST_LOG_TRIVIAL(warning) << "   Note: Using XY plane projection (ignoring Z) to handle height variations";
+        BOOST_LOG_TRIVIAL(warning) << "📐 Alignment Strategy (bbox center to bbox center):";
+        BOOST_LOG_TRIVIAL(warning) << "   - Brim holes bbox center: (" << brim_bbox_center_x << ", " << brim_bbox_center_y << ")";
+        BOOST_LOG_TRIVIAL(warning) << "   - Model bottom bbox center: (" << contact_info.platform_center.x() << ", " << contact_info.platform_center.y() << ")";
+        BOOST_LOG_TRIVIAL(warning) << "   Note: Using bbox center for concave bottom faces";
         BOOST_LOG_TRIVIAL(warning) << "";
         BOOST_LOG_TRIVIAL(warning) << "📏 Calculated offsets:";
         BOOST_LOG_TRIVIAL(warning) << "   - X offset: " << x_offset << " = " << contact_info.platform_center.x() << " - " << brim_bbox_center_x;
