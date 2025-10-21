@@ -23,9 +23,10 @@ struct BrimRegion3D {
     bool is_support_brim;
     std::vector<Vec3d> contour_points;
     std::vector<std::vector<Vec3d>> hole_points;
+    Point original_2d_bbox_center;  // 🔧 原始 2D brim 的包围盒中心（用于对齐）
     
     BrimRegion3D(ObjectID id, size_t idx, bool is_support = false) 
-        : object_id(id), region_index(idx), is_support_brim(is_support) {}
+        : object_id(id), region_index(idx), is_support_brim(is_support), original_2d_bbox_center(Point(0, 0)) {}
 };
 
 class BeltPrinterHelper
