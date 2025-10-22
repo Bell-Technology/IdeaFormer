@@ -33,26 +33,15 @@ static ExPolygons get_first_layer_slices_for_brim(const PrintObject* object) {
     double gantry_angle = object->print()->config().gantry_angle.value;
     bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
     
-    BOOST_LOG_TRIVIAL(warning) << "🔍 Getting first layer slices for brim - is_belt_printer: " << is_belt_printer;
-    
     ExPolygons result;
     if (is_belt_printer) {
         // 45°打印机：使用原始层数据
-        BOOST_LOG_TRIVIAL(warning) << "🎯 Belt printer mode: calling get_original_bottom_layer_contours";
         result = BeltPrinterHelper::get_original_bottom_layer_contours(object, gantry_angle);
     } else {
         // 传统打印机：使用变换后的层数据（实际上没有变换）
-        BOOST_LOG_TRIVIAL(warning) << "🔧 Standard printer mode: using layer slices";
         if (object->layer_count() > 0) {
             result = object->layers().front()->lslices;
         }
-    }
-    
-    BOOST_LOG_TRIVIAL(warning) << "🔍 First layer slices result: " << result.size() << " polygons";
-    for (size_t i = 0; i < result.size(); ++i) {
-        BOOST_LOG_TRIVIAL(warning) << "  - Polygon " << i << ": " << result[i].area() << " area, " 
-                                << result[i].contour.points.size() << " contour points, "
-                                << result[i].holes.size() << " holes";
     }
     
     return result;
@@ -507,26 +496,15 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
             Polygons   holes_object;
             Polygons   holes_support;
             if (objectWithExtruder.second == extruderNo && brimToWrite.at(object->id()).obj) {
-                BOOST_LOG_TRIVIAL(warning) << "🔍 Processing brim for object " << object->id().id 
-                                           << " with brim_type=" << (int)brim_type 
-                                           << " top_outer_brim=" << top_outer_brim;
-                
                 size_t poly_idx = 0;
                 for (const ExPolygon& ex_poly : get_first_layer_slices_for_brim(object)) {
-                    BOOST_LOG_TRIVIAL(warning) << "  🔍 Processing ExPolygon " << poly_idx 
-                                               << ": contour_points=" << ex_poly.contour.points.size()
-                                               << ", holes=" << ex_poly.holes.size()
-                                               << ", contour_area=" << (ex_poly.contour.area() / (scale_(1.0) * scale_(1.0))) << "mm²";
-                    
                     // 外轮廓brim处理
                     if (brim_type == BrimType::btOuterOnly || brim_type == BrimType::btOuterAndInner || brim_type == BrimType::btAutoBrim) {
                          if (top_outer_brim) {
                             no_brim_area_object.emplace_back(ex_poly);
-                            BOOST_LOG_TRIVIAL(warning) << "    ⚠️ Added outer contour to NO_BRIM area (top_outer_brim=true)";
                         } else {
                             ExPolygons outer_brim = diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION), offset_ex(ex_poly.contour, brim_offset));
                             append(brim_area_object, outer_brim);
-                            BOOST_LOG_TRIVIAL(warning) << "    ✅ Generated " << outer_brim.size() << " outer brim polygons from contour";
                         }
                     } else {
                         BOOST_LOG_TRIVIAL(warning) << "    ⚠️ Skipped outer contour brim (brim_type doesn't include outer)";
@@ -536,7 +514,6 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
                     if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btOuterAndInner) {
                         ExPolygons inner_brim = diff_ex(offset_ex(ex_poly.holes, -brim_offset), offset_ex(ex_poly.holes, -brim_width - brim_offset));
                         append(brim_area_object, inner_brim);
-                        BOOST_LOG_TRIVIAL(warning) << "    ✅ Generated " << inner_brim.size() << " inner brim polygons from " << ex_poly.holes.size() << " holes";
                     }
                     
                     if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btNoBrim)
@@ -952,11 +929,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
     std::vector<std::pair<ObjectID, unsigned int>>& objPrintVec,
     std::vector<unsigned int>& printExtruders)
 {
-    BOOST_LOG_TRIVIAL(warning) << "🚀 ENTERING outer_inner_brim_area function";
-    BOOST_LOG_TRIVIAL(warning) << "  - Print objects: " << print.objects().size();
-    BOOST_LOG_TRIVIAL(warning) << "  - ObjPrintVec size: " << objPrintVec.size();
-    BOOST_LOG_TRIVIAL(warning) << "  - Print extruders: " << printExtruders.size();
-    
     unsigned int support_material_extruder = printExtruders.front() + 1;
     Flow flow = print.brim_flow();
 
@@ -976,37 +948,12 @@ static ExPolygons outer_inner_brim_area(const Print& print,
     auto bedPoly = Model::getBedPolygon();
     auto bedExPoly = diff_ex((offset(bedPoly, scale_(30.), jtRound, SCALED_RESOLUTION)), { bedPoly });
 
-    BOOST_LOG_TRIVIAL(warning) << "🔍 Print extruders content:";
-    for (size_t i = 0; i < printExtruders.size(); ++i) {
-        BOOST_LOG_TRIVIAL(warning) << "  - Extruder[" << i << "]: " << printExtruders[i];
-    }
-    
-    BOOST_LOG_TRIVIAL(warning) << "🔍 ObjPrintVec content:";
-    for (size_t i = 0; i < objPrintVec.size(); ++i) {
-        BOOST_LOG_TRIVIAL(warning) << "  - Object[" << i << "]: id=" << objPrintVec[i].first.id 
-                                   << ", extruder=" << objPrintVec[i].second;
-    }
-
-    BOOST_LOG_TRIVIAL(warning) << "🔄 Starting extruder loop with " << printExtruders.size() << " extruders";
     for (unsigned int extruderNo : printExtruders) {
         ++extruderNo;
-        BOOST_LOG_TRIVIAL(warning) << "🔄 Processing extruder " << extruderNo;
         
         for (const auto& objectWithExtruder : objPrintVec) {
             const PrintObject* object = print.get_object(objectWithExtruder.first);
             const BrimType     brim_type = object->config().brim_type.value;
-            
-            BOOST_LOG_TRIVIAL(warning) << "  🎯 Checking object " << objectWithExtruder.first.id 
-                                       << " with extruder " << objectWithExtruder.second 
-                                       << " vs current extruder: " << extruderNo;
-            BOOST_LOG_TRIVIAL(warning) << "    - Extruder match: " << (objectWithExtruder.second == extruderNo ? "YES" : "NO");
-            BOOST_LOG_TRIVIAL(warning) << "    - Brim type: " << (int)brim_type;
-            
-            // 🔍 调试配置值
-            BOOST_LOG_TRIVIAL(warning) << "    📊 Config values:";
-            BOOST_LOG_TRIVIAL(warning) << "      - brim_object_gap: " << object->config().brim_object_gap.value << "mm";
-            BOOST_LOG_TRIVIAL(warning) << "      - brim_width: " << object->config().brim_width.value << "mm";
-            BOOST_LOG_TRIVIAL(warning) << "      - flow spacing: " << print.brim_flow().spacing() << "mm";
             
             float              brim_offset = scale_(object->config().brim_object_gap.value);
             double             flowWidth = print.brim_flow().scaled_spacing();
@@ -1014,12 +961,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             float              brim_width = scale_(floor(object->config().brim_width.value / unscaled_flowWidth / 2) * unscaled_flowWidth * 2);
             
             // 🔍 调试计算后的值  
-            BOOST_LOG_TRIVIAL(warning) << "    🧮 Calculated values:";
-            BOOST_LOG_TRIVIAL(warning) << "      - brim_offset (scaled): " << brim_offset;
-            BOOST_LOG_TRIVIAL(warning) << "      - flowWidth (scaled): " << flowWidth;
-            BOOST_LOG_TRIVIAL(warning) << "      - unscaled_flowWidth: " << unscaled_flowWidth << "mm";
-            BOOST_LOG_TRIVIAL(warning) << "      - brim_width calculation: " << object->config().brim_width.value << "/" << unscaled_flowWidth << "/2 = " << (object->config().brim_width.value / unscaled_flowWidth / 2);
-            BOOST_LOG_TRIVIAL(warning) << "      - brim_width (scaled): " << brim_width;
             const float        scaled_flow_width = print.brim_flow().scaled_spacing();
             const float        scaled_additional_brim_width = scale_(floor(5 / unscaled_flowWidth / 2) * unscaled_flowWidth * 2);
             const float        scaled_half_min_adh_length = scale_(1.1);
@@ -1031,9 +972,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             coord_t            ear_detection_length = scale_(object->config().brim_ears_detection_length.value);
             coordf_t           brim_ears_max_angle = object->config().brim_ears_max_angle.value;
 
-            BOOST_LOG_TRIVIAL(warning) << "    - Has inner brim: " << has_inner_brim;
-            BOOST_LOG_TRIVIAL(warning) << "    - Has outer brim: " << has_outer_brim;
-
             ExPolygons         brim_area_object;
             ExPolygons         no_brim_area_object;
             ExPolygons         brim_area_support;
@@ -1041,13 +979,10 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             Polygons           holes_object;
             Polygons           holes_support;
             if (objectWithExtruder.second == extruderNo && brimToWrite.at(object->id()).obj) {
-                BOOST_LOG_TRIVIAL(warning) << "    ✅ Extruder and brim flags match - proceeding with brim generation";
                 double             adhesion = getadhesionCoeff(object);
                 double             maxSpeed = Model::findMaxSpeed(object->model_object());
                 // BBS: brims are generated by volume groups
-                BOOST_LOG_TRIVIAL(warning) << "    🔍 Processing " << object->firstLayerObjGroups().size() << " volume groups";
                 for (const auto& volumeGroup : object->firstLayerObjGroups()) {
-                    BOOST_LOG_TRIVIAL(warning) << "      📦 Processing volume group with " << volumeGroup.slices.size() << " slices";
                     // find volumePtrs included in this group
                     std::vector<ModelVolume*> groupVolumePtrs;
                     for (auto& volumeID : volumeGroup.volume_ids) {
@@ -1087,107 +1022,57 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                         // BBS: additional brim width will be added if part's adhesion area is too small and brim is not generated
                         float brim_width_mod;
                         
-                        BOOST_LOG_TRIVIAL(warning) << "      🔍 Auto brim conditions:";
-                        BOOST_LOG_TRIVIAL(warning) << "        - brim_width < scale_(5.): " << (brim_width < scale_(5.)) << " (brim_width=" << unscale<double>(brim_width) << "mm)";
-                        BOOST_LOG_TRIVIAL(warning) << "        - has_brim_auto: " << has_brim_auto;
-                        BOOST_LOG_TRIVIAL(warning) << "        - groupHeight > 10.: " << (groupHeight > 10.) << " (groupHeight=" << groupHeight << ")";
-                        
                         if (brim_width < scale_(5.) && has_brim_auto && groupHeight > 10.) {
                             double area_per_length = ex_poly.area() / ex_poly.contour.length();
                             bool small_adhesion = area_per_length < scaled_half_min_adh_length;
                             bool thin_brim = brim_width < scaled_flow_width;
-                            
-                            BOOST_LOG_TRIVIAL(warning) << "      🧮 Auto brim calculation:";
-                            BOOST_LOG_TRIVIAL(warning) << "        - area_per_length: " << area_per_length << " vs limit: " << scaled_half_min_adh_length;
-                            BOOST_LOG_TRIVIAL(warning) << "        - small_adhesion: " << small_adhesion;
-                            BOOST_LOG_TRIVIAL(warning) << "        - thin_brim: " << thin_brim << " (brim_width=" << unscale<double>(brim_width) << " vs flow_width=" << unscale<double>(scaled_flow_width) << ")";
-                            
+                
                             if (small_adhesion && thin_brim) {
                                 brim_width_mod = brim_width + scaled_additional_brim_width;
-                                BOOST_LOG_TRIVIAL(warning) << "        ➡️ Adding extra brim: " << unscale<double>(brim_width) << " + " << unscale<double>(scaled_additional_brim_width) << " = " << unscale<double>(brim_width_mod) << "mm";
                             } else {
                                 brim_width_mod = brim_width;
-                                BOOST_LOG_TRIVIAL(warning) << "        ➡️ Using standard brim: " << unscale<double>(brim_width_mod) << "mm";
                             }
-                            
-                            BOOST_LOG_TRIVIAL(warning) << "      🤖 Auto brim mode: brim_width_mod = " << unscale<double>(brim_width_mod) << "mm";
                         }
                         else {
                             brim_width_mod = brim_width;
-                            BOOST_LOG_TRIVIAL(warning) << "      📏 Standard mode: brim_width_mod = " << unscale<double>(brim_width_mod) << "mm";
                         }
-                        
-                        BOOST_LOG_TRIVIAL(warning) << "      🔍 Before auto limit check:";
-                        BOOST_LOG_TRIVIAL(warning) << "        - has_brim_auto: " << has_brim_auto;
-                        BOOST_LOG_TRIVIAL(warning) << "        - brim_width_mod: " << unscale<double>(brim_width_mod) << "mm";
-                        
                         //BBS: brim width should be limited to the 1.5*boundingboxSize of a single polygon.
                         if (has_brim_auto) {
                             BoundingBox bbox2 = ex_poly.contour.bounding_box();
                             float bbox_limit = float(std::max(bbox2.size()(0), bbox2.size()(1)));
-                            BOOST_LOG_TRIVIAL(warning) << "        - bbox limit: " << unscale<double>(bbox_limit) << "mm";
                             brim_width_mod = std::min(brim_width_mod, bbox_limit);
-                            BOOST_LOG_TRIVIAL(warning) << "        - after bbox limit: " << unscale<double>(brim_width_mod) << "mm";
                         }
                         
                         float before_quantize = brim_width_mod;
                         brim_width_mod = scale_(floor(unscale<double>(brim_width_mod) / unscaled_flowWidth / 2) * unscaled_flowWidth * 2);
                         
                         // 🔧 修复：确保主要外轮廓不被跳过
-                        BOOST_LOG_TRIVIAL(warning) << "      🔧 Fix conditions check:";
-                        BOOST_LOG_TRIVIAL(warning) << "        - brim_width_mod < 0.1mm: " << (brim_width_mod < scale_(0.1)) << " (=" << unscale<double>(brim_width_mod) << "mm)";
-                        BOOST_LOG_TRIVIAL(warning) << "        - holes.empty(): " << ex_poly.holes.empty() << " (holes count: " << ex_poly.holes.size() << ")";
-                        BOOST_LOG_TRIVIAL(warning) << "        - contour points: " << ex_poly.contour.points.size();
-                        
                         if (brim_width_mod < scale_(0.1) && ex_poly.holes.empty()) {
                             // 如果是外轮廓（无holes）且brim_width_mod太小，使用原始配置值
                             brim_width_mod = scale_(object->config().brim_width.value);
-                            BOOST_LOG_TRIVIAL(warning) << "      🛠️ FIXED: Outer contour brim_width_mod too small, using config value: " << object->config().brim_width.value << "mm";
                         } else if (brim_width_mod < scale_(0.1)) {
                             // 如果brim_width_mod太小但有holes，也尝试修复
                             brim_width_mod = scale_(object->config().brim_width.value);
-                            BOOST_LOG_TRIVIAL(warning) << "      🛠️ FIXED (with holes): brim_width_mod too small, using config value: " << object->config().brim_width.value << "mm";
                         }
                         
-                        BOOST_LOG_TRIVIAL(warning) << "      🎯 Final brim_width_mod: " << unscale<double>(before_quantize) << "mm → " << unscale<double>(brim_width_mod) << "mm";
-
                         Polygons ex_poly_holes_reversed = ex_poly.holes;
                         polygons_reverse(ex_poly_holes_reversed);
 
                         if (has_outer_brim) {
-                            BOOST_LOG_TRIVIAL(warning) << "        🎯 GENERATING OUTER BRIM for contour with " << ex_poly.contour.points.size() << " points";
-                            
                             // BBS: inner and outer boundary are offset from the same polygon incase of round off error.
                             auto innerExpoly = offset_ex(ex_poly.contour, brim_offset, jtRound, SCALED_RESOLUTION);
-                            BOOST_LOG_TRIVIAL(warning) << "        📏 Inner boundary: " << innerExpoly.size() << " polygons (offset=" << unscale<double>(brim_offset) << "mm)";
-                            
                             ExPolygons outerExpoly;
                             if (use_brim_ears) {
-                                BOOST_LOG_TRIVIAL(warning) << "        🎨 Using brim ears (painted)";
                                 outerExpoly = make_brim_ears(object, flowWidth, brim_offset, flow, true);
                                 //outerExpoly = offset_ex(outerExpoly, brim_width_mod, jtRound, SCALED_RESOLUTION);
                             } else if (use_auto_brim_ears) {
-                                BOOST_LOG_TRIVIAL(warning) << "        🤖 Using auto brim ears";
                                 coord_t size_ear = (brim_width_mod - brim_offset - flow.scaled_spacing());
                                 outerExpoly = make_brim_ears_auto(innerExpoly, size_ear, ear_detection_length, brim_ears_max_angle, true);
                             } else {
-                                BOOST_LOG_TRIVIAL(warning) << "        📐 Using standard outer brim (brim_width_mod=" << unscale<double>(brim_width_mod) << "mm)";
                                 outerExpoly = offset_ex(innerExpoly, brim_width_mod, jtRound, SCALED_RESOLUTION);
                             }
-                            
-                            BOOST_LOG_TRIVIAL(warning) << "        📊 Generated outer boundary: " << outerExpoly.size() << " polygons";
-                            
                             ExPolygons brimDiff = diff_ex(outerExpoly, innerExpoly);
-                            BOOST_LOG_TRIVIAL(warning) << "        ✨ Final outer brim areas: " << brimDiff.size() << " polygons";
-                            
-                            if (brimDiff.empty()) {
-                                BOOST_LOG_TRIVIAL(warning) << "        ❌ WARNING: Outer brim diff is EMPTY!";
-                            } else {
-                                for (size_t i = 0; i < brimDiff.size(); ++i) {
-                                    BOOST_LOG_TRIVIAL(warning) << "          - Brim area " << i << ": " << (brimDiff[i].area() / (scale_(1.0) * scale_(1.0))) << "mm²";
-                                }
-                            }
-                            
+                        
                             append(brim_area_object, brimDiff);
                         } else {
                             BOOST_LOG_TRIVIAL(warning) << "        ⚠️ SKIPPING outer brim (has_outer_brim=false)";
@@ -1929,35 +1814,15 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
     bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
     
     if (is_belt_printer) {
-        BOOST_LOG_TRIVIAL(warning) << "🎯 Belt printer detected (gantry_angle=" << gantry_angle 
-                               << "°), delegating to vertical brim generation";
-        
         // 🔧 对于belt printer，只计算brim区域，不生成标准ExtrusionEntityCollection
         std::map<ObjectID, ExPolygons> brimAreaMap;
         std::map<ObjectID, ExPolygons> supportBrimAreaMap;
         Flow flow = print.brim_flow();  // 这里会应用brim_flow_ratio调整
         
-        BOOST_LOG_TRIVIAL(warning) << "🎯 Belt printer brim flow: mm3_per_mm=" << flow.mm3_per_mm() 
-                               << " width=" << flow.width() << " spacing=" << flow.spacing();
-        
-        BOOST_LOG_TRIVIAL(warning) << "🔄 About to call outer_inner_brim_area for belt printer...";
-        
         // 计算brim区域（但不生成标准brim填充）
         ExPolygons islands_area_ex = outer_inner_brim_area(print,
             float(flow.scaled_spacing()), brimAreaMap, supportBrimAreaMap, objPrintVec, printExtruders);
-        
-        BOOST_LOG_TRIVIAL(warning) << "✅ outer_inner_brim_area completed for belt printer";
-            
-        BOOST_LOG_TRIVIAL(warning) << "🔍 Brim area calculation results:";
-        BOOST_LOG_TRIVIAL(warning) << "  - Islands area: " << islands_area_ex.size() << " polygons";
-        BOOST_LOG_TRIVIAL(warning) << "  - Normal brim areas: " << brimAreaMap.size() << " objects";
-        BOOST_LOG_TRIVIAL(warning) << "  - Support brim areas: " << supportBrimAreaMap.size() << " objects";
-        
-        // 详细输出每个对象的brim区域信息
-        for (const auto& pair : brimAreaMap) {
-            BOOST_LOG_TRIVIAL(warning) << "  - Object " << pair.first.id << " has " << pair.second.size() << " brim regions";
-        }
-        
+
         // 转换为Polygons格式
         for (const ExPolygon& expoly : islands_area_ex) {
             islands_area.push_back(expoly.contour);
@@ -1967,11 +1832,8 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
         }
         
         // 🆕 直接调用belt printer专用的垂直brim生成（会应用flow调整）
-        BOOST_LOG_TRIVIAL(warning) << "🎯 About to call generate_belt_printer_brim with " << brimAreaMap.size() << " normal + " << supportBrimAreaMap.size() << " support areas";
-        
         try {
             BeltPrinterHelper::generate_belt_printer_brim(brimAreaMap, supportBrimAreaMap, print);
-            BOOST_LOG_TRIVIAL(warning) << "✅ generate_belt_printer_brim completed successfully";
         } catch (const std::exception& e) {
             BOOST_LOG_TRIVIAL(warning) << "❌ generate_belt_printer_brim failed: " << e.what();
         }
@@ -1980,7 +1842,6 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
         brimMap.clear();
         supportBrimMap.clear();
         
-        BOOST_LOG_TRIVIAL(warning) << "🔧 Cleared standard brim maps - belt printer brim generation completed";
         return;  // 提前返回，跳过标准brim生成
     }
     

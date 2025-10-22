@@ -4343,8 +4343,6 @@ std::string GCode::generate_vertical_brim(
     // 🔧 皮带打印机模式下，设置当前对象ID，这样set_origin可以应用正确的Y偏移
     if (is_belt_printer) {
         m_current_object_id = print_object->get_id();
-        BOOST_LOG_TRIVIAL(debug) << "  🎯 Set current_object_id=" << m_current_object_id 
-                                << " for vertical brim";
     }
     
     // 🔧 设置原点 - 这会根据m_current_object_id应用正确的实例偏移
