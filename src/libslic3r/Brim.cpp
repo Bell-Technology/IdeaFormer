@@ -495,7 +495,6 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
             Polygons   holes_support;
             if (objectWithExtruder.second == extruderNo && brimToWrite.at(object->id()).obj) {
                 for (const ExPolygon& ex_poly : get_first_layer_slices_for_brim(object)) {
-                    // 外轮廓brim处理
                     if (brim_type == BrimType::btOuterOnly || brim_type == BrimType::btOuterAndInner || brim_type == BrimType::btAutoBrim) {
                          if (top_outer_brim)
                             no_brim_area_object.emplace_back(ex_poly);

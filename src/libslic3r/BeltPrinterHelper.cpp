@@ -249,12 +249,9 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
     slicing_params.mode = MeshSlicingParams::SlicingMode::Regular;
     slicing_params.closing_radius = 0.049f; // 默认的闭合半径
     
-    // 🔧 动态计算模型变换后的实际底部Z坐标
-    BoundingBoxf3 transformed_bbox = raw_mesh.bounding_box().transformed(object_trafo);
-    
-    float actual_bottom_z = static_cast<float>(transformed_bbox.min.z());
-    float slice_z_offset = 0.01f; // 在底部上方一点进行切片
-    float first_layer_z = actual_bottom_z + slice_z_offset;
+    // 获取第一层的Z高度
+    // 对于底层轮廓，我们使用一个很小的Z值来确保捕获底部
+    float first_layer_z = 0.01f; // 1mm的很小高度来捕获底层
     
     // 如果有层高信息，进行验证但不覆盖动态计算的结果
     if (!print_object->layers().empty()) {
@@ -273,32 +270,8 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
             // 直接使用基础轮廓，不应用实例偏移
             contours = base_contours;
             BOOST_LOG_TRIVIAL(debug) << "Using base contours without instance offset";
-            
-            // 输出详细轮廓信息用于调试（特别关注外轮廓vs孔洞）
-            for (size_t i = 0; i < contours.size(); ++i) {
-                const ExPolygon& expoly = contours[i];
-                double area_mm2 = expoly.area() / (scale_(1.0) * scale_(1.0));
-                bool is_positive_area = expoly.area() > 0;
-            }
-            
         } else {
-            // 🔧 后备策略：尝试多个Z高度来找到有效的底面轮廓
-            float z_step = 0.1f; // 0.1mm步长
-            bool found_contours = false;
-            
-            for (int i = 0; i < 20 && !found_contours; ++i) {  // 尝试20次，总共2mm范围
-                float fallback_z = actual_bottom_z + (i + 1) * z_step;
-                
-                std::vector<float> fallback_zs = { fallback_z };
-                std::vector<ExPolygons> fallback_layers = slice_mesh_ex(
-                    raw_mesh.its, fallback_zs, slicing_params);
-                
-                if (!fallback_layers.empty() && !fallback_layers[0].empty()) {
-                    contours = std::move(fallback_layers[0]);
-                    found_contours = true;
-                    break;
-                }
-            }
+            BOOST_LOG_TRIVIAL(warning) << "No contours found at first layer Z=" << first_layer_z;
         }
         
     } catch (const std::exception& e) {
@@ -411,10 +384,6 @@ static std::vector<BrimRegion3D> convert_expolygons_to_structured_3d(
             
             BrimRegion3D region(objectId, region_idx, false);
             
-            // 🔧 计算原始 2D bbox 中心（在转换前）
-            BoundingBox bbox = get_extents(expoly);
-            region.original_2d_bbox_center = bbox.center();
-            
             // 转换外轮廓
             for (const Point& pt : expoly.contour.points) {
                 region.contour_points.emplace_back(
@@ -448,10 +417,6 @@ static std::vector<BrimRegion3D> convert_expolygons_to_structured_3d(
             const ExPolygon& expoly = supportBrimAreas[region_idx];
             
             BrimRegion3D region(objectId, region_idx, true);
-            
-            // 🔧 计算原始 2D bbox 中心（在转换前）
-            BoundingBox bbox = get_extents(expoly);
-            region.original_2d_bbox_center = bbox.center();
             
             // 转换外轮廓
             for (const Point& pt : expoly.contour.points) {
@@ -530,7 +495,6 @@ static std::vector<BrimRegion3D> center_brim_regions_to_origin(
     
     for (const BrimRegion3D& region : brim_regions) {
         BrimRegion3D centered_region(region.object_id, region.region_index, region.is_support_brim);
-        centered_region.original_2d_bbox_center = region.original_2d_bbox_center;  // 🔧 复制原始 2D bbox 中心
         
         // 中心化外轮廓点
         centered_region.contour_points.reserve(region.contour_points.size());
@@ -578,7 +542,6 @@ static std::vector<BrimRegion3D> apply_transform_to_brim_regions_direct(
     
     for (const BrimRegion3D& region : brim_regions) {
         BrimRegion3D transformed_region(region.object_id, region.region_index, region.is_support_brim);
-        transformed_region.original_2d_bbox_center = region.original_2d_bbox_center;  // 🔧 复制原始 2D bbox 中心
         
         // 变换外轮廓点
         transformed_region.contour_points.reserve(region.contour_points.size());
@@ -884,7 +847,6 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
         // 应用偏移到该对象的所有Brim区域
         for (const BrimRegion3D* region : regions) {
             BrimRegion3D offset_region(region->object_id, region->region_index, region->is_support_brim);
-            offset_region.original_2d_bbox_center = region->original_2d_bbox_center;  // 🔧 复制原始 2D bbox 中心
             
             // 应用偏移到外轮廓点
             offset_region.contour_points.reserve(region->contour_points.size());
