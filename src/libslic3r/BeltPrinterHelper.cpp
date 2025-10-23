@@ -1227,23 +1227,6 @@ void BeltPrinterHelper::generate_belt_printer_brim(
             return;
         }
         
-        // 🔍 调试：显示原始 2D brim 的位置
-        for (const BrimRegion3D& region : original_brim_regions) {
-            if (!region.contour_points.empty()) {
-                double min_x = std::numeric_limits<double>::max();
-                double max_x = std::numeric_limits<double>::lowest();
-                double min_y = std::numeric_limits<double>::max();
-                double max_y = std::numeric_limits<double>::lowest();
-                
-                for (const Vec3d& pt : region.contour_points) {
-                    min_x = std::min(min_x, pt.x());
-                    max_x = std::max(max_x, pt.x());
-                    min_y = std::min(min_y, pt.y());
-                    max_y = std::max(max_y, pt.y());
-                }
-            }
-        }
-        
         BOOST_LOG_TRIVIAL(info) << "📊 Collected " << original_brim_regions.size() << " brim regions:";
         
         // 统计信息
@@ -1311,14 +1294,6 @@ void BeltPrinterHelper::generate_belt_printer_brim(
                 
                 if (min_y != std::numeric_limits<double>::max()) {
                     model_center_y = (min_y + max_y) * 0.5;
-                }
-            }
-            
-            // 🔍 调试：显示 Belt 变换后、对齐前的 brim 位置
-            if (!transformed_brim_regions.empty() && !transformed_brim_regions[0].contour_points.empty()) {
-                const Vec3d& first_pt = transformed_brim_regions[0].contour_points[0];
-                if (!transformed_brim_regions[0].hole_points.empty() && !transformed_brim_regions[0].hole_points[0].empty()) {
-                    const Vec3d& first_hole_pt = transformed_brim_regions[0].hole_points[0][0];
                 }
             }
             
