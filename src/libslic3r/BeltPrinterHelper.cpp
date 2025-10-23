@@ -875,14 +875,6 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
             
             offset_regions.push_back(std::move(offset_region));
         }
-        
-        // 验证：打印应用偏移后的第一个region的前几个点
-        if (!offset_regions.empty() && !offset_regions.back().contour_points.empty()) {
-            size_t num_to_show = std::min<size_t>(3, offset_regions.back().contour_points.size());
-            for (size_t i = 0; i < num_to_show; ++i) {
-                const Vec3d& pt = offset_regions.back().contour_points[i];
-            }
-        }
     }
     
     return offset_regions;
