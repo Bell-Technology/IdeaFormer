@@ -990,7 +990,6 @@ void GCodeViewer::load(const GCodeProcessorResult& gcode_result, const Print& pr
 {
     // avoid processing if called with the same gcode_result
     m_gantry_angle = print.config().gantry_angle.value;
-    // is_belt_printer = false;
     is_belt_printer = BeltPrinterHelper::needs_belt_transformation(m_gantry_angle);
     setMarkerParam(is_belt_printer, m_gantry_angle);
     m_sequential_view.marker.resetModel();

@@ -497,17 +497,14 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
                 for (const ExPolygon& ex_poly : get_first_layer_slices_for_brim(object)) {
                     // 外轮廓brim处理
                     if (brim_type == BrimType::btOuterOnly || brim_type == BrimType::btOuterAndInner || brim_type == BrimType::btAutoBrim) {
-                         if (top_outer_brim) {
+                         if (top_outer_brim)
                             no_brim_area_object.emplace_back(ex_poly);
-                        } else {
+                        else
                             append(brim_area_object, diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION), offset_ex(ex_poly.contour, brim_offset)));
-                        }
                     } 
                     
-                    // 内轮廓brim处理
-                    if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btOuterAndInner) {
+                    if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btOuterAndInner)
                         append(brim_area_object, diff_ex(offset_ex(ex_poly.holes, -brim_offset), offset_ex(ex_poly.holes, -brim_width - brim_offset)));
-                    }
                     
                     if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btNoBrim)
                         append(no_brim_area_object, diff_ex(offset(ex_poly.contour, no_brim_offset), ex_poly.holes));
@@ -950,7 +947,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             float              brim_offset = scale_(object->config().brim_object_gap.value);
             double             flowWidth = print.brim_flow().scaled_spacing() * SCALING_FACTOR;
             float              brim_width = scale_(floor(object->config().brim_width.value / flowWidth / 2) * flowWidth * 2);
-            
             const float        scaled_flow_width = print.brim_flow().scaled_spacing();
             const float        scaled_additional_brim_width = scale_(floor(5 / flowWidth / 2) * flowWidth * 2);
             const float        scaled_half_min_adh_length = scale_(1.1);
@@ -1011,7 +1007,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                         BOOST_LOG_TRIVIAL(info) << "🔥 Processing slice with area: " << ex_poly.area();
                         // BBS: additional brim width will be added if part's adhesion area is too small and brim is not generated
                         float brim_width_mod;
-                        
                         if (brim_width < scale_(5.) && has_brim_auto && groupHeight > 10.) {
                             brim_width_mod = ex_poly.area() / ex_poly.contour.length() < scaled_half_min_adh_length
                                 && brim_width < scaled_flow_width ? brim_width + scaled_additional_brim_width : brim_width;
@@ -1024,7 +1019,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                             BoundingBox bbox2 = ex_poly.contour.bounding_box();
                             brim_width_mod = std::min(brim_width_mod, float(std::max(bbox2.size()(0), bbox2.size()(1))));
                         }
-                        
                         brim_width_mod = floor(brim_width_mod / scaled_flow_width / 2) * scaled_flow_width * 2;
                     
                         if (is_belt_printer){
