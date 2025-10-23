@@ -4334,17 +4334,21 @@ std::string GCode::generate_vertical_brim(
     BOOST_LOG_TRIVIAL(debug) << "Generating vertical brim G-code for layer " << layer.id() 
                             << " with " << layer.vertical_brim_paths.entities.size() << " paths";
     
-    // 设置原点
-    set_origin(Vec2d::Zero());
-    
-    // 使用外部移动路径
-    m_avoid_crossing_perimeters.use_external_mp();
-    
-    // 🔧 使用已经设置好的flow参数，不要重新计算（会应用brim_flow_ratio调整）
+    // 🔧 获取PrintObject并设置当前对象ID（用于set_origin的偏移计算）
     const PrintObject* print_object = layer.object();
     if (!print_object) {
         return gcode;
     }
+    
+    // 🔧 皮带打印机模式下，设置当前对象ID，这样set_origin可以应用正确的Y偏移
+    m_current_object_id = print_object->get_id();
+    
+    // 🔧 设置原点 - 这会根据m_current_object_id应用正确的实例偏移
+    const Point& offset = print_object->instances()[0].shift;
+    set_origin(unscale(offset));
+    
+    // 使用外部移动路径
+    m_avoid_crossing_perimeters.use_external_mp();
     
     BOOST_LOG_TRIVIAL(debug) << "Generating vertical brim G-code using pre-configured flow parameters";
     
@@ -4368,6 +4372,10 @@ std::string GCode::generate_vertical_brim(
     
     // 恢复外部移动路径设置
     m_avoid_crossing_perimeters.use_external_mp(false);
+    
+    // 🔧 恢复原点到(0,0)，避免影响后续的打印
+    // 注意：后续的process_layer会为每个instance重新设置正确的origin
+    set_origin(Vec2d::Zero());
     
     return gcode;
 }

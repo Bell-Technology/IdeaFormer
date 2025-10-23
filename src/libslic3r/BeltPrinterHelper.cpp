@@ -216,8 +216,6 @@ SlicingParameters BeltPrinterHelper::get_belt_slicing_parameters(
 ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
     const PrintObject* print_object, double gantry_angle)
 {
-    BOOST_LOG_TRIVIAL(info) << "🏗️ Getting ORIGINAL bottom layer contours (without belt transformation) for brim calculation";
-    
     ExPolygons contours;
     
     if (!print_object || !print_object->model_object()) {
@@ -255,11 +253,9 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
     // 对于底层轮廓，我们使用一个很小的Z值来确保捕获底部
     float first_layer_z = 0.01f; // 1mm的很小高度来捕获底层
     
-    // 如果有层高信息，使用实际的第一层高度
+    // 如果有层高信息，进行验证但不覆盖动态计算的结果
     if (!print_object->layers().empty()) {
         const Layer* first_layer = print_object->layers().front();
-        first_layer_z = static_cast<float>(first_layer->slice_z);
-        BOOST_LOG_TRIVIAL(debug) << "Using actual first layer Z: " << first_layer_z;
     }
     
     try {
@@ -274,18 +270,6 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
             // 直接使用基础轮廓，不应用实例偏移
             contours = base_contours;
             BOOST_LOG_TRIVIAL(debug) << "Using base contours without instance offset";
-            
-            BOOST_LOG_TRIVIAL(info) << "Successfully extracted " << contours.size() 
-                                   << " bottom layer contours (including all instances)";
-            
-            // 输出轮廓信息用于调试
-            for (size_t i = 0; i < contours.size(); ++i) {
-                const ExPolygon& expoly = contours[i];
-                BOOST_LOG_TRIVIAL(debug) << "Contour " << i << ": outer points=" 
-                                        << expoly.contour.points.size()
-                                        << ", holes=" << expoly.holes.size();
-            }
-            
         } else {
             BOOST_LOG_TRIVIAL(warning) << "No contours found at first layer Z=" << first_layer_z;
         }
@@ -537,38 +521,15 @@ static std::vector<BrimRegion3D> center_brim_regions_to_origin(
     return centered_regions;
 }
 
-// 辅助函数：将中心化后的结构化brim区域恢复到原始位置
+// 辅助函数：将中心化后的结构化brim区域恢复到原始位置（不恢复，保持在原点）
 static std::vector<BrimRegion3D> restore_brim_regions_from_origin(
     const std::vector<BrimRegion3D>& centered_regions, 
     const Vec3d& original_centroid) {
     
-    std::vector<BrimRegion3D> restored_regions;
-    restored_regions.reserve(centered_regions.size());
+    // 🔧 修改：不恢复到原始位置，保持在居中状态（与模型坐标系一致）
     
-    for (const BrimRegion3D& region : centered_regions) {
-        BrimRegion3D restored_region(region.object_id, region.region_index, region.is_support_brim);
-        
-        // 恢复外轮廓点
-        restored_region.contour_points.reserve(region.contour_points.size());
-        for (const Vec3d& pt : region.contour_points) {
-            restored_region.contour_points.push_back(pt + original_centroid);
-        }
-        
-        // 恢复孔洞点
-        restored_region.hole_points.reserve(region.hole_points.size());
-        for (const std::vector<Vec3d>& hole : region.hole_points) {
-            std::vector<Vec3d> restored_hole;
-            restored_hole.reserve(hole.size());
-            for (const Vec3d& pt : hole) {
-                restored_hole.push_back(pt + original_centroid);
-            }
-            restored_region.hole_points.push_back(std::move(restored_hole));
-        }
-        
-        restored_regions.push_back(std::move(restored_region));
-    }
-    
-    return restored_regions;
+    // 直接返回居中的区域，不做任何位移
+    return centered_regions;
 }
 
 // 🔧 新增：应用变换矩阵到结构化brim区域（不带中心化）
@@ -605,7 +566,7 @@ static std::vector<BrimRegion3D> apply_transform_to_brim_regions_direct(
     return transformed_regions;
 }
 
-// 🔧 改进：应用变换矩阵到结构化brim区域（带中心化处理）
+// 🔧 改进：应用变换矩阵到结构化brim区域（带中心化处理，保持在居中坐标系）
 static std::vector<BrimRegion3D> apply_transform_to_brim_regions(
     const std::vector<BrimRegion3D>& brim_regions, 
     const Transform3d& transform) {
@@ -618,24 +579,151 @@ static std::vector<BrimRegion3D> apply_transform_to_brim_regions(
     Vec3d original_centroid;
     std::vector<BrimRegion3D> centered_regions = center_brim_regions_to_origin(brim_regions, original_centroid);
     
-    BOOST_LOG_TRIVIAL(info) << "🎯 Centering brim regions to origin. Original centroid: (" 
-                           << original_centroid.x() << ", " << original_centroid.y() << ", " << original_centroid.z() << ")";
-    
     // 第二步：对中心化后的区域应用变换
     std::vector<BrimRegion3D> transformed_centered_regions = apply_transform_to_brim_regions_direct(centered_regions, transform);
     
-    // 第三步：将变换后的区域恢复到原始中心位置
-    // 注意：这里我们使用原始中心点，因为belt printer变换可能会改变几何关系
-    // 但我们希望保持brim在打印床上的相对位置
+    // 🔧 第三步（修改）：不恢复到原始位置，保持在居中坐标系
+    // 这样 Brim 和模型都在相同的居中坐标系中，可以直接对齐
     std::vector<BrimRegion3D> final_regions = restore_brim_regions_from_origin(transformed_centered_regions, original_centroid);
-    
-    BOOST_LOG_TRIVIAL(info) << "✅ Applied belt printer transformation with centering to " << brim_regions.size() << " brim regions";
     
     return final_regions;
 }
 
 
-// 🔧 基于模型精确对齐的brim偏移函数
+// 🆕 结构体：保存每个对象的底面接触信息
+struct ObjectContactInfo {
+    ObjectID object_id;
+    Vec3d bottom_contact_point;    // 变换后的底面接触点
+    Vec3d platform_center;         // 平台坐标系下的中心位置
+    bool valid;
+    
+    ObjectContactInfo() : object_id(0), bottom_contact_point(Vec3d::Zero()), 
+                         platform_center(Vec3d::Zero()), valid(false) {}
+};
+
+// 🆕 辅助函数：为单个对象计算底面接触信息
+static ObjectContactInfo calculate_object_contact_info(
+    const PrintObject* print_object, 
+    double gantry_angle) {
+    
+    ObjectContactInfo info;
+    info.object_id = print_object->id();
+    
+    if (!print_object || !print_object->model_object()) {
+        return info;
+    }
+    
+    const ModelObject* model_obj = print_object->model_object();
+    if (model_obj->volumes.empty()) {
+        return info;
+    }
+    
+    // 获取模型的完整变换矩阵（包括Z轴旋转）
+    const ModelVolume* first_volume = model_obj->volumes.front();
+    
+    // 🔧 关键：获取模型实例在打印床上的位置偏移
+    Vec3d instance_offset = Vec3d::Zero();
+    if (!model_obj->instances.empty()) {
+        const Geometry::Transformation& trsf = model_obj->instances[0]->get_transformation();
+        instance_offset = trsf.get_offset();
+    }
+    
+    // 获取模型的旋转/缩放变换（不包括位移）
+    Transform3d model_transform = Transform3d::Identity();
+    if (!model_obj->instances.empty()) {
+        const Geometry::Transformation& trsf = model_obj->instances[0]->get_transformation();
+        model_transform = trsf.get_matrix_no_offset();
+    }
+    
+    // 使用模型的完整变换矩阵进行皮带打印机变换
+    Transform3d belt_trafo = BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
+        gantry_angle, first_volume, model_transform);
+    
+    // 获取变换后的包围盒
+    auto transformed_bbox = first_volume->mesh().transformed_bounding_box(belt_trafo);
+    double bottom_plane_y = transformed_bbox.min.y();
+    
+    // 🔧 从变换后的mesh顶点中找底面（Y=bottom_plane_y）上的所有顶点
+    // 然后计算这些顶点的 bbox 中心（用于与 Brim 对齐）
+    double tolerance = 0.001;  // 1mm容差
+    double min_z_on_bottom_plane = std::numeric_limits<double>::max();
+    bool found_bottom_vertex = false;
+    
+    // 收集底面上所有顶点（用于计算 bbox）
+    std::vector<Vec3d> bottom_plane_vertices;
+    
+    try {
+        const indexed_triangle_set& its = first_volume->mesh().its;
+        
+        // 收集底面（Y=min_y）上的所有顶点，包括凹陷区域
+        for (const Vec3f& vertex : its.vertices) {
+            Vec3d transformed_vertex = belt_trafo * vertex.cast<double>();
+            
+            // 只限制Y坐标，不限制Z（包括内部凹陷）
+            if (std::abs(transformed_vertex.y() - bottom_plane_y) <= tolerance) {
+                bottom_plane_vertices.push_back(transformed_vertex);
+                
+                // 同时记录最小Z（用于接触点）
+                if (transformed_vertex.z() < min_z_on_bottom_plane) {
+                    min_z_on_bottom_plane = transformed_vertex.z();
+                    found_bottom_vertex = true;
+                }
+            }
+        }
+        
+        // 🔧 计算底面的边界框中心（XY平面）
+        // 使用底面顶点的bbox中心，而不是顶点平均值
+        double bottom_face_center_x = transformed_bbox.center().x();  // 默认值
+        double bottom_face_center_y = bottom_plane_y;  // 默认值
+        
+        if (!bottom_plane_vertices.empty()) {
+            double min_x = std::numeric_limits<double>::max();
+            double max_x = std::numeric_limits<double>::lowest();
+            double min_y = std::numeric_limits<double>::max();
+            double max_y = std::numeric_limits<double>::lowest();
+            
+            for (const Vec3d& v : bottom_plane_vertices) {
+                min_x = std::min(min_x, v.x());
+                max_x = std::max(max_x, v.x());
+                min_y = std::min(min_y, v.y());
+                max_y = std::max(max_y, v.y());
+            }
+            
+            bottom_face_center_x = (min_x + max_x) * 0.5;  // bbox中心
+            bottom_face_center_y = (min_y + max_y) * 0.5;  // bbox中心
+        }
+        
+        // 底面接触点（用于 Z 对齐）
+        if (found_bottom_vertex) {
+            info.bottom_contact_point = Vec3d(
+                bottom_face_center_x,   // 2D投影中心 X
+                bottom_face_center_y,   // 2D投影中心 Y
+                min_z_on_bottom_plane   // 底面最低 Z
+            );
+        } else {
+            info.bottom_contact_point = Vec3d(
+                transformed_bbox.center().x(),  // 退化到整体 bbox 中心
+                bottom_plane_y,
+                transformed_bbox.min.z()
+            );
+        }
+        
+        // 🔧 platform_center 使用底面的2D投影中心（XY平面，忽略Z）
+        info.platform_center = Vec3d(
+            bottom_face_center_x,       // 2D投影中心 X
+            bottom_face_center_y,       // 2D投影中心 Y
+            info.bottom_contact_point.z()  // 底面最低 Z
+        );
+        
+        info.valid = true;
+    } catch (const std::exception& e) {
+        info.valid = false;
+    }
+    
+    return info;
+}
+
+// 🔧 改进版：基于模型精确对齐的brim偏移函数（支持多模型独立对齐）
 static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
     const std::vector<BrimRegion3D>& brim_regions,
     const Print& print,
@@ -645,253 +733,148 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
         return brim_regions;
     }
     
-    // 🎯 第一步：获取变换后的模型底面接触点
-    Vec3d model_bottom_contact_point = Vec3d::Zero();
-    bool found_model_contact = false;
+    // 🆕 第一步：为每个对象计算底面接触信息
+    std::map<size_t, ObjectContactInfo> object_contact_map;  // key: object_id.id
     
     for (const PrintObject* print_object : print.objects()) {
         if (!print_object || !print_object->model_object()) {
             continue;
         }
         
-        const ModelObject* model_obj = print_object->model_object();
-        if (model_obj->volumes.empty()) {
-            continue;
-        }
-        
-        // 🎯 使用现有的变换函数获取变换后的包围盒
-        const ModelVolume* first_volume = model_obj->volumes.front();
-        Transform3d belt_trafo = BeltPrinterHelper::trafo_centered_for_angled_printer_by_volume(
-            gantry_angle, first_volume, Transform3d::Identity());
-        
-        // 🎯 获取变换后的包围盒，使用Y中心而不是Y最小值
-        auto transformed_bbox = first_volume->mesh().transformed_bounding_box(belt_trafo);
-        double bottom_plane_y = transformed_bbox.min.y();  // 底面的Y坐标（用于顶点分析）
-        double model_center_y = (transformed_bbox.min.y() + transformed_bbox.max.y()) * 0.5;  // 模型Y中心
-        
-        // 🎯 直接从变换后的mesh顶点中找Y=bottom_plane_y平面上Z最小的点
-        // 同时记录底面平面上所有点的X坐标，用于计算X中心
-        double tolerance = 0.001;  // 1mm容差
-        double min_z_on_bottom_plane = std::numeric_limits<double>::max();
-        double contact_x = transformed_bbox.center().x();  // 默认X坐标
-        bool found_bottom_vertex = false;
-        std::vector<double> bottom_plane_x_coords;  // 记录底面平面上所有X坐标
-        
-        try {
-            // 获取变换后的顶点
-            const indexed_triangle_set& its = first_volume->mesh().its;
-            
-            // 遍历所有顶点，寻找Y坐标接近bottom_plane_y的点
-            for (const Vec3f& vertex : its.vertices) {
-                // 应用变换矩阵
-                Vec3d transformed_vertex = belt_trafo * vertex.cast<double>();
-                
-                // 检查是否在底面平面上（Y坐标接近bottom_plane_y）
-                if (std::abs(transformed_vertex.y() - bottom_plane_y) <= tolerance) {
-                    // 记录底面平面上所有点的X坐标
-                    bottom_plane_x_coords.push_back(transformed_vertex.x());
-                    
-                    // 在底面平面上，检查是否是Z最小的点
-                    if (transformed_vertex.z() < min_z_on_bottom_plane) {
-                        min_z_on_bottom_plane = transformed_vertex.z();
-                        contact_x = transformed_vertex.x();
-                        found_bottom_vertex = true;
-                    }
-                }
-            }
-            
-            // 🎯 计算底面平面上所有X坐标的中心点
-            double bottom_plane_x_center = transformed_bbox.center().x();  // 默认值
-            if (!bottom_plane_x_coords.empty()) {
-                double x_sum = 0.0;
-                for (double x : bottom_plane_x_coords) {
-                    x_sum += x;
-                }
-                bottom_plane_x_center = x_sum / bottom_plane_x_coords.size();
-                BOOST_LOG_TRIVIAL(info) << "🎯 Bottom plane X center: " << bottom_plane_x_center;
-            }
-            
-            if (found_bottom_vertex) {
-                // 🎯 从实际顶点找到的真正底面接触点（使用底面X中心和Y中心）
-                model_bottom_contact_point = Vec3d(
-                    bottom_plane_x_center,    // X坐标（底面平面X中心）
-                    model_center_y,           // Y坐标（模型Y中心）
-                    min_z_on_bottom_plane     // Z坐标（底面上的最小Z）
-                );
-            } else {
-                // 没找到底面顶点，回退到包围盒方法（使用Y中心）
-                model_bottom_contact_point = Vec3d(
-                    bottom_plane_x_center,    // X坐标（底面平面X中心）
-                    model_center_y,           // Y坐标（模型Y中心）
-                    transformed_bbox.min.z()
-                );
-            }
-            
-        } catch (const std::exception& e) {
-            BOOST_LOG_TRIVIAL(error) << "Error during mesh vertex analysis: " << e.what();
-            // 回退到包围盒方法（使用Y中心和底面X中心）
-            double bottom_plane_x_center = transformed_bbox.center().x();  // 异常情况下的默认值
-            model_bottom_contact_point = Vec3d(
-                bottom_plane_x_center,    // X坐标（包围盒X中心）
-                model_center_y,           // Y坐标（模型Y中心）
-                transformed_bbox.min.z()
-            );
-        }
-        
-        BOOST_LOG_TRIVIAL(info) << "🎯 Model bottom contact: (" << model_bottom_contact_point.x() 
-                               << ", " << model_bottom_contact_point.y() << ", " << model_bottom_contact_point.z() << ")";
-        
-        found_model_contact = true;
-        break;  // 只需要第一个对象来确定对齐目标
-    }
-    
-    if (!found_model_contact) {
-        BOOST_LOG_TRIVIAL(warning) << "⚠️ Could not find model contact point, using legacy method";
-        // 如果找不到模型接触点，回退到原来的逻辑
-        model_bottom_contact_point = Vec3d(0, 0, 0);
-    }
-    
-    // 🔧 第二步：找到内轮廓（孔洞）点的最小Z值
-    double min_z = std::numeric_limits<double>::max();
-    
-    for (const BrimRegion3D& region : brim_regions) {
-        // 检查孔洞点（hole_points），这些是真正的内轮廓，更接近物体
-        for (const std::vector<Vec3d>& hole : region.hole_points) {
-            for (const Vec3d& pt : hole) {
-                min_z = std::min(min_z, pt.z());
-            }
+        ObjectContactInfo info = calculate_object_contact_info(print_object, gantry_angle);
+        if (info.valid) {
+            object_contact_map[info.object_id.id] = info;
         }
     }
     
-    // 确保找到了有效的最小Z值
-    if (min_z == std::numeric_limits<double>::max()) {
-        BOOST_LOG_TRIVIAL(warning) << "⚠️ No hole points (inner contours) found in brim regions, skipping Z-offset";
+    if (object_contact_map.empty()) {
         return brim_regions;
     }
     
-    // 如果最小Z值已经接近0，不需要偏移
-    if (std::abs(min_z) < 0.001) {
-        BOOST_LOG_TRIVIAL(info) << "🎯 Brim already starts near Z=0 (min_z=" << min_z << "), no offset needed";
-        return brim_regions;
-    }
-    
-    // 第三步：计算Z轴偏移量（对齐到模型底面接触点）
-    double z_offset = model_bottom_contact_point.z() - min_z;  // 将内轮廓的最小Z值对齐到模型底面接触点Z
-    
-    // 🆕 第三步：计算Y轴偏移量，将brim整体移动到模型中心Y位置
-    // 计算brim当前的Y轴中心
-    double brim_min_y = std::numeric_limits<double>::max();
-    double brim_max_y = std::numeric_limits<double>::lowest();
-    
+    // 🆕 第二步：按对象ID分组Brim区域
+    std::map<size_t, std::vector<const BrimRegion3D*>> brim_by_object;
     for (const BrimRegion3D& region : brim_regions) {
-        // 检查外轮廓点
-        for (const Vec3d& pt : region.contour_points) {
-            brim_min_y = std::min(brim_min_y, pt.y());
-            brim_max_y = std::max(brim_max_y, pt.y());
-        }
-        // 检查孔洞点
-        for (const std::vector<Vec3d>& hole : region.hole_points) {
-            for (const Vec3d& pt : hole) {
-                brim_min_y = std::min(brim_min_y, pt.y());
-                brim_max_y = std::max(brim_max_y, pt.y());
-            }
-        }
+        brim_by_object[region.object_id.id].push_back(&region);
     }
     
-    // 🎯 获取模型在平台上的真实X、Y中心位置（未变换前的原始坐标）
-    double platform_model_x_center = model_bottom_contact_point.x();  // 默认值
-    double platform_model_y_center = 0.0;
-    bool found_platform_position = false;
-
-    for (const PrintObject* print_object : print.objects()) {
-        if (!print_object || !print_object->model_object()) {
-            continue;
-        }
-
-        const ModelObject* model_obj = print_object->model_object();
-        if (!model_obj->instances.empty()) {
-            // 获取第一个实例在平台上的X、Y坐标
-            const ModelInstance* instance = model_obj->instances.front();
-            Vec3d instance_offset = instance->get_offset();
-            
-            // 🎯 X轴对齐：底面平面X中心 + 平台偏移X值
-            platform_model_x_center = model_bottom_contact_point.x() + instance_offset.x();
-            platform_model_y_center = instance_offset.y();
-            found_platform_position = true;
-            
-            BOOST_LOG_TRIVIAL(info) << "🎯 Platform target: X=" << platform_model_x_center 
-                                   << ", Y=" << platform_model_y_center;
-            break;
-        }
-    }
-
-    if (!found_platform_position) {
-        BOOST_LOG_TRIVIAL(warning) << "⚠️ Using transformed centers (no platform position found)";
-        platform_model_x_center = model_bottom_contact_point.x();
-        platform_model_y_center = model_bottom_contact_point.y();
-    }
-    
-    // 🎯 计算brim的当前中心点（X、Y）
-    double brim_min_x = std::numeric_limits<double>::max();
-    double brim_max_x = std::numeric_limits<double>::lowest();
-    
-    // 重新遍历计算X范围（之前只计算了Y范围）
-    for (const BrimRegion3D& region : brim_regions) {
-        for (const Vec3d& pt : region.contour_points) {
-            brim_min_x = std::min(brim_min_x, pt.x());
-            brim_max_x = std::max(brim_max_x, pt.x());
-        }
-        for (const std::vector<Vec3d>& hole : region.hole_points) {
-            for (const Vec3d& pt : hole) {
-                brim_min_x = std::min(brim_min_x, pt.x());
-                brim_max_x = std::max(brim_max_x, pt.x());
-            }
-        }
-    }
-    
-    double brim_center_x = (brim_min_x + brim_max_x) * 0.5;  // brim当前的X中心
-    double brim_center_y = (brim_min_y + brim_max_y) * 0.5;  // brim当前的Y中心
-    
-    // 🎯 计算X、Y、Z三个方向的偏移量
-    double x_offset = platform_model_x_center - brim_center_x;  // 对齐到平台模型X中心（底面X中心+平台偏移）
-    double y_offset = platform_model_y_center - brim_center_y;  // 对齐到平台模型Y中心
-    
-    BOOST_LOG_TRIVIAL(info) << "🎯 Applying brim offsets: X=" << x_offset 
-                           << ", Y=" << y_offset << ", Z=" << z_offset;
-    
-    // 第五步：应用X、Y、Z三轴偏移到所有区域
+    // 🆕 第三步：为每个对象独立计算并应用偏移
     std::vector<BrimRegion3D> offset_regions;
     offset_regions.reserve(brim_regions.size());
     
-    for (const BrimRegion3D& region : brim_regions) {
-        BrimRegion3D offset_region(region.object_id, region.region_index, region.is_support_brim);
-        
-        // 🔧 同时应用X、Y、Z三轴偏移到外轮廓点
-        offset_region.contour_points.reserve(region.contour_points.size());
-        for (const Vec3d& pt : region.contour_points) {
-            offset_region.contour_points.push_back(Vec3d(
-                pt.x() + x_offset,  // 应用X轴偏移
-                pt.y() + y_offset,  // 应用Y轴偏移
-                pt.z() + z_offset   // 应用Z轴偏移
-            ));
+    for (const auto& [obj_id, regions] : brim_by_object) {
+        // 查找该对象的接触信息
+        auto it = object_contact_map.find(obj_id);
+        if (it == object_contact_map.end()) {
+            // 没有接触信息，直接复制原始区域
+            for (const BrimRegion3D* region : regions) {
+                offset_regions.push_back(*region);
+            }
+            continue;
         }
         
-        // 🔧 同时应用X、Y、Z三轴偏移到孔洞点
-        offset_region.hole_points.reserve(region.hole_points.size());
-        for (const std::vector<Vec3d>& hole : region.hole_points) {
-            std::vector<Vec3d> offset_hole;
-            offset_hole.reserve(hole.size());
-            for (const Vec3d& pt : hole) {
-                offset_hole.push_back(Vec3d(
-                    pt.x() + x_offset,  // 应用X轴偏移
-                    pt.y() + y_offset,  // 应用Y轴偏移
-                    pt.z() + z_offset   // 应用Z轴偏移
+        const ObjectContactInfo& contact_info = it->second;
+        
+        // 计算该对象所有Brim区域的孔洞最小Z值
+        double min_z = std::numeric_limits<double>::max();
+        for (const BrimRegion3D* region : regions) {
+            for (const std::vector<Vec3d>& hole : region->hole_points) {
+                for (const Vec3d& pt : hole) {
+                    min_z = std::min(min_z, pt.z());
+                }
+            }
+        }
+        
+        // 如果没有孔洞，使用外轮廓的最小Z值
+        if (min_z == std::numeric_limits<double>::max()) {
+            for (const BrimRegion3D* region : regions) {
+                for (const Vec3d& pt : region->contour_points) {
+                    min_z = std::min(min_z, pt.z());
+                }
+            }
+        }
+        
+        // 🔧 改进：使用 Brim 孔洞的边界框中心（XY平面）
+        // 与模型底面的bbox中心计算方式一致
+        double brim_hole_min_x = std::numeric_limits<double>::max();
+        double brim_hole_max_x = std::numeric_limits<double>::lowest();
+        double brim_hole_min_y = std::numeric_limits<double>::max();
+        double brim_hole_max_y = std::numeric_limits<double>::lowest();
+        bool has_holes = false;
+        
+        for (const BrimRegion3D* region : regions) {
+            for (const std::vector<Vec3d>& hole : region->hole_points) {
+                for (const Vec3d& pt : hole) {
+                    brim_hole_min_x = std::min(brim_hole_min_x, pt.x());
+                    brim_hole_max_x = std::max(brim_hole_max_x, pt.x());
+                    brim_hole_min_y = std::min(brim_hole_min_y, pt.y());
+                    brim_hole_max_y = std::max(brim_hole_max_y, pt.y());
+                    has_holes = true;
+                }
+            }
+        }
+        
+        // 计算bbox中心
+        double brim_bbox_center_x, brim_bbox_center_y;
+        if (has_holes) {
+            brim_bbox_center_x = (brim_hole_min_x + brim_hole_max_x) * 0.5;
+            brim_bbox_center_y = (brim_hole_min_y + brim_hole_max_y) * 0.5;
+        } else {
+            // 没有孔洞，使用外轮廓的bbox中心
+            double brim_contour_min_x = std::numeric_limits<double>::max();
+            double brim_contour_max_x = std::numeric_limits<double>::lowest();
+            double brim_contour_min_y = std::numeric_limits<double>::max();
+            double brim_contour_max_y = std::numeric_limits<double>::lowest();
+            
+            for (const BrimRegion3D* region : regions) {
+                for (const Vec3d& pt : region->contour_points) {
+                    brim_contour_min_x = std::min(brim_contour_min_x, pt.x());
+                    brim_contour_max_x = std::max(brim_contour_max_x, pt.x());
+                    brim_contour_min_y = std::min(brim_contour_min_y, pt.y());
+                    brim_contour_max_y = std::max(brim_contour_max_y, pt.y());
+                }
+            }
+            
+            brim_bbox_center_x = (brim_contour_min_x + brim_contour_max_x) * 0.5;
+            brim_bbox_center_y = (brim_contour_min_y + brim_contour_max_y) * 0.5;
+        }
+        
+        // 🔧 核心对齐逻辑：底面边界框中心对齐
+        // 两者都使用底面顶点的bbox中心，正确处理凹陷底面
+        double x_offset = contact_info.platform_center.x() - brim_bbox_center_x;
+        double y_offset = contact_info.platform_center.y() - brim_bbox_center_y;
+        double z_offset = contact_info.bottom_contact_point.z() - min_z;
+        
+        // 应用偏移到该对象的所有Brim区域
+        for (const BrimRegion3D* region : regions) {
+            BrimRegion3D offset_region(region->object_id, region->region_index, region->is_support_brim);
+            
+            // 应用偏移到外轮廓点
+            offset_region.contour_points.reserve(region->contour_points.size());
+            for (const Vec3d& pt : region->contour_points) {
+                offset_region.contour_points.push_back(Vec3d(
+                    pt.x() + x_offset,
+                    pt.y() + y_offset,
+                    pt.z() + z_offset
                 ));
             }
-            offset_region.hole_points.push_back(std::move(offset_hole));
+            
+            // 应用偏移到孔洞点
+            offset_region.hole_points.reserve(region->hole_points.size());
+            for (const std::vector<Vec3d>& hole : region->hole_points) {
+                std::vector<Vec3d> offset_hole;
+                offset_hole.reserve(hole.size());
+                for (const Vec3d& pt : hole) {
+                    offset_hole.push_back(Vec3d(
+                        pt.x() + x_offset,
+                        pt.y() + y_offset,
+                        pt.z() + z_offset
+                    ));
+                }
+                offset_region.hole_points.push_back(std::move(offset_hole));
+            }
+            
+            offset_regions.push_back(std::move(offset_region));
         }
-        
-        offset_regions.push_back(std::move(offset_region));
     }
     
     return offset_regions;
@@ -1001,14 +984,7 @@ static double get_y_from_xz_brim(const BrimRegion3D& region, double layer_z) {
         y_sum += pt.y();
         point_count++;
     }
-    
-    for (const std::vector<Vec3d>& hole : region.hole_points) {
-        for (const Vec3d& pt : hole) {
-            y_sum += pt.y();
-            point_count++;
-        }
-    }
-    
+
     return point_count > 0 ? y_sum / point_count : 0.0;
 }
 
@@ -1137,11 +1113,8 @@ void BeltPrinterHelper::generate_vertical_brim_for_layers(
     PrintObject* print_object) {
     
     if (transformed_brim_regions.empty() || !print_object) {
-        BOOST_LOG_TRIVIAL(warning) << "No transformed brim regions or invalid print object";
         return;
     }
-    
-    BOOST_LOG_TRIVIAL(info) << "🎯 Generating vertical brim for " << print_object->layers().size() << " layers";
     
     // 🔧 修复：先清空所有层的垂直brim路径，避免叠加
     BOOST_LOG_TRIVIAL(info) << "🧹 Clearing existing vertical brim paths to prevent accumulation";
@@ -1237,15 +1210,12 @@ void BeltPrinterHelper::generate_belt_printer_brim(
     const std::map<ObjectID, ExPolygons>& supportBrimAreaMap,
     const Print& print)
 {
-    BOOST_LOG_TRIVIAL(info) << "🎯 Starting belt printer brim generation and processing";
-    
     try {
         // 🔧 第一步：使用结构化方法收集所有brim区域数据
         std::vector<BrimRegion3D> original_brim_regions = convert_expolygons_to_structured_3d(
             brimAreaMap, supportBrimAreaMap, 0.0);
         
         if (original_brim_regions.empty()) {
-            BOOST_LOG_TRIVIAL(warning) << "No brim data found to process";
             return;
         }
         
@@ -1291,13 +1261,11 @@ void BeltPrinterHelper::generate_belt_printer_brim(
         }
         
         if (needs_belt_transformation(gantry_angle)) {
-            BOOST_LOG_TRIVIAL(info) << "🔄 Applying belt printer transformation (gantry_angle: " << gantry_angle << "°)";
             
             // 创建belt printer变换矩阵
             Transform3d belt_transform = create_belt_transform_matrix(gantry_angle);
             
-            // 🔧 应用变换到结构化brim区域（保持完整的区域结构）
-            BOOST_LOG_TRIVIAL(info) << "🎯 Applying transformation to structured brim regions";
+            // 🔧 应用变换到结构化brim区域（使用中心化，与模型变换保持一致）
             std::vector<BrimRegion3D> transformed_brim_regions = apply_transform_to_brim_regions(
                 original_brim_regions, belt_transform);
             
@@ -1321,8 +1289,7 @@ void BeltPrinterHelper::generate_belt_printer_brim(
                 }
             }
             
-            // 🔧 应用基于模型的精确对齐
-            BOOST_LOG_TRIVIAL(info) << "🎯 Applying model-aligned brim offset";
+            // 🔧 应用对齐（使用统一的居中坐标系）
             transformed_brim_regions = apply_model_aligned_brim_offset(transformed_brim_regions, print, gantry_angle);
             
             // 🔧 验证：变换后仍然可以识别每个brim区域
@@ -1338,20 +1305,28 @@ void BeltPrinterHelper::generate_belt_printer_brim(
 
 
             
-            // 🆕 为每个PrintObject生成垂直brim
-            BOOST_LOG_TRIVIAL(info) << "🎯 Starting vertical brim generation for all print objects";
+            // 🆕 为每个PrintObject生成垂直brim（修复：只传入属于该对象的brim区域）
             for (const PrintObject* print_object : print.objects()) {
                 if (print_object && !print_object->layers().empty()) {
-                    BOOST_LOG_TRIVIAL(info) << "🎯 Generating vertical brim for PrintObject: " << print_object->model_object()->name;
+                    // 🔧 修复：筛选出属于当前对象的brim区域
+                    std::vector<BrimRegion3D> object_brim_regions;
+                    ObjectID current_object_id = print_object->id();
                     
-                    // 调用垂直brim生成函数
+                    for (const BrimRegion3D& region : transformed_brim_regions) {
+                        if (region.object_id.id == current_object_id.id) {
+                            object_brim_regions.push_back(region);
+                        }
+                    }
+                    
+                    // 调用垂直brim生成函数（只传入该对象的brim）
                     generate_vertical_brim_for_layers(
-                        transformed_brim_regions, 
-                        const_cast<PrintObject*>(print_object)  // 需要非const指针来修改层
+                        object_brim_regions,  // ✅ 只传入当前对象的brim区域
+                        const_cast<PrintObject*>(print_object)
                     );
+                } else {
+                    BOOST_LOG_TRIVIAL(warning) << "⚠️ Skipping PrintObject (null or no layers)";
                 }
             }
-            
         } else {
             BOOST_LOG_TRIVIAL(info) << "ℹ️ No belt printer transformation needed (gantry_angle: " << gantry_angle << "°)";
         }

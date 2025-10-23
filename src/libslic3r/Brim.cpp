@@ -500,9 +500,11 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
                             no_brim_area_object.emplace_back(ex_poly);
                         else
                             append(brim_area_object, diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION), offset_ex(ex_poly.contour, brim_offset)));
-                    }
+                    } 
+                    
                     if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btOuterAndInner)
                         append(brim_area_object, diff_ex(offset_ex(ex_poly.holes, -brim_offset), offset_ex(ex_poly.holes, -brim_width - brim_offset)));
+                    
                     if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btNoBrim)
                         append(no_brim_area_object, diff_ex(offset(ex_poly.contour, no_brim_offset), ex_poly.holes));
                     if (brim_type == BrimType::btOuterOnly || brim_type == BrimType::btNoBrim)
@@ -916,6 +918,9 @@ static ExPolygons outer_inner_brim_area(const Print& print,
 {
     unsigned int support_material_extruder = printExtruders.front() + 1;
     Flow flow = print.brim_flow();
+    
+    // 检查是否为皮带打印机
+    bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(print.config().gantry_angle.value);
 
     ExPolygons brim_area;
     ExPolygons no_brim_area;
@@ -1014,7 +1019,17 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                             brim_width_mod = std::min(brim_width_mod, float(std::max(bbox2.size()(0), bbox2.size()(1))));
                         }
                         brim_width_mod = floor(brim_width_mod / scaled_flow_width / 2) * scaled_flow_width * 2;
-
+                    
+                        if (is_belt_printer){
+                            // 🔧 修复：确保主要外轮廓不被跳过
+                            if (brim_width_mod < scale_(0.1) && ex_poly.holes.empty()) {
+                                // 如果是外轮廓（无holes）且brim_width_mod太小，使用原始配置值
+                                brim_width_mod = scale_(object->config().brim_width.value);
+                            } else if (brim_width_mod < scale_(0.1)) {
+                                // 如果brim_width_mod太小但有holes，也尝试修复
+                                brim_width_mod = scale_(object->config().brim_width.value);
+                            }
+                        }
                         Polygons ex_poly_holes_reversed = ex_poly.holes;
                         polygons_reverse(ex_poly_holes_reversed);
 
@@ -1028,16 +1043,11 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                             } else if (use_auto_brim_ears) {
                                 coord_t size_ear = (brim_width_mod - brim_offset - flow.scaled_spacing());
                                 outerExpoly = make_brim_ears_auto(innerExpoly, size_ear, ear_detection_length, brim_ears_max_angle, true);
-                            }else {
+                            } else {
                                 outerExpoly = offset_ex(innerExpoly, brim_width_mod, jtRound, SCALED_RESOLUTION);
                             }
-                            BOOST_LOG_TRIVIAL(info) << "🔥 Generated outer brim areas: " << outerExpoly.size();
                             ExPolygons brimDiff = diff_ex(outerExpoly, innerExpoly);
-                            BOOST_LOG_TRIVIAL(info) << "🔥 Brim diff areas: " << brimDiff.size();
-                            
-                            // 🔍 保存brim区域生成的中间结果
-
-                            
+                        
                             append(brim_area_object, brimDiff);
                         }
                         if (has_inner_brim) {
@@ -1777,21 +1787,15 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
     bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(gantry_angle);
     
     if (is_belt_printer) {
-        BOOST_LOG_TRIVIAL(info) << "🎯 Belt printer detected (gantry_angle=" << gantry_angle 
-                               << "°), delegating to vertical brim generation";
-        
         // 🔧 对于belt printer，只计算brim区域，不生成标准ExtrusionEntityCollection
         std::map<ObjectID, ExPolygons> brimAreaMap;
         std::map<ObjectID, ExPolygons> supportBrimAreaMap;
         Flow flow = print.brim_flow();  // 这里会应用brim_flow_ratio调整
         
-        BOOST_LOG_TRIVIAL(info) << "🎯 Belt printer brim flow: mm3_per_mm=" << flow.mm3_per_mm() 
-                               << " width=" << flow.width() << " spacing=" << flow.spacing();
-        
         // 计算brim区域（但不生成标准brim填充）
         ExPolygons islands_area_ex = outer_inner_brim_area(print,
             float(flow.scaled_spacing()), brimAreaMap, supportBrimAreaMap, objPrintVec, printExtruders);
-        
+
         // 转换为Polygons格式
         for (const ExPolygon& expoly : islands_area_ex) {
             islands_area.push_back(expoly.contour);
@@ -1801,14 +1805,12 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
         }
         
         // 🆕 直接调用belt printer专用的垂直brim生成（会应用flow调整）
-        BOOST_LOG_TRIVIAL(info) << "🎯 Generating belt printer vertical brim with flow adjustment";
         BeltPrinterHelper::generate_belt_printer_brim(brimAreaMap, supportBrimAreaMap, print);
         
         // 清空标准brim映射（确保不生成标准水平brim）
         brimMap.clear();
         supportBrimMap.clear();
         
-        BOOST_LOG_TRIVIAL(info) << "✅ Belt printer vertical brim generation completed";
         return;  // 提前返回，跳过标准brim生成
     }
     
