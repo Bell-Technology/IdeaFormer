@@ -4352,20 +4352,55 @@ std::string GCode::generate_vertical_brim(
     
     BOOST_LOG_TRIVIAL(debug) << "Generating vertical brim G-code using pre-configured flow parameters";
     
-    // 为每个垂直brim路径生成G-code
+    // 🔧 优化：对Brim路径进行排序，减少travel move距离
+    std::vector<const ExtrusionPath*> sorted_paths;
     for (const ExtrusionEntity* entity : layer.vertical_brim_paths.entities) {
         const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity);
-        if (!path) {
-            continue;
+        if (path && !path->polyline.points.empty()) {
+            sorted_paths.push_back(path);
+        }
+    }
+    
+    // 使用贪心算法优化路径顺序：总是选择距离当前位置最近的下一个路径
+    if (!sorted_paths.empty()) {
+        std::vector<const ExtrusionPath*> optimized_paths;
+        std::vector<bool> used(sorted_paths.size(), false);
+        
+        // 从第一个路径开始
+        optimized_paths.push_back(sorted_paths[0]);
+        used[0] = true;
+        Point current_position = sorted_paths[0]->polyline.points.back();
+        
+        // 贪心选择最近的下一个路径
+        for (size_t i = 1; i < sorted_paths.size(); ++i) {
+            double min_distance = std::numeric_limits<double>::max();
+            size_t min_index = 0;
+            
+            for (size_t j = 0; j < sorted_paths.size(); ++j) {
+                if (!used[j]) {
+                    double distance = (sorted_paths[j]->polyline.points.front() - current_position).cast<double>().norm();
+                    if (distance < min_distance) {
+                        min_distance = distance;
+                        min_index = j;
+                    }
+                }
+            }
+            
+            optimized_paths.push_back(sorted_paths[min_index]);
+            used[min_index] = true;
+            current_position = sorted_paths[min_index]->polyline.points.back();
         }
         
-        // 🔧 直接使用ExtrusionPath中已经设置好的参数（包含flow调整）
-        // 不要覆盖mm3_per_mm，因为它已经包含了brim_flow_ratio的调整
-        BOOST_LOG_TRIVIAL(debug) << "Using vertical brim path with mm3_per_mm=" << path->mm3_per_mm 
-                                << ", width=" << path->width << ", height=" << path->height;
-        
-        // 生成该路径的G-code（直接使用path，不创建副本）
-        gcode += this->extrude_path(*path, "vertical brim", m_config.support_speed.value);
+        // 为优化后的路径生成G-code
+        for (const ExtrusionPath* path : optimized_paths) {
+            // 🔧 直接使用ExtrusionPath中已经设置好的参数（包含flow调整）
+            // 不要覆盖mm3_per_mm，因为它已经包含了brim_flow_ratio的调整
+            BOOST_LOG_TRIVIAL(debug) << "Using vertical brim path with mm3_per_mm=" << path->mm3_per_mm 
+                                    << ", width=" << path->width << ", height=" << path->height;
+            
+            // 生成该路径的G-code（直接使用path，不创建副本）
+            gcode += this->extrude_path(*path, "vertical brim", m_config.support_speed.value);
+        }
     }
     
     BOOST_LOG_TRIVIAL(debug) << "Generated vertical brim G-code: " << gcode.length() << " characters";
