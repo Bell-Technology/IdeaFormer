@@ -527,8 +527,34 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
                             append(brim_area_object, diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION), offset_ex(ex_poly.contour, brim_offset)));
                     } 
                     
-                    if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btOuterAndInner)
-                        append(brim_area_object, diff_ex(offset_ex(ex_poly.holes, -brim_offset), offset_ex(ex_poly.holes, -brim_width - brim_offset)));
+                    if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btOuterAndInner) {
+                        // 🆕 Belt打印机：过滤小尺寸的holes
+                        Polygons holes_filtered;
+                        if (BeltPrinterHelper::needs_belt_transformation(print.config().gantry_angle.value)) {
+                            for (const Polygon& hole : ex_poly.holes) {
+                                BoundingBox hole_bbox = hole.bounding_box();
+                                double hole_width = std::min(
+                                    unscale<double>(hole_bbox.size().x()), 
+                                    unscale<double>(hole_bbox.size().y())
+                                );
+                                double hole_depth = std::max(
+                                    unscale<double>(hole_bbox.size().x()), 
+                                    unscale<double>(hole_bbox.size().y())
+                                );
+                                
+                                // 只有宽度 >= 10mm 且 深度 >= 7mm 的hole才生成brim
+                                if (hole_width >= 10.0 && hole_depth >= 7.0) {
+                                    holes_filtered.push_back(hole);
+                                }
+                            }
+                        } else {
+                            holes_filtered = ex_poly.holes;
+                        }
+                        
+                        if (!holes_filtered.empty()) {
+                            append(brim_area_object, diff_ex(offset_ex(holes_filtered, -brim_offset), offset_ex(holes_filtered, -brim_width - brim_offset)));
+                        }
+                    }
                     
                     if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btNoBrim)
                         append(no_brim_area_object, diff_ex(offset(ex_poly.contour, no_brim_offset), ex_poly.holes));
@@ -1063,6 +1089,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                     
                     for (const ExPolygon& ex_poly : contoursToUse) {
                         BOOST_LOG_TRIVIAL(info) << "🔥 Processing slice with area: " << ex_poly.area();
+                        
                         // BBS: additional brim width will be added if part's adhesion area is too small and brim is not generated
                         float brim_width_mod;
                         if (brim_width < scale_(5.) && has_brim_auto && groupHeight > 10.) {
@@ -1109,17 +1136,51 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                             append(brim_area_object, brimDiff);
                         }
                         if (has_inner_brim) {
-                            ExPolygons outerExpoly;
-                            auto innerExpoly = offset_ex(ex_poly_holes_reversed, -brim_width - brim_offset);
-                            if (use_brim_ears) {
-                                outerExpoly = make_brim_ears(object, flowWidth, brim_offset, flow, false);
-                            } else if (use_auto_brim_ears) {
-                                coord_t size_ear = (brim_width - brim_offset - flow.scaled_spacing());
-                                outerExpoly = make_brim_ears_auto(offset_ex(ex_poly_holes_reversed, -brim_offset), size_ear, ear_detection_length, brim_ears_max_angle, false);
-                            }else {
-                                outerExpoly = offset_ex(ex_poly_holes_reversed, -brim_offset);
+                            // 🆕 Belt打印机：过滤小尺寸的holes，只为大尺寸凹陷生成brim
+                            Polygons holes_to_process;
+                            if (is_belt_printer) {
+                                // 遍历每个hole，检查尺寸
+                                for (const Polygon& hole : ex_poly_holes_reversed) {
+                                    BoundingBox hole_bbox = hole.bounding_box();
+                                    double hole_width = std::min(
+                                        unscale<double>(hole_bbox.size().x()), 
+                                        unscale<double>(hole_bbox.size().y())
+                                    );
+                                    double hole_depth = std::max(
+                                        unscale<double>(hole_bbox.size().x()), 
+                                        unscale<double>(hole_bbox.size().y())
+                                    );
+                                    
+                                    // 只有宽度 >= 10mm 且 深度 >= 7mm 的hole才生成brim
+                                    if (hole_width >= 10.0 && hole_depth >= 7.0) {
+                                        holes_to_process.push_back(hole);
+                                        BOOST_LOG_TRIVIAL(info) << "✅ Generating inner brim for hole (Width: " 
+                                            << hole_width << "mm, Depth: " << hole_depth << "mm)";
+                                    } else {
+                                        BOOST_LOG_TRIVIAL(info) << "⏭️ Skipping inner brim for hole (Width: " 
+                                            << hole_width << "mm, Depth: " << hole_depth 
+                                            << "mm, threshold: W>=10mm AND D>=7mm)";
+                                    }
+                                }
+                            } else {
+                                // 非Belt打印机：处理所有holes
+                                holes_to_process = ex_poly_holes_reversed;
                             }
-                            append(brim_area_object, intersection_ex(diff_ex(outerExpoly, innerExpoly), ex_poly_holes_reversed));
+                            
+                            // 只为通过尺寸检查的holes生成brim
+                            if (!holes_to_process.empty()) {
+                                ExPolygons outerExpoly;
+                                auto innerExpoly = offset_ex(holes_to_process, -brim_width - brim_offset);
+                                if (use_brim_ears) {
+                                    outerExpoly = make_brim_ears(object, flowWidth, brim_offset, flow, false);
+                                } else if (use_auto_brim_ears) {
+                                    coord_t size_ear = (brim_width - brim_offset - flow.scaled_spacing());
+                                    outerExpoly = make_brim_ears_auto(offset_ex(holes_to_process, -brim_offset), size_ear, ear_detection_length, brim_ears_max_angle, false);
+                                } else {
+                                    outerExpoly = offset_ex(holes_to_process, -brim_offset);
+                                }
+                                append(brim_area_object, intersection_ex(diff_ex(outerExpoly, innerExpoly), holes_to_process));
+                            }
                         }
                         if (!has_inner_brim) {
                             // BBS: brim should be apart from holes
