@@ -260,8 +260,17 @@ static ExPolygons top_level_outer_brim_area(const Print                   &print
         ExPolygons brim_area_object;
         ExPolygons no_brim_area_object;
         for (const ExPolygon &ex_poly : bottom_layers_expolygons[print_object_idx]) {
-            if ((brim_type == BrimType::btOuterOnly || brim_type == BrimType::btOuterAndInner || brim_type == BrimType::btAutoBrim) && is_top_outer_brim)
-                append(brim_area_object, diff_ex(offset(ex_poly.contour, brim_width + brim_object_gap, ClipperLib::jtRound, scaled_resolution), offset(ex_poly.contour, brim_object_gap, ClipperLib::jtSquare)));
+            if ((brim_type == BrimType::btOuterOnly || brim_type == BrimType::btOuterAndInner || brim_type == BrimType::btAutoBrim) && is_top_outer_brim) {
+                ExPolygons outer_brim = diff_ex(offset(ex_poly.contour, brim_width + brim_object_gap, ClipperLib::jtRound, scaled_resolution), offset(ex_poly.contour, brim_object_gap, ClipperLib::jtSquare));
+                // 🔧 减去holes区域（含brim_object_gap间隙），防止brim进入空洞内部
+                if (!ex_poly.holes.empty()) {
+                    Polygons holes_reversed = ex_poly.holes;
+                    polygons_reverse(holes_reversed);
+                    ExPolygons holes_with_offset = offset_ex(holes_reversed, -brim_object_gap, ClipperLib::jtRound, scaled_resolution);
+                    outer_brim = diff_ex(outer_brim, holes_with_offset);
+                }
+                append(brim_area_object, outer_brim);
+            }
 
             // After 7ff76d07684858fd937ef2f5d863f105a10f798e offset and shrink don't work with CW polygons (holes), so let's make it CCW.
             Polygons ex_poly_holes_reversed = ex_poly.holes;
@@ -352,8 +361,17 @@ static ExPolygons top_level_outer_brim_area(const Print& print, const ConstPrint
             if (objectWithExtruder.second == extruderNo && brimToWrite.at(object->id()).obj) {
                 for (const ExPolygon& ex_poly : get_first_layer_slices_for_brim(object)) {
                     if ((brim_type == BrimType::btOuterOnly || brim_type == BrimType::btOuterAndInner || brim_type == BrimType::btAutoBrim) && is_top_outer_brim) {
-                        append(brim_area_object, diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION),
-                            offset_ex(ex_poly.contour, brim_offset)));
+                        ExPolygons outer_brim = diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION),
+                            offset_ex(ex_poly.contour, brim_offset));
+                        // 🔧 减去holes区域（含brim_offset间隙），防止brim进入空洞内部
+                        if (!ex_poly.holes.empty()) {
+                            // holes向外扩展brim_offset，确保brim与holes保持间隙
+                            Polygons holes_reversed = ex_poly.holes;
+                            polygons_reverse(holes_reversed);
+                            ExPolygons holes_with_offset = offset_ex(holes_reversed, -brim_offset, jtRound, SCALED_RESOLUTION);
+                            outer_brim = diff_ex(outer_brim, holes_with_offset);
+                        }
+                        append(brim_area_object, outer_brim);
                     }
                     if (brim_type == BrimType::btOuterOnly || brim_type == BrimType::btNoBrim)
                         append(no_brim_area_object, offset_ex(ex_poly.holes, -no_brim_offset));
@@ -437,8 +455,18 @@ static ExPolygons inner_brim_area(const Print                   &print,
             if (brim_type == BrimType::btOuterOnly || brim_type == BrimType::btOuterAndInner || brim_type == BrimType::btAutoBrim) {
                 if (top_outer_brim)
                     no_brim_area_object.emplace_back(ex_poly);
-                else
-                    append(brim_area_object, diff_ex(offset(ex_poly.contour, brim_width + brim_object_gap, ClipperLib::jtSquare), offset(ex_poly.contour, brim_object_gap, ClipperLib::jtSquare)));
+                else {
+                    ExPolygons outer_brim = diff_ex(offset(ex_poly.contour, brim_width + brim_object_gap, ClipperLib::jtSquare), offset(ex_poly.contour, brim_object_gap, ClipperLib::jtSquare));
+                    // 🔧 减去holes区域（含brim_object_gap间隙），防止brim进入空洞内部
+                    if (!ex_poly.holes.empty()) {
+                        // holes向外扩展brim_object_gap，确保brim与holes保持间隙
+                        Polygons holes_reversed = ex_poly.holes;
+                        polygons_reverse(holes_reversed);
+                        ExPolygons holes_with_offset = offset_ex(holes_reversed, -brim_object_gap, ClipperLib::jtSquare);
+                        outer_brim = diff_ex(outer_brim, holes_with_offset);
+                    }
+                    append(brim_area_object, outer_brim);
+                }
             }
 
             // After 7ff76d07684858fd937ef2f5d863f105a10f798e offset and shrink don't work with CW polygons (holes), so let's make it CCW.
@@ -523,8 +551,18 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
                     if (brim_type == BrimType::btOuterOnly || brim_type == BrimType::btOuterAndInner || brim_type == BrimType::btAutoBrim) {
                          if (top_outer_brim)
                             no_brim_area_object.emplace_back(ex_poly);
-                        else
-                            append(brim_area_object, diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION), offset_ex(ex_poly.contour, brim_offset)));
+                        else {
+                            ExPolygons outer_brim = diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION), offset_ex(ex_poly.contour, brim_offset));
+                            // 🔧 减去holes区域（含brim_offset间隙），防止brim进入空洞内部
+                            if (!ex_poly.holes.empty()) {
+                                // holes向外扩展brim_offset，确保brim与holes保持间隙
+                                Polygons holes_reversed = ex_poly.holes;
+                                polygons_reverse(holes_reversed);
+                                ExPolygons holes_with_offset = offset_ex(holes_reversed, -brim_offset, jtRound, SCALED_RESOLUTION);
+                                outer_brim = diff_ex(outer_brim, holes_with_offset);
+                            }
+                            append(brim_area_object, outer_brim);
+                        }
                     } 
                     
                     if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btOuterAndInner) {
@@ -960,6 +998,56 @@ static ExPolygons make_brim_ears(const PrintObject* object, const double& flowWi
     return mouse_ears_ex;
 }
 
+
+struct ClassifiedContour {
+    Polygon contour;
+    bool is_outer_wall = false;
+    bool is_inner_wall = false;
+};
+
+std::vector<ClassifiedContour> classify_expolygons_into_outer_and_inner_walls(const ExPolygons& exps) {
+    std::vector<ClassifiedContour> result;
+
+    std::vector<Polygon> all_contours;
+    for (const ExPolygon& exp : exps) {
+        all_contours.push_back(exp.contour);
+    }
+
+    auto polygon_contains_polygon = [](const Polygon& container, const Polygon& target) -> bool {
+        for (const Point& pt : target.points) {
+            if (!container.contains(pt)) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    for (size_t i = 0; i < all_contours.size(); ++i) {
+        const Polygon& target = all_contours[i];
+        bool is_nested = false;
+
+        for (size_t j = 0; j < all_contours.size(); ++j) {
+            if (i == j) continue;
+            const Polygon& container = all_contours[j];
+
+            if (polygon_contains_polygon(container, target)) {
+                is_nested = true;
+                break;
+            }
+        }
+
+        ClassifiedContour classified;
+        classified.contour = target;
+        classified.is_outer_wall = !is_nested;
+        classified.is_inner_wall = is_nested;
+
+        result.push_back(classified);
+    }
+
+    return result;
+}
+
+
 //BBS: create all brims
 static ExPolygons outer_inner_brim_area(const Print& print,
     const float no_brim_offset, std::map<ObjectID, ExPolygons>& brimAreaMap,
@@ -1133,6 +1221,14 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                                 outerExpoly = offset_ex(innerExpoly, brim_width_mod, jtRound, SCALED_RESOLUTION);
                             }
                             ExPolygons brimDiff = diff_ex(outerExpoly, innerExpoly);
+                            
+                            // 🔧 减去holes区域（含brim_offset间隙），防止brim进入空洞内部（如字母内部）
+                            if (!ex_poly_holes_reversed.empty()) {
+                                // holes向外扩展brim_offset，确保brim与holes保持间隙
+                                ExPolygons holes_with_offset = offset_ex(ex_poly_holes_reversed, -brim_offset, jtRound, SCALED_RESOLUTION);
+                                brimDiff = diff_ex(brimDiff, holes_with_offset);
+                            }
+                            
                             append(brim_area_object, brimDiff);
                         }
                         if (has_inner_brim) {

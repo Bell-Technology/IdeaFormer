@@ -264,13 +264,28 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
         std::vector<ExPolygons> sliced_layers = slice_mesh_ex(
             raw_mesh.its, zs, slicing_params);
         
-        if (!sliced_layers.empty() && !sliced_layers[0].empty()) {
+        /* if (!sliced_layers.empty() && !sliced_layers[0].empty()) {
             ExPolygons base_contours = std::move(sliced_layers[0]);
             
             // 直接使用基础轮廓，不应用实例偏移
             contours = base_contours;
             BOOST_LOG_TRIVIAL(debug) << "Using base contours without instance offset";
-        } else {
+        }  */
+    if (!sliced_layers.empty() && !sliced_layers[0].empty()) {
+        ExPolygons base_contours = std::move(sliced_layers[0]);
+
+        BOOST_LOG_TRIVIAL(warning) << "🔍 Before union_ex: " << base_contours.size() << " polygons";
+
+        // ✅ 只传入外轮廓，避免误识别 holes
+        Polygons outer_only;
+        for (const ExPolygon& expoly : base_contours) {
+            outer_only.push_back(expoly.contour);
+        }
+
+        contours = union_ex(outer_only);
+
+        BOOST_LOG_TRIVIAL(warning) << "✅ After union_ex: " << contours.size() << " ExPolygons with holes correctly identified";
+    } else {
             BOOST_LOG_TRIVIAL(warning) << "No contours found at first layer Z=" << first_layer_z;
         }
         
@@ -278,6 +293,17 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
         BOOST_LOG_TRIVIAL(error) << "Error during mesh slicing: " << e.what();
     }
     
+
+    size_t index = 0;
+    for (const ExPolygon& poly : contours) {
+        BOOST_LOG_TRIVIAL(warning) << "Contour #" << index << " has " << poly.contour.points.size() << " points";
+        for (size_t h = 0; h < poly.holes.size(); ++h) {
+            BOOST_LOG_TRIVIAL(warning) << "  Hole #" << h << " has " << poly.holes[h].points.size() << " points";
+        }
+        index++;
+    }
+
+
     return contours;
 }
 
