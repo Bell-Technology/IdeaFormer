@@ -1169,6 +1169,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                     
                     // 🔧 使用原始的底层轮廓数据而不是变形后的切片数据
                     ExPolygons originalContours = BeltPrinterHelper::get_original_bottom_layer_contours(object, 0.0);
+                    // return originalContours;
                     BOOST_LOG_TRIVIAL(info) << "🔧 Using original bottom layer contours: " << originalContours.size() << " contours";
                     
                     // 如果有原始轮廓数据，使用它；否则回退到原来的切片数据
@@ -1485,6 +1486,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             BRIM_LOG(oss.str());
             
             brimAreaMap[object->id()] = diff_ex(brimAreaMap[object->id()], no_brim_area_for_this_object);
+    BOOST_LOG_TRIVIAL(warning) << "brimAreaMap[object->id()] brimAreaMap.size(): #"  << brimAreaMap.size();
             
             double filteredBrimArea = 0;
             for (const auto& expoly : brimAreaMap[object->id()]) {
@@ -1553,6 +1555,8 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             BRIM_LOG("   - Total other objects with brim: " + std::to_string(otherBrimCount));
 
             auto tempArea = brimAreaMap[object->id()];
+    BOOST_LOG_TRIVIAL(warning) << "auto tempArea =  brimAreaMap.size(): #"  << brimAreaMap.size();
+
             brimAreaMap[object->id()].clear();
             
             // 🔍 保存过滤前的区域
@@ -1610,7 +1614,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             expolygons_append(brim_area, brimAreaMap[object->id()]);
         }
     }
-    
+    BOOST_LOG_TRIVIAL(warning) << " brimAreaMap.size(): #"  << brimAreaMap.size();
     BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
     BRIM_LOG("✅ Brim generation complete");
     BRIM_LOG("   - Total objects: " + std::to_string(print.objects().size()));
@@ -1637,6 +1641,16 @@ static ExPolygons outer_inner_brim_area(const Print& print,
         g_brim_debug_log = nullptr;
     }
     
+
+    size_t index = 0;
+        for (const ExPolygon& poly : brim_area) {
+            BOOST_LOG_TRIVIAL(warning) << "outer_inner_brim_area Contour #" << index << " has " << poly.contour.points.size() << " points";
+            for (size_t h = 0; h < poly.holes.size(); ++h) {
+                BOOST_LOG_TRIVIAL(warning) << " outer_inner_brim_area Hole #" << h << " has " << poly.holes[h].points.size() << " points";
+            }
+            index++;
+        }
+
     return brim_area;
 }
 // Flip orientation of open polylines to minimize travel distance.
@@ -2203,6 +2217,15 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
         // 计算brim区域（但不生成标准brim填充）
         ExPolygons islands_area_ex = outer_inner_brim_area(print,
             float(flow.scaled_spacing()), brimAreaMap, supportBrimAreaMap, objPrintVec, printExtruders);
+
+        size_t index = 0;
+        for (const ExPolygon& poly : islands_area_ex) {
+            BOOST_LOG_TRIVIAL(warning) << "void make_brim Contour #" << index << " has " << poly.contour.points.size() << " points";
+            for (size_t h = 0; h < poly.holes.size(); ++h) {
+                BOOST_LOG_TRIVIAL(warning) << " void make_brim Hole #" << h << " has " << poly.holes[h].points.size() << " points";
+            }
+            index++;
+        }
 
         // 转换为Polygons格式
         for (const ExPolygon& expoly : islands_area_ex) {

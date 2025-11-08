@@ -282,7 +282,40 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
             outer_only.push_back(expoly.contour);
         }
 
-        contours = union_ex(outer_only);
+        // contours = union_ex(outer_only);
+        // contours = std::move(base_contours);
+        ExPolygons corrected;
+        std::unordered_map<size_t, size_t> hole_to_outer; // hole_index → outer_index
+
+        for (size_t i = 0; i < base_contours.size(); ++i) {
+            ExPolygon new_poly = base_contours[i];
+        
+            for (size_t j = 0; j < base_contours.size(); ++j) {
+                if (i == j || hole_to_outer.count(j)) continue;
+            
+                const ExPolygon& candidate = base_contours[j];
+            
+                ExPolygons subject = { ExPolygon(candidate.contour) };
+                ExPolygon clip(base_contours[i].contour);
+            
+                if (diff_ex(subject, clip, ApplySafetyOffset::Yes).empty()) {
+                    new_poly.holes.push_back(candidate.contour);
+                    hole_to_outer[j] = i; // 记录归属，避免重复 push
+                }
+            }
+        
+            corrected.push_back(new_poly);
+        }
+        
+        // 最后只保留未被归属为 hole 的轮廓
+        ExPolygons final;
+        for (size_t i = 0; i < corrected.size(); ++i) {
+            if (hole_to_outer.count(i)) continue; // 这个轮廓是 hole，被归属了，跳过
+            final.push_back(corrected[i]);
+        }
+        
+        contours = std::move(final);
+
 
         BOOST_LOG_TRIVIAL(warning) << "✅ After union_ex: " << contours.size() << " ExPolygons with holes correctly identified";
     } else {

@@ -1,5 +1,5 @@
 === Brim Debug Log ===
-Timestamp: 1762572462
+Timestamp: 1762584771
 
 
 ════════════════════════════════════════════════════════════════
@@ -13,12 +13,12 @@ Timestamp: 1762572462
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    - Other objects areas collected: 0 polygons
 🎯 Object 65 (extruder 1):
-   - Object islands: 1 polygons
+   - Object islands: 4 polygons
    - Original model contour: 1 polygons
    - Brim areas generated: 1 polygons
-   - No-brim areas: 1 polygons
+   - No-brim areas: 4 polygons
    - Total brim area: 596631191304880021087191040.00 mm²
-   - Instance shift: (136.82, 422.33) mm
+   - Instance shift: (125.00, 499.50) mm
    - No-brim area for other objects: 1 polygons (original model)
    - BrimAreaMap stored: 1 polygons
 
@@ -26,10 +26,10 @@ Timestamp: 1762572462
 🔍 Phase 2: Filtering brim with no-brim areas
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔍 Filtering Object 65:
-   - Original brim: 1 polygons, 596631191304876035357540352.00 mm²
+   - Original brim: 1 polygons, 596631191304847997811032064.00 mm²
    - Added bed boundary
    - Total no-brim polygons: 1 (from 0 other objects)
-   - After filtering: 1 polygons, 596631191304876035357540352.00 mm²
+   - After filtering: 1 polygons, 596631191304847997811032064.00 mm²
    - Area removed: 0.00 mm²
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -38,12 +38,12 @@ Timestamp: 1762572462
 🔍 Checking connectivity for Object 65:
    - Brim areas to check: 1
    - Total other objects with brim: 0
-   - Current object islands: 1 polygons
-   - Area 0 (596631191304876035357540352.00 mm²): islands=1, selfOther=0, otherObj=0
+   - Current object islands: 4 polygons
+   - Area 0 (596631191304847997811032064.00 mm²): islands=1, selfOther=0, otherObj=0
    - Result: kept 1, dropped 0 areas
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ✅ Brim generation complete
    - Total objects: 1
-   - Object 65: 1 areas, 596631191304876035357540352.00 mm²
+   - Object 65: 1 areas, 596631191304847997811032064.00 mm²
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
