@@ -1,49 +1,81 @@
 === Brim Debug Log ===
-Timestamp: 1762584771
+Timestamp: 1762739790
 
 
 ════════════════════════════════════════════════════════════════
 🎯 Starting brim generation for nearby objects
-   - Total objects: 1
+   - Total objects: 2
    - Total extruders: 1
 ════════════════════════════════════════════════════════════════
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔧 Processing Extruder 1
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   - Other objects areas collected: 0 polygons
-🎯 Object 65 (extruder 1):
-   - Object islands: 4 polygons
+   - Other objects areas collected: 1 polygons
+🎯 Object 87 (extruder 1):
+   - Object islands: 1 polygons
    - Original model contour: 1 polygons
    - Brim areas generated: 1 polygons
-   - No-brim areas: 4 polygons
-   - Total brim area: 596631191304880021087191040.00 mm²
-   - Instance shift: (125.00, 499.50) mm
+   - No-brim areas: 1 polygons
+   - Total brim area: 951406475304879972579016704.00 mm²
+   - Instance shift: (157.31, 543.91) mm
+   - Brim after diff with other objects: 1 -> 1 polygons
+   - No-brim area for other objects: 1 polygons (original model)
+   - BrimAreaMap stored: 1 polygons
+
+   - Other objects areas collected: 1 polygons
+🎯 Object 88 (extruder 1):
+   - Object islands: 1 polygons
+   - Original model contour: 1 polygons
+   - Brim areas generated: 1 polygons
+   - No-brim areas: 1 polygons
+   - Total brim area: 330394475304879998290100224.00 mm²
+   - Instance shift: (125.93, 517.36) mm
+   - Brim after diff with other objects: 1 -> 1 polygons
    - No-brim area for other objects: 1 polygons (original model)
    - BrimAreaMap stored: 1 polygons
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔍 Phase 2: Filtering brim with no-brim areas
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔍 Filtering Object 65:
-   - Original brim: 1 polygons, 596631191304847997811032064.00 mm²
+🔍 Filtering Object 87:
+   - Original brim: 1 polygons, 914883848378383998056923136.00 mm²
+   - Adding no-brim (island+gap) from Object 88: 1 polygons
    - Added bed boundary
-   - Total no-brim polygons: 1 (from 0 other objects)
-   - After filtering: 1 polygons, 596631191304847997811032064.00 mm²
+   - Total no-brim polygons: 2 (from 1 other objects)
+   - After filtering: 1 polygons, 913285171944967963408334848.00 mm²
+   - Area removed: 1598676433416000020414464.00 mm²
+
+🔍 Filtering Object 88:
+   - Original brim: 1 polygons, 242865289443644010884235264.00 mm²
+   - Adding no-brim (island+gap) from Object 87: 1 polygons
+   - Added bed boundary
+   - Total no-brim polygons: 2 (from 1 other objects)
+   - After filtering: 1 polygons, 242865289443644010884235264.00 mm²
    - Area removed: 0.00 mm²
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔍 Phase 3: Connectivity filtering
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔍 Checking connectivity for Object 65:
+🔍 Checking connectivity for Object 87:
    - Brim areas to check: 1
-   - Total other objects with brim: 0
-   - Current object islands: 4 polygons
-   - Area 0 (596631191304847997811032064.00 mm²): islands=1, selfOther=0, otherObj=0
+   - Other Object 88 has 1 brim areas
+   - Total other objects with brim: 1
+   - Current object islands: 1 polygons
+   - Area 0 (913285171944967963408334848.00 mm²): islands=1, selfOther=0, otherObj=1
+   - Result: kept 1, dropped 0 areas
+
+🔍 Checking connectivity for Object 88:
+   - Brim areas to check: 1
+   - Other Object 87 has 1 brim areas
+   - Total other objects with brim: 1
+   - Current object islands: 1 polygons
+   - Area 0 (242865289443644010884235264.00 mm²): islands=1, selfOther=0, otherObj=1
    - Result: kept 1, dropped 0 areas
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ✅ Brim generation complete
-   - Total objects: 1
-   - Object 65: 1 areas, 596631191304847997811032064.00 mm²
+   - Total objects: 2
+   - Object 87: 1 areas, 913285171944967963408334848.00 mm²
+   - Object 88: 1 areas, 242865289443644010884235264.00 mm²
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

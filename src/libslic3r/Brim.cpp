@@ -1095,6 +1095,58 @@ static ExPolygons outer_inner_brim_area(const Print& print,
         BRIM_LOG("🔧 Processing Extruder " + std::to_string(extruderNo));
         BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
         
+        // const PrintObject* object = print.get_object(objectWithExtruder.first);
+
+        // float              brim_offset = scale_(object->config().brim_object_gap.value);
+        // double             flowWidth = print.brim_flow().scaled_spacing() * SCALING_FACTOR;
+        // float              brim_width = scale_(floor(object->config().brim_width.value / flowWidth / 2) * flowWidth * 2);
+
+        std::map<ObjectID, ExPolygons> rawBrimMap;      // 每个对象的原始 Brim 区域
+        std::map<ObjectID, ExPolygons> filteredBrimMap; // 每个对象排斥后的 Brim 区域
+        bool              has_any_brim = false;
+
+        // for (size_t i = 0; i < objPrintVec.size(); ++i) {
+        //     const ObjectID& obj_id = objPrintVec[i].first;
+        //     const PrintObject* object = print.get_object(obj_id);
+        //     if (!object || object->layers().empty()) continue;
+        
+        //     // 获取底层轮廓并应用实例偏移
+        //     ExPolygons base_slices = get_first_layer_slices_for_brim(object);
+        //     ExPolygons translated;
+        //     for (const PrintInstance& instance : object->instances()) {
+        //         for (const ExPolygon& slice : base_slices) {
+        //             ExPolygon shifted = slice;
+        //             shifted.translate(instance.shift_without_plate_offset());
+        //             translated.push_back(shifted);
+        //         }
+        //     }
+        
+        //     // 构造原始 Brim 区域
+        //     ExPolygons raw_brim ;
+        //     Polygons raw_brim2 = offset(translated, brim_width + brim_offset, jtRound, SCALED_RESOLUTION);
+
+        //     ExPolygons converted;
+        //     for (const Polygon& poly : raw_brim2) {
+        //         converted.push_back(ExPolygon(poly)); // ✅ 构造 ExPolygon
+        //     }
+        //     raw_brim = converted;
+        //     rawBrimMap[obj_id] = raw_brim;
+        
+        //     // 构造排斥区域：前面对象的 rawBrimMap 合并
+        //     ExPolygons exclusion;
+        //     for (size_t j = 0; j < i; ++j) {
+        //         const ObjectID& prev_id = objPrintVec[j].first;
+        //         const auto it = rawBrimMap.find(prev_id);
+        //         if (it != rawBrimMap.end()) {
+        //             exclusion.insert(exclusion.end(), it->second.begin(), it->second.end());
+        //         }
+        //     }
+        
+        //     // 做差集排斥
+        //     ExPolygons filtered = exclusion.empty() ? raw_brim : diff_ex(raw_brim, exclusion, ApplySafetyOffset::Yes);
+        //     filteredBrimMap[obj_id] = filtered;
+        // }
+
         for (const auto& objectWithExtruder : objPrintVec) {
             const PrintObject* object = print.get_object(objectWithExtruder.first);
             const BrimType     brim_type = object->config().brim_type.value;
@@ -1118,12 +1170,60 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             ExPolygons         no_brim_area_support;
             Polygons           holes_object;
             Polygons           holes_support;
+
+            if(!has_any_brim)
+            {
+                for (size_t i = 0; i < objPrintVec.size(); ++i) {
+                    const ObjectID& obj_id = objPrintVec[i].first;
+                    const PrintObject* object = print.get_object(obj_id);
+                    if (!object || object->layers().empty()) continue;
+
+                    // 获取底层轮廓并应用实例偏移
+                    ExPolygons base_slices = get_first_layer_slices_for_brim(object);
+                    ExPolygons translated;
+                    for (const PrintInstance& instance : object->instances()) {
+                        for (const ExPolygon& slice : base_slices) {
+                            ExPolygon shifted = slice;
+                            shifted.translate(instance.shift_without_plate_offset());
+                            translated.push_back(shifted);
+                        }
+                    }
+                
+                    // 构造原始 Brim 区域
+                    ExPolygons raw_brim ;
+                    Polygons raw_brim2 = offset(translated, brim_width + brim_offset, jtRound, SCALED_RESOLUTION);
+
+                    ExPolygons converted;
+                    for (const Polygon& poly : raw_brim2) {
+                        converted.push_back(ExPolygon(poly)); // ✅ 构造 ExPolygon
+                    }
+                    raw_brim = converted;
+                    rawBrimMap[obj_id] = raw_brim;
+                
+                    // 构造排斥区域：前面对象的 rawBrimMap 合并
+                    ExPolygons exclusion;
+                    for (size_t j = 0; j < i; ++j) {
+                        const ObjectID& prev_id = objPrintVec[j].first;
+                        const auto it = rawBrimMap.find(prev_id);
+                        if (it != rawBrimMap.end()) {
+                            exclusion.insert(exclusion.end(), it->second.begin(), it->second.end());
+                        }
+                    }
+                
+                    // 做差集排斥
+                    ExPolygons filtered = exclusion.empty() ? raw_brim : diff_ex(raw_brim, exclusion, ApplySafetyOffset::Yes);
+                    filteredBrimMap[obj_id] = filtered;
+                }
+                has_any_brim = true;
+            }
+
             if (objectWithExtruder.second == extruderNo && brimToWrite.at(object->id()).obj) {
                 double             adhesion = getadhesionCoeff(object);
                 double             maxSpeed = Model::findMaxSpeed(object->model_object());
                 
                 // 🔧 收集所有其他对象的模型区域（包括已处理的对象）
                 ExPolygons other_objects_areas;
+                ExPolygons raw_brim;
                 for (const PrintObject* otherObject : print.objects()) {
                     if (otherObject->id() != object->id()) {
                         // 获取其他对象的底层轮廓（考虑belt打印机）
@@ -1134,6 +1234,13 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                                 ExPolygon shifted_slice = other_slice;
                                 shifted_slice.translate(other_shift);
                                 other_objects_areas.push_back(shifted_slice);
+                                Polygons raw_brim2 = offset(shifted_slice, brim_width + brim_offset, jtRound, SCALED_RESOLUTION);
+                                ExPolygons converted;
+                                for (const Polygon& poly : raw_brim2) {
+                                    converted.push_back(ExPolygon(poly)); // ✅ 构造 ExPolygon
+                                }
+                                raw_brim = converted;
+
                             }
                         }
                     }
@@ -1332,6 +1439,22 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                         if (!other_objects_areas.empty()) {
                             size_t before_diff = brim_translated.size();
                             brim_translated = diff_ex(brim_translated, other_objects_areas);
+                            // 构造排斥区域：合并所有其他对象的 filteredBrimMap
+                            ExPolygons exclusion_area;
+                            for (const auto& pair : filteredBrimMap) {
+                                if (pair.first != object->id()) {
+                                    exclusion_area.insert(exclusion_area.end(), pair.second.begin(), pair.second.end());
+                                }
+                            }
+
+                            // 做差集排斥
+                            if (!exclusion_area.empty()) {
+                                brim_translated = diff_ex(brim_translated, exclusion_area, ApplySafetyOffset::Yes);
+                            }
+
+                            // if (!raw_brim.empty()) {
+                            //     brim_translated = diff_ex(brim_translated, raw_brim);
+                            // }
                             BRIM_LOG("   - Brim after diff with other objects: " + std::to_string(before_diff) + " -> " + std::to_string(brim_translated.size()) + " polygons");
                         }
                         

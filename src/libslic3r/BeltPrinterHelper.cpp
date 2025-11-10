@@ -306,14 +306,14 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
         
             corrected.push_back(new_poly);
         }
-        
+
         // 最后只保留未被归属为 hole 的轮廓
         ExPolygons final;
         for (size_t i = 0; i < corrected.size(); ++i) {
             if (hole_to_outer.count(i)) continue; // 这个轮廓是 hole，被归属了，跳过
             final.push_back(corrected[i]);
         }
-        
+
         contours = std::move(final);
 
 
@@ -1261,6 +1261,23 @@ static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>&
 
 
 
+// 🔧 Vec3d → Polygon（投影到 XZ 平面）
+Polygon to_Polygon_XZ(const std::vector<Vec3d>& pts) {
+    Polygon poly;
+    for (const Vec3d& p : pts) {
+        poly.points.emplace_back(p.x(), p.z());
+    }
+    return poly;
+}
+
+// 🔧 Polygon → Vec3d（从 XZ 平面回转，y 固定为 0.0）
+std::vector<Vec3d> to_Vec3d_XZ(const Polygon& poly, double fixed_y = 0.0) {
+    std::vector<Vec3d> pts;
+    for (const Point& p : poly.points) {
+        pts.emplace_back(p(0), fixed_y, p(1));
+    }
+    return pts;
+}
 
 
 // 为带式打印机生成和处理brim数据
@@ -1386,6 +1403,66 @@ void BeltPrinterHelper::generate_belt_printer_brim(
                     BOOST_LOG_TRIVIAL(warning) << "⚠️ Skipping PrintObject (null or no layers)";
                 }
             }
+
+
+            // ✅ 累积已处理的 Brim 区域（用于后续排斥）
+            // ExPolygons accumulated_brim;
+
+            // for (size_t obj_index = 0; obj_index < print.objects().size(); ++obj_index) {
+            //     const PrintObject* print_object = print.objects()[obj_index];
+            //     if (!print_object || print_object->layers().empty()) {
+            //         BOOST_LOG_TRIVIAL(warning) << "⚠️ Skipping PrintObject (null or no layers)";
+            //         continue;
+            //     }
+            
+            //     ObjectID current_object_id = print_object->id();
+            
+            //     // ✅ 收集当前对象的 Brim 区域
+            //     std::vector<BrimRegion3D> object_brim_regions;
+            //     for (const BrimRegion3D& region : transformed_brim_regions) {
+            //         if (region.object_id.id == current_object_id.id) {
+            //             object_brim_regions.push_back(region);
+            //         }
+            //     }
+            
+            //     std::vector<BrimRegion3D> filtered_brim_regions;
+            
+            //     for (const BrimRegion3D& region : object_brim_regions) {
+            //         ExPolygon poly;
+            //         poly.contour = to_Polygon_XZ(region.contour_points);
+            //         for (const auto& hole : region.hole_points) {
+            //             poly.holes.push_back(to_Polygon_XZ(hole));
+            //         }
+                
+            //         ExPolygons input = { poly };
+                
+            //         // ✅ 第一个对象不做排斥，直接保留
+            //         ExPolygons result;
+            //         if (obj_index == 0) {
+            //             result = input;
+            //         } else {
+            //             result = diff_ex(input, accumulated_brim, ApplySafetyOffset::Yes);
+            //         }
+                
+            //         for (const ExPolygon& f : result) {
+            //             BrimRegion3D new_region(region.object_id, region.region_index, region.is_support_brim);
+            //             new_region.contour_points = to_Vec3d_XZ(f.contour);
+            //             for (const Polygon& h : f.holes) {
+            //                 new_region.hole_points.push_back(to_Vec3d_XZ(h));
+            //             }
+            //             filtered_brim_regions.push_back(std::move(new_region));
+            //             accumulated_brim.push_back(f); // ✅ 将当前保留区域加入累积排斥区域
+            //         }
+            //     }
+            
+            //     // ✅ 生成竖直 Brim（使用排斥后的区域）
+            //     generate_vertical_brim_for_layers(
+            //         filtered_brim_regions,
+            //         const_cast<PrintObject*>(print_object)
+            //     );
+            // }
+
+            
         } else {
             BOOST_LOG_TRIVIAL(info) << "ℹ️ No belt printer transformation needed (gantry_angle: " << gantry_angle << "°)";
         }
