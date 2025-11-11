@@ -451,6 +451,17 @@ static std::vector<BrimRegion3D> convert_expolygons_to_structured_3d(
                     z_value
                 );
             }
+
+            // size_t index = 0;
+            // for (const ExPolygon& poly : contours) {
+                // BOOST_LOG_TRIVIAL(warning) << "Contour #" << index << " has " << poly.contour.points.size() << " points";
+                // for (size_t h = 0; h < poly.holes.size(); ++h) {
+                //     BOOST_LOG_TRIVIAL(warning) << "  Hole #" << h << " has " << poly.holes[h].points.size() << " points";
+                // }
+            //     index++;
+            // }
+        BOOST_LOG_TRIVIAL(warning) << "expoly.contour.points: " << expoly.contour.points.size();
+        BOOST_LOG_TRIVIAL(warning) << "expoly.holes.size(): " << expoly.holes.size();
             
             // 转换孔洞
             region.hole_points.reserve(expoly.holes.size());
@@ -533,6 +544,9 @@ static Vec3d calculate_brim_regions_centroid(const std::vector<BrimRegion3D>& br
                 total_points++;
             }
         }
+        BOOST_LOG_TRIVIAL(warning) << "region.contour_points.size(): " << region.contour_points.size();
+        BOOST_LOG_TRIVIAL(warning) << "region.hole_points.size(): " << region.hole_points.size();
+
     }
     
     if (total_points > 0) {
@@ -652,11 +666,12 @@ static std::vector<BrimRegion3D> apply_transform_to_brim_regions(
 // 🆕 结构体：保存每个对象的底面接触信息
 struct ObjectContactInfo {
     ObjectID object_id;
-    Vec3d bottom_contact_point;    // 变换后的底面接触点
+    Vec3d bottom_contact_point;    // 变换后的底面z中心点
+    Vec3d bottom_contact_point_min;    // 变换后的底面zmin点
     Vec3d platform_center;         // 平台坐标系下的中心位置
     bool valid;
     
-    ObjectContactInfo() : object_id(0), bottom_contact_point(Vec3d::Zero()), 
+    ObjectContactInfo() : object_id(0), bottom_contact_point(Vec3d::Zero()), bottom_contact_point_min(Vec3d::Zero()),
                          platform_center(Vec3d::Zero()), valid(false) {}
 };
 
@@ -706,6 +721,8 @@ static ObjectContactInfo calculate_object_contact_info(
     // 然后计算这些顶点的 bbox 中心（用于与 Brim 对齐）
     double tolerance = 0.001;  // 1mm容差
     double min_z_on_bottom_plane = std::numeric_limits<double>::max();
+    double max_z_on_bottom_plane = std::numeric_limits<double>::lowest();
+    double center_z_on_bottom_plane = 0.0;
     bool found_bottom_vertex = false;
     
     // 收集底面上所有顶点（用于计算 bbox）
@@ -727,7 +744,14 @@ static ObjectContactInfo calculate_object_contact_info(
                     min_z_on_bottom_plane = transformed_vertex.z();
                     found_bottom_vertex = true;
                 }
+                // ✅ 记录最大 Z（用于厚度分析或支撑判断）
+                if (transformed_vertex.z() > max_z_on_bottom_plane) {
+                    max_z_on_bottom_plane = transformed_vertex.z();
+                }
             }
+        }
+        if (found_bottom_vertex) {
+            center_z_on_bottom_plane = 0.5 * (min_z_on_bottom_plane + max_z_on_bottom_plane);
         }
         
         // 🔧 计算底面的边界框中心（XY平面）
@@ -757,12 +781,26 @@ static ObjectContactInfo calculate_object_contact_info(
             info.bottom_contact_point = Vec3d(
                 bottom_face_center_x,   // 2D投影中心 X
                 bottom_face_center_y,   // 2D投影中心 Y
+                center_z_on_bottom_plane   // 底面中心 Z
+                // min_z_on_bottom_plane   // 底面最低 Z
+            );
+            info.bottom_contact_point_min = Vec3d(
+                bottom_face_center_x,   // 2D投影中心 X
+                bottom_face_center_y,   // 2D投影中心 Y
+                // center_z_on_bottom_plane   // 底面中心 Z
                 min_z_on_bottom_plane   // 底面最低 Z
             );
         } else {
             info.bottom_contact_point = Vec3d(
                 transformed_bbox.center().x(),  // 退化到整体 bbox 中心
                 bottom_plane_y,
+                transformed_bbox.center().z()
+                // transformed_bbox.min.z()
+            );
+            info.bottom_contact_point_min = Vec3d(
+                transformed_bbox.center().x(),  // 退化到整体 bbox 中心
+                bottom_plane_y,
+                // transformed_bbox.center().z()
                 transformed_bbox.min.z()
             );
         }
@@ -777,6 +815,7 @@ static ObjectContactInfo calculate_object_contact_info(
         info.valid = true;
     } catch (const std::exception& e) {
         info.valid = false;
+        BOOST_LOG_TRIVIAL(error) << "Exception caught: " << e.what();
     }
     
     return info;
@@ -833,24 +872,67 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
         
         const ObjectContactInfo& contact_info = it->second;
         
+        // for (std::vector<Vec3d>& hole : region->hole_points) {
+        //     if (!hole.empty() && hole.front() != hole.back()) {
+        //         hole.push_back(hole.front()); // 自动闭合
+        //     }
+        // }
+
         // 计算该对象所有Brim区域的孔洞最小Z值
         double min_z = std::numeric_limits<double>::max();
+        double max_z = std::numeric_limits<double>::lowest();
+        // bool has_holes = false;
         for (const BrimRegion3D* region : regions) {
             for (const std::vector<Vec3d>& hole : region->hole_points) {
-                for (const Vec3d& pt : hole) {
+
+        BOOST_LOG_TRIVIAL(warning) << "hole : region->hole_points";
+                // has_holes = true;
+                auto hole_copy = hole; // 复制以便修改
+                if (!hole_copy.empty() && hole_copy.front() != hole_copy.back()) {
+                    hole_copy.push_back(hole_copy.front()); // 自动闭合
+                }
+                for (const Vec3d& pt : hole_copy) {
                     min_z = std::min(min_z, pt.z());
                 }
             }
         }
         
+        float              brim_offset;
+        // double             flowWidth  ;
+        float              brim_width ;
+
+        for (const PrintObject* object : print.objects()) {
+            if (!object || !object->model_object()) {
+                continue;
+            }
+            brim_offset = object->config().brim_object_gap.value;
+            // flowWidth   = print.brim_flow().scaled_spacing() * SCALING_FACTOR;
+            brim_width  = object->config().brim_width.value;
+
+            
+        }
+        BOOST_LOG_TRIVIAL(warning) << "brim_width = " << brim_width;
+        BOOST_LOG_TRIVIAL(warning) << "brim_offset = " << brim_offset;
+        BOOST_LOG_TRIVIAL(warning) << "brim total = " << (brim_width + brim_offset);
+
+
+        // float              brim_offset = scale_(object->config().brim_object_gap.value);
+        // double             flowWidth = print.brim_flow().scaled_spacing() * SCALING_FACTOR;
+        // float              brim_width = scale_(floor(object->config().brim_width.value / flowWidth / 2) * flowWidth * 2);
         // 如果没有孔洞，使用外轮廓的最小Z值
         if (min_z == std::numeric_limits<double>::max()) {
             for (const BrimRegion3D* region : regions) {
                 for (const Vec3d& pt : region->contour_points) {
                     min_z = std::min(min_z, pt.z());
+                    max_z = std::max(max_z, pt.z());
                 }
             }
+            min_z = min_z /* +brim_width - 0.5 *//* brim_offset*2 */; // 提高到外轮廓上方
+            // min_z = min_z +5; // 提高到外轮廓上方
+        BOOST_LOG_TRIVIAL(warning) << "min_z-45.35: " << min_z;
+
         }
+        double center_z = 0.5 * (min_z + max_z);
         
         // 🔧 改进：使用 Brim 孔洞的边界框中心（XY平面）
         // 与模型底面的bbox中心计算方式一致
@@ -901,7 +983,16 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
         // 两者都使用底面顶点的bbox中心，正确处理凹陷底面
         double x_offset = contact_info.platform_center.x() - brim_bbox_center_x;
         double y_offset = contact_info.platform_center.y() - brim_bbox_center_y;
-        double z_offset = contact_info.bottom_contact_point.z() - min_z;
+        double z_offset = 0.0;
+        if(!has_holes)
+            z_offset = contact_info.bottom_contact_point.z() - center_z;
+        else
+            z_offset = contact_info.bottom_contact_point_min.z() - min_z;
+        // double z_offset = contact_info.bottom_contact_point.z() - min_z;
+        BOOST_LOG_TRIVIAL(warning) << "bottom_contact_point.z(): " << contact_info.bottom_contact_point.z();
+        BOOST_LOG_TRIVIAL(warning) << "min_z: " << min_z;
+        BOOST_LOG_TRIVIAL(warning) << "z_offset: " << z_offset;
+
         
         // 应用偏移到该对象的所有Brim区域
         for (const BrimRegion3D* region : regions) {
