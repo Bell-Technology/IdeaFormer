@@ -251,7 +251,7 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
     
     // 获取第一层的Z高度
     // 对于底层轮廓，我们使用一个很小的Z值来确保捕获底部
-    float first_layer_z = 0.01f; // 1mm的很小高度来捕获底层
+    float first_layer_z = 0.2f; // 1mm的很小高度来捕获底层
     
     // 如果有层高信息，进行验证但不覆盖动态计算的结果
     if (!print_object->layers().empty()) {
@@ -719,7 +719,7 @@ static ObjectContactInfo calculate_object_contact_info(
     
     // 🔧 从变换后的mesh顶点中找底面（Y=bottom_plane_y）上的所有顶点
     // 然后计算这些顶点的 bbox 中心（用于与 Brim 对齐）
-    double tolerance = 0.001;  // 1mm容差
+    double tolerance = 0.2;  // 1mm容差
     double min_z_on_bottom_plane = std::numeric_limits<double>::max();
     double max_z_on_bottom_plane = std::numeric_limits<double>::lowest();
     double center_z_on_bottom_plane = 0.0;
