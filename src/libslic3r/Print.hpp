@@ -370,6 +370,15 @@ public:
         return m_skirt;
     }
 
+    
+    // 🆕 Belt打印机：获取额外的垂直brim路径（按Z坐标分组）
+    const std::map<coordf_t, ExtrusionEntityCollection>& extra_vertical_brim_by_z() const {
+        return m_extra_vertical_brim_by_z;
+    }
+    std::map<coordf_t, ExtrusionEntityCollection>& extra_vertical_brim_by_z() {
+        return m_extra_vertical_brim_by_z;
+    }
+    
     // This is the *total* layer count (including support layers)
     // this value is not supposed to be compared with Layer::id
     // since they have different semantics.
@@ -556,6 +565,11 @@ private:
 
     std::vector < VolumeSlices >            firstLayerObjSliceByVolume;
     std::vector<groupedVolumeSlices>        firstLayerObjSliceByGroups;
+
+    // 🆕 Belt打印机：额外的垂直brim路径（在模型底部之下）
+    // 这些路径不属于任何Layer，在G-code生成时独立处理
+    // Key: Z坐标, Value: 该Z坐标的brim路径集合
+    std::map<coordf_t, ExtrusionEntityCollection> m_extra_vertical_brim_by_z;
 
     // BBS: per object skirt
     ExtrusionEntityCollection               m_skirt;

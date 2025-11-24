@@ -4319,6 +4319,115 @@ std::string GCode::generate_skirt(const Print &print,
     return gcode;
 }
 
+// 🆕 生成额外的独立垂直brim的G-code（不属于任何Layer）
+std::string GCode::generate_extra_vertical_brim(
+    const PrintObject& print_object,
+    unsigned int extruder_id)
+{
+    std::string gcode;
+
+    // 检查是否有额外的垂直brim路径
+    if (print_object.extra_vertical_brim_by_z().empty()) {
+        return gcode;
+    }
+
+    // 计算总路径数
+    size_t total_paths = 0;
+    for (const auto& [z, collection] : print_object.extra_vertical_brim_by_z()) {
+        total_paths += collection.entities.size();
+    }
+
+    BOOST_LOG_TRIVIAL(warning) << "🆕 Generating extra vertical brim G-code (independent of layers) with "
+                              << total_paths << " paths at " << print_object.extra_vertical_brim_by_z().size() << " Z levels";
+
+    // 设置当前对象ID
+    m_current_object_id = print_object.get_id();
+
+    // 设置原点
+    // 🔧 修复：BeltPrinterHelper生成的路径已经是世界坐标（包含偏移），不需要再次应用实例偏移
+    // const Point& offset = print_object.instances()[0].shift;
+    // set_origin(unscale(offset));
+    // set_origin(Vec2d::Zero()); // 移到循环内部处理
+
+    // 使用外部移动路径
+    m_avoid_crossing_perimeters.use_external_mp();
+
+    // 🆕 添加G-code注释，标记为Brim类型（让预览工具识别）
+    gcode += ";TYPE:Brim\n";
+    gcode += "; extra vertical brim (below model)\n";
+
+    // 🆕 按Z坐标从低到高遍历，为每个Z层生成G-code
+    // 保存原始的m_nominal_z，因为我们要临时修改它
+    coordf_t saved_nominal_z = m_nominal_z;
+
+    // 🔧 修复：遍历所有实例，为每个实例生成额外brim
+    for (size_t i = 0; i < print_object.instances().size(); ++i) {
+        const PrintInstance& instance = print_object.instances()[i];
+        
+        // 设置原点为当前实例的偏移
+        // 🔧 修复：恢复使用实例偏移，因为BeltPrinterHelper生成的路径是基于模型局部坐标的
+        set_origin(unscale(instance.shift));
+        
+        BOOST_LOG_TRIVIAL(warning) << "🆕 Generating extra vertical brim for instance " << i 
+                                  << " of object " << print_object.get_id()
+                                  << " at offset " << instance.shift.transpose();
+
+        for (const auto& [z, collection] : print_object.extra_vertical_brim_by_z()) {
+            BOOST_LOG_TRIVIAL(warning) << "🔍 Processing extra brim at Z=" << z
+                                      << " with " << collection.entities.size() << " paths";
+
+            // 🔧 关键修复1：设置m_nominal_z为当前Z，这样travel_to()会使用正确的Z
+            m_nominal_z = z;
+
+            // 🔧 关键修复2：移动到该Z坐标
+            if (m_writer.will_move_z(z)) {
+                std::string z_move = m_writer.travel_to_z(z, "move to extra brim Z level");
+                gcode += z_move;
+                BOOST_LOG_TRIVIAL(warning) << "   Generated Z move to " << z << ": " << z_move.substr(0, 50);
+            } else {
+                // 即使不需要移动，也要更新m_writer的Z位置
+                Vec3d current_pos = m_writer.get_position();
+                current_pos.z() = z;
+                m_writer.set_position(current_pos);
+                BOOST_LOG_TRIVIAL(warning) << "   Updated writer position to Z=" << z << " (no move needed)";
+            }
+
+            // 为该Z层的所有路径生成G-code
+            size_t path_count = 0;
+            size_t gcode_length_before = gcode.length();
+            for (const ExtrusionEntity* entity : collection.entities) {
+                const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(entity);
+                if (path && !path->polyline.points.empty()) {
+                    std::string path_gcode = this->extrude_path(*path, "extra vertical brim", m_config.support_speed.value);
+                    gcode += path_gcode;
+                    path_count++;
+
+                    BOOST_LOG_TRIVIAL(warning) << "   Path " << path_count << " G-code length: " << path_gcode.length()
+                                              << ", first 80 chars: " << (path_gcode.length() > 0 ? path_gcode.substr(0, std::min<size_t>(80, path_gcode.length())) : "(empty)");
+                }
+            }
+
+            size_t gcode_added = gcode.length() - gcode_length_before;
+            BOOST_LOG_TRIVIAL(warning) << "   Generated G-code for " << path_count << " paths at Z=" << z
+                                      << ", added " << gcode_added << " characters, total now: " << gcode.length();
+        }
+    }
+
+    // 🔧 恢复原始的m_nominal_z
+    m_nominal_z = saved_nominal_z;
+    BOOST_LOG_TRIVIAL(warning) << "✅ Restored m_nominal_z to " << m_nominal_z;
+
+    BOOST_LOG_TRIVIAL(warning) << "✅ Generated extra vertical brim G-code: " << gcode.length() << " characters";
+
+    // 恢复外部移动路径设置
+    m_avoid_crossing_perimeters.use_external_mp(false);
+
+    // 恢复原点
+    set_origin(Vec2d::Zero());
+
+    return gcode;
+}
+
 // 🆕 生成垂直brim的G-code
 std::string GCode::generate_vertical_brim(
     const Layer& layer,
@@ -4953,6 +5062,29 @@ LayerResult GCode::process_layer(
 
     if (m_wipe_tower)
         m_wipe_tower->set_is_first_print(true);
+
+    // 🆕 Belt打印机：在第一层之前生成额外的独立垂直brim
+    if (first_layer) {
+        std::vector<const PrintObject*> processed_objects;
+        for (const LayerToPrint& l : layers) {
+            if (l.object_layer) {
+                const PrintObject* print_object = l.object_layer->object();
+                if (print_object && std::find(processed_objects.begin(), processed_objects.end(), print_object) == processed_objects.end()) {
+                    processed_objects.push_back(print_object);
+                    
+                    if (!print_object->extra_vertical_brim_by_z().empty()) {
+                        BOOST_LOG_TRIVIAL(warning) << "🆕 Generating extra vertical brim before first layer for object " << print_object->get_id();
+                        // 🔧 修复：只生成一次，使用第一个可用的挤出机（通常brim使用主挤出机）
+                        // 之前的循环会导致多挤出机打印时重复生成
+                        if (!layer_tools.extruders.empty()) {
+                            unsigned int extruder_id = layer_tools.extruders.front();
+                            gcode += generate_extra_vertical_brim(*print_object, extruder_id);
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // Extrude the skirt, brim, support, perimeters, infill ordered by the extruders.
     for (unsigned int extruder_id : layer_tools.extruders)

@@ -1,50 +1,81 @@
 === Brim Debug Log ===
-Timestamp: 1763949388
+Timestamp: 1763960767
 
 
 ════════════════════════════════════════════════════════════════
 🎯 Starting brim generation for nearby objects
-   - Total objects: 1
+   - Total objects: 2
    - Total extruders: 1
 ════════════════════════════════════════════════════════════════
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔧 Processing Extruder 1
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   - Other objects areas collected: 0 polygons
-🎯 Object 153 (extruder 1):
-   - Object islands: 2 polygons
-   - Original model contour: 2 polygons
-   - Brim areas generated: 2 polygons
-   - No-brim areas: 2 polygons
-   - Total brim area: 712722779960703490193358848.00 mm²
+   - Other objects areas collected: 1 polygons
+🎯 Object 87 (extruder 1):
+   - Object islands: 1 polygons
+   - Original model contour: 1 polygons
+   - Brim areas generated: 1 polygons
+   - No-brim areas: 1 polygons
+   - Total brim area: 330394475304879998290100224.00 mm²
    - Instance shift: (125.00, 499.50) mm
-   - No-brim area for other objects: 2 polygons (original model)
-   - BrimAreaMap stored: 2 polygons
+   - Brim after diff with other objects: 1 -> 1 polygons
+   - No-brim area for other objects: 1 polygons (original model)
+   - BrimAreaMap stored: 1 polygons
+
+   - Other objects areas collected: 1 polygons
+🎯 Object 88 (extruder 1):
+   - Object islands: 1 polygons
+   - Original model contour: 1 polygons
+   - Brim areas generated: 1 polygons
+   - No-brim areas: 1 polygons
+   - Total brim area: 330394475304879998290100224.00 mm²
+   - Instance shift: (113.47, 487.38) mm
+   - Brim after diff with other objects: 1 -> 1 polygons
+   - No-brim area for other objects: 1 polygons (original model)
+   - BrimAreaMap stored: 1 polygons
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔍 Phase 2: Filtering brim with no-brim areas
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔍 Filtering Object 153:
-   - Original brim: 2 polygons, 712722779960620064748601344.00 mm²
+🔍 Filtering Object 87:
+   - Original brim: 1 polygons, 297421234703555990418096128.00 mm²
+   - Adding no-brim (island+gap) from Object 88: 1 polygons
    - Added bed boundary
-   - Total no-brim polygons: 1 (from 0 other objects)
-   - After filtering: 2 polygons, 712722779960620064748601344.00 mm²
+   - Total no-brim polygons: 2 (from 1 other objects)
+   - After filtering: 1 polygons, 295898675105811991915134976.00 mm²
+   - Area removed: 1522559597744000113573888.00 mm²
+
+🔍 Filtering Object 88:
+   - Original brim: 1 polygons, 246038466651583997531914240.00 mm²
+   - Adding no-brim (island+gap) from Object 87: 1 polygons
+   - Added bed boundary
+   - Total no-brim polygons: 2 (from 1 other objects)
+   - After filtering: 1 polygons, 246038466651583997531914240.00 mm²
    - Area removed: 0.00 mm²
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔍 Phase 3: Connectivity filtering
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔍 Checking connectivity for Object 153:
-   - Brim areas to check: 2
-   - Total other objects with brim: 0
-   - Current object islands: 2 polygons
-   - Area 0 (358240241067916006715817984.00 mm²): islands=1, selfOther=0, otherObj=0
-   - Area 1 (354482538892703989313306624.00 mm²): islands=1, selfOther=0, otherObj=0
-   - Result: kept 2, dropped 0 areas
+🔍 Checking connectivity for Object 87:
+   - Brim areas to check: 1
+   - Other Object 88 has 1 brim areas
+   - Total other objects with brim: 1
+   - Current object islands: 1 polygons
+   - Area 0 (295898675105811991915134976.00 mm²): islands=1, selfOther=0, otherObj=1
+   - Result: kept 1, dropped 0 areas
+
+🔍 Checking connectivity for Object 88:
+   - Brim areas to check: 1
+   - Other Object 87 has 1 brim areas
+   - Total other objects with brim: 1
+   - Current object islands: 1 polygons
+   - Area 0 (246038466651583997531914240.00 mm²): islands=1, selfOther=0, otherObj=1
+   - Result: kept 1, dropped 0 areas
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ✅ Brim generation complete
-   - Total objects: 1
-   - Object 153: 2 areas, 712722779960620064748601344.00 mm²
+   - Total objects: 2
+   - Object 87: 1 areas, 295898675105811991915134976.00 mm²
+   - Object 88: 1 areas, 246038466651583997531914240.00 mm²
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

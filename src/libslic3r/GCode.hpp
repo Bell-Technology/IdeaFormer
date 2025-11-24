@@ -347,6 +347,12 @@ private:
         unsigned int extruder_id
     );
 
+    // 🆕 生成额外的独立垂直brim的G-code（不属于任何Layer）
+    std::string generate_extra_vertical_brim(
+        const PrintObject& print_object,
+        unsigned int extruder_id
+    );
+
     LayerResult process_layer(
         const Print                     &print,
         // Set of object & print layers of the same PrintObject and with the same print_z.

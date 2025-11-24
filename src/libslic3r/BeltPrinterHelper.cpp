@@ -1274,6 +1274,62 @@ void BeltPrinterHelper::generate_vertical_brim_for_layers(
             layer->vertical_brim_paths.clear();
         }
     }
+
+    // 🆕 方案4：生成独立的额外垂直brim（不属于任何Layer）
+    coordf_t brim_extension_distance = 5.0;  // 向下扩展5mm
+    coordf_t layer_height = print_object->config().layer_height.value;
+
+    // 获取模型的最小z（第一层的slice_z）
+    coordf_t model_min_z = print_object->layers().empty() ? 0 : print_object->layers().front()->slice_z;
+
+    // 计算额外brim的z范围
+    coordf_t extra_brim_z_min = model_min_z - brim_extension_distance;
+    coordf_t extra_brim_z_max = model_min_z;
+
+    BOOST_LOG_TRIVIAL(warning) << "🆕 Generating extra vertical brim below model: z_range=["
+                              << extra_brim_z_min << ", " << extra_brim_z_max << "], model_min_z=" << model_min_z;
+
+    // 获取brim的挤出参数
+    Flow brim_flow = print_object->print()->brim_flow();
+    double extrusion_width = brim_flow.width();
+    double mm3_per_mm = brim_flow.mm3_per_mm();
+
+    // 清空之前的额外brim
+    print_object->extra_vertical_brim_by_z().clear();
+
+    // 生成额外brim的填充线（每隔layer_height一层）
+    size_t extra_brim_lines = 0;
+    for (coordf_t z = extra_brim_z_min + 0.5 * layer_height; z < extra_brim_z_max; z += layer_height) {
+        std::vector<Line> horizontal_lines = calculate_horizontal_fill_lines(
+            transformed_brim_regions,
+            z,
+            0.4  // 填充间距
+        );
+
+        if (!horizontal_lines.empty()) {
+            // 🆕 将额外的brim线添加到对应Z坐标的集合中
+            ExtrusionEntityCollection& brim_at_z = print_object->extra_vertical_brim_by_z()[z];
+
+            for (const Line& line : horizontal_lines) {
+                ExtrusionPath path;
+                path.polyline.points = {line.a, line.b};
+                path.set_extrusion_role(erBrim);
+                path.width = extrusion_width;
+                path.height = layer_height;
+                path.mm3_per_mm = mm3_per_mm;
+
+                brim_at_z.entities.emplace_back(new ExtrusionPath(std::move(path)));
+            }
+
+            extra_brim_lines += horizontal_lines.size();
+
+            BOOST_LOG_TRIVIAL(warning) << "🔍 Extra brim at Z=" << z
+                                      << ": generated " << horizontal_lines.size() << " lines";
+        }
+    }
+
+    BOOST_LOG_TRIVIAL(warning) << "✅ Generated " << extra_brim_lines << " extra vertical brim lines (independent of layers)";
+
     
     size_t total_lines_generated = 0;
     
