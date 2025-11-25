@@ -1,18 +1,30 @@
 === Brim Debug Log ===
-Timestamp: 1764048564
+Timestamp: 1764051349
 
 
 ════════════════════════════════════════════════════════════════
 🎯 Starting brim generation for nearby objects
-   - Total objects: 2
+   - Total objects: 3
    - Total extruders: 1
 ════════════════════════════════════════════════════════════════
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔧 Processing Extruder 1
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   - Other objects areas collected: 1 polygons
-🎯 Object 87 (extruder 1):
+   - Other objects areas collected: 2 polygons
+🎯 Object 111 (extruder 1):
+   - Object islands: 1 polygons
+   - Original model contour: 1 polygons
+   - Brim areas generated: 1 polygons
+   - No-brim areas: 1 polygons
+   - Total brim area: 951406475304879972579016704.00 mm²
+   - Instance shift: (64.80, 553.84) mm
+   - Brim after diff with other objects: 1 -> 1 polygons
+   - No-brim area for other objects: 1 polygons (original model)
+   - BrimAreaMap stored: 1 polygons
+
+   - Other objects areas collected: 2 polygons
+🎯 Object 109 (extruder 1):
    - Object islands: 1 polygons
    - Original model contour: 1 polygons
    - Brim areas generated: 1 polygons
@@ -23,8 +35,8 @@ Timestamp: 1764048564
    - No-brim area for other objects: 1 polygons (original model)
    - BrimAreaMap stored: 1 polygons
 
-   - Other objects areas collected: 1 polygons
-🎯 Object 88 (extruder 1):
+   - Other objects areas collected: 2 polygons
+🎯 Object 110 (extruder 1):
    - Object islands: 1 polygons
    - Original model contour: 1 polygons
    - Brim areas generated: 1 polygons
@@ -38,44 +50,67 @@ Timestamp: 1764048564
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔍 Phase 2: Filtering brim with no-brim areas
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔍 Filtering Object 87:
+🔍 Filtering Object 109:
    - Original brim: 1 polygons, 302102976685420014680932352.00 mm²
-   - Adding no-brim (island+gap) from Object 88: 1 polygons
+   - Adding no-brim (island+gap) from Object 110: 1 polygons
+   - Adding no-brim (island+gap) from Object 111: 1 polygons
    - Added bed boundary
-   - Total no-brim polygons: 2 (from 1 other objects)
+   - Total no-brim polygons: 3 (from 2 other objects)
    - After filtering: 1 polygons, 300707291048288017625120768.00 mm²
    - Area removed: 1395685637132000008601600.00 mm²
 
-🔍 Filtering Object 88:
+🔍 Filtering Object 110:
    - Original brim: 1 polygons, 251479898974312018630148096.00 mm²
-   - Adding no-brim (island+gap) from Object 87: 1 polygons
+   - Adding no-brim (island+gap) from Object 109: 1 polygons
+   - Adding no-brim (island+gap) from Object 111: 1 polygons
    - Added bed boundary
-   - Total no-brim polygons: 2 (from 1 other objects)
+   - Total no-brim polygons: 3 (from 2 other objects)
    - After filtering: 1 polygons, 251479898974312018630148096.00 mm²
+   - Area removed: 0.00 mm²
+
+🔍 Filtering Object 111:
+   - Original brim: 1 polygons, 951406475304868015390064640.00 mm²
+   - Adding no-brim (island+gap) from Object 109: 1 polygons
+   - Adding no-brim (island+gap) from Object 110: 1 polygons
+   - Added bed boundary
+   - Total no-brim polygons: 3 (from 2 other objects)
+   - After filtering: 1 polygons, 951406475304868015390064640.00 mm²
    - Area removed: 0.00 mm²
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔍 Phase 3: Connectivity filtering
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔍 Checking connectivity for Object 87:
+🔍 Checking connectivity for Object 109:
    - Brim areas to check: 1
-   - Other Object 88 has 1 brim areas
-   - Total other objects with brim: 1
+   - Other Object 110 has 1 brim areas
+   - Other Object 111 has 1 brim areas
+   - Total other objects with brim: 2
    - Current object islands: 1 polygons
    - Area 0 (300707291048288017625120768.00 mm²): islands=1, selfOther=0, otherObj=1
    - Result: kept 1, dropped 0 areas
 
-🔍 Checking connectivity for Object 88:
+🔍 Checking connectivity for Object 110:
    - Brim areas to check: 1
-   - Other Object 87 has 1 brim areas
-   - Total other objects with brim: 1
+   - Other Object 109 has 1 brim areas
+   - Other Object 111 has 1 brim areas
+   - Total other objects with brim: 2
    - Current object islands: 1 polygons
    - Area 0 (251479898974312018630148096.00 mm²): islands=1, selfOther=0, otherObj=1
    - Result: kept 1, dropped 0 areas
 
+🔍 Checking connectivity for Object 111:
+   - Brim areas to check: 1
+   - Other Object 109 has 1 brim areas
+   - Other Object 110 has 1 brim areas
+   - Total other objects with brim: 2
+   - Current object islands: 1 polygons
+   - Area 0 (951406475304868015390064640.00 mm²): islands=1, selfOther=0, otherObj=0
+   - Result: kept 1, dropped 0 areas
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ✅ Brim generation complete
-   - Total objects: 2
-   - Object 87: 1 areas, 300707291048288017625120768.00 mm²
-   - Object 88: 1 areas, 251479898974312018630148096.00 mm²
+   - Total objects: 3
+   - Object 109: 1 areas, 300707291048288017625120768.00 mm²
+   - Object 110: 1 areas, 251479898974312018630148096.00 mm²
+   - Object 111: 1 areas, 951406475304868015390064640.00 mm²
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

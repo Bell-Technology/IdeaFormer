@@ -432,6 +432,7 @@ private:
     // is enabled
     double          m_last_mm3_mm = 0;
     // Orca: Adaptive PA code segment end
+    double m_reference_bottom_y_max = 0.0;  // 参考对象的底面Y最大值
 
     // Extruding multiple objects with soluble / non-soluble / combined supports
     // on a multi-material printer, trying to minimize tool switches.

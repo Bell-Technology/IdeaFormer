@@ -5157,57 +5157,99 @@ LayerResult GCode::process_layer(
                 if (is_object_first_layer && 
                     m_object_first_global_z.find(print_object) == m_object_first_global_z.end()) {
                     
-                    // 检查是否是第一个对象(通过检查map是否为空)
-                    if (m_object_first_global_z.empty()) {
-                        // 第一个对象,使用当前层的全局Z
-                        m_object_first_global_z[print_object] = layer_tools.print_z;
-                        BOOST_LOG_TRIVIAL(warning) << "🎯 First object " << print_object->get_id() 
-                                                  << " starts at global Z=" << layer_tools.print_z;
-                    } else {
-                        // // 不是第一个对象,使用上一层的全局Z
-                        // m_object_first_global_z[print_object] = 13;
-                        // // m_object_first_global_z[print_object] = last_layer_z;
-                        // BOOST_LOG_TRIVIAL(warning) << "🎯 New object " << print_object->get_id() 
-                        //                           << " first appears at previous layer Z=" << last_layer_z;
+                    // // 检查是否是第一个对象(通过检查map是否为空)
+                    // if (m_object_first_global_z.empty()) {
+                    //     // 第一个对象,使用当前层的全局Z
+                    //     m_object_first_global_z[print_object] = layer_tools.print_z;
+                    //     BOOST_LOG_TRIVIAL(warning) << "🎯 First object " << print_object->get_id() 
+                    //                               << " starts at global Z=" << layer_tools.print_z;
+                    // } else {
+                    //     // // 不是第一个对象,使用上一层的全局Z
+                    //     // m_object_first_global_z[print_object] = 13;
+                    //     // // m_object_first_global_z[print_object] = last_layer_z;
+                    //     // BOOST_LOG_TRIVIAL(warning) << "🎯 New object " << print_object->get_id() 
+                    //     //                           << " first appears at previous layer Z=" << last_layer_z;
 
 
-                        // 不是第一个对象,计算Y差值并转换为Z偏移
+                    //     // 不是第一个对象,计算Y差值并转换为Z偏移
     
-                        // 获取当前对象和第一个对象的底面包围盒Y最大值
-                        const PrintObject* first_object = m_object_first_global_z.begin()->first;  // 第一个记录的对象
+                    //     // 获取当前对象和第一个对象的底面包围盒Y最大值
+                    //     const PrintObject* first_object = m_object_first_global_z.begin()->first;  // 第一个记录的对象
                                         
-                        // 获取两个对象的ModelObject
-                        const ModelObject* current_model = print_object->model_object();
-                        const ModelObject* first_model = first_object->model_object();
+                    //     // 获取两个对象的ModelObject
+                    //     const ModelObject* current_model = print_object->model_object();
+                    //     const ModelObject* first_model = first_object->model_object();
                                         
-                        // 计算底面包围盒
-                        BoundingBoxf3 current_bbox = current_model->instance_bounding_box(0);
-                        BoundingBoxf3 first_bbox = first_model->instance_bounding_box(0);
+                    //     // 计算底面包围盒
+                    //     BoundingBoxf3 current_bbox = current_model->instance_bounding_box(0);
+                    //     BoundingBoxf3 first_bbox = first_model->instance_bounding_box(0);
                                         
-                        // 计算Y差值
-                        double y_diff = current_bbox.max.y() - first_bbox.max.y();
+                    //     // 计算Y差值
+                    //     double y_diff = current_bbox.max.y() - first_bbox.max.y();
                                         
-                        // 转换为Z偏移(使用belt打印机的gantry_angle)
-                        double gantry_angle = print_object->print()->config().gantry_angle.value;
-                        double sec_angle = 1.0 / std::cos(Geometry::deg2rad(gantry_angle));
-                        double z_offset = std::abs(y_diff) * sec_angle;
+                    //     // 转换为Z偏移(使用belt打印机的gantry_angle)
+                    //     double gantry_angle = print_object->print()->config().gantry_angle.value;
+                    //     double sec_angle = 1.0 / std::cos(Geometry::deg2rad(gantry_angle));
+                    //     double z_offset = std::abs(y_diff) * sec_angle;
                                         
-                        // 全局首层Z = 当前对象局部首层Z + Z偏移
-                        m_object_first_global_z[print_object] = current_layer_z - y_diff;
-                        // m_object_first_global_z[print_object] = current_layer_z + z_offset;
+                    //     // 全局首层Z = 当前对象局部首层Z + Z偏移
+                    //     m_object_first_global_z[print_object] = current_layer_z - y_diff;
+                    //     // m_object_first_global_z[print_object] = current_layer_z + z_offset;
                                         
-                        BOOST_LOG_TRIVIAL(warning) << "🎯 New object " << print_object->get_id() 
-                                                  << ": y_diff=" << y_diff
-                                                  << ", z_offset=" << z_offset
-                                                  << ", global_first_z=" << m_object_first_global_z[print_object];
+                    //     BOOST_LOG_TRIVIAL(warning) << "🎯 New object " << print_object->get_id() 
+                    //                               << ": y_diff=" << y_diff
+                    //                               << ", z_offset=" << z_offset
+                    //                               << ", global_first_z=" << m_object_first_global_z[print_object];
 
+                    // }
+
+                    // 🎯 找到底面Y最大值最大的对象作为参考
+                    if (m_object_first_global_z.empty()) {
+                        // 第一次处理对象,需要找到参考对象
+                        const PrintObject* reference_object = nullptr;
+                        double max_bottom_y = std::numeric_limits<double>::lowest();
+
+                        // 遍历所有对象,找到底面Y最大值最大的
+                        for (const PrintObject* obj : print.objects()) {
+                            double bottom_y = get_model_bottom_max_y(obj, obj->print());
+                            if (bottom_y > max_bottom_y) {
+                                max_bottom_y = bottom_y;
+                                reference_object = obj;
+                            }
+                        }
+
+                        // 存储参考对象的底面Y最大值
+                        m_reference_bottom_y_max = max_bottom_y;
+
+                        BOOST_LOG_TRIVIAL(warning) << "🎯 Reference object determined: ID=" << reference_object->get_id()
+                                                  << ", bottom_y_max=" << max_bottom_y;
                     }
+
+                    // 计算当前对象相对于参考对象的偏移
+                    double current_bottom_y = get_model_bottom_max_y(print_object, print_object->print());
+                    double y_diff = current_bottom_y - m_reference_bottom_y_max;
+
+                    // 转换为Z偏移
+                    double gantry_angle = print_object->print()->config().gantry_angle.value;
+                    double sec_angle = 1.0 / std::cos(Geometry::deg2rad(gantry_angle));
+                    double z_offset = std::abs(y_diff) * sec_angle;
+
+                    // 全局首层Z = 当前对象局部首层Z + Z偏移
+                    m_object_first_global_z[print_object] = current_layer_z - y_diff;
+                    // m_object_first_global_z[print_object] = current_layer_z + z_offset;
+
+                    BOOST_LOG_TRIVIAL(warning) << "🎯 Object " << print_object->get_id() 
+                                              << ": bottom_y=" << current_bottom_y
+                                              << ", reference_y=" << m_reference_bottom_y_max
+                                              << ", y_diff=" << y_diff
+                                              << ", z_offset=" << z_offset
+                                              << ", global_first_z=" << m_object_first_global_z[print_object];
                 }
 
-                BOOST_LOG_TRIVIAL(warning) << "🔍 Object " << print_object->get_id() 
-                                          << ": current_z=" << current_layer_z
-                                          << ", first_z=" << first_layer_z
-                                          << ", is_first=" << is_object_first_layer;
+                // BOOST_LOG_TRIVIAL(warning) << "🔍 Object " << print_object->get_id() 
+                //                           << ": current_z=" << current_layer_z
+                //                           << ", first_z=" << first_layer_z
+                //                           << ", is_first=" << is_object_first_layer;
             }
 
             if (print_object && is_object_first_layer && 
@@ -5228,20 +5270,24 @@ LayerResult GCode::process_layer(
                     //           << " (object first layer Z=" << print_object->layers().front()->slice_z << ")";
 
                     // 计算该对象相对于参考对象(第一个对象)的Z偏移
-                    double z_offset_for_brim = 0.0;
+                    // double z_offset_for_brim = 0.0;
 
-                    // 如果不是第一个对象,需要计算Y差值转换的Z偏移
-                    if (print_object->get_id() != 0) {  // 假设第一个对象ID为0
-                        // 这里需要获取之前在BeltPrinterHelper中计算的Y差值
-                        // 或者在这里重新计算
+                    // // 如果不是第一个对象,需要计算Y差值转换的Z偏移
+                    // if (print_object->get_id() != 0) {  // 假设第一个对象ID为0
+                    //     // 这里需要获取之前在BeltPrinterHelper中计算的Y差值
+                    //     // 或者在这里重新计算
 
-                        // 🎯 使用记录的全局首层Z
-                        double global_first_layer_z = m_object_first_global_z[print_object];
-                        double object_local_first_z = print_object->layers().front()->slice_z;
-                        z_offset_for_brim = global_first_layer_z - object_local_first_z;
-                    } else {
-                        z_offset_for_brim = 0.0;  // 第一个对象无偏移
-                    }
+                    //     // 🎯 使用记录的全局首层Z
+                    //     double global_first_layer_z = m_object_first_global_z[print_object];
+                    //     double object_local_first_z = print_object->layers().front()->slice_z;
+                    //     z_offset_for_brim = global_first_layer_z - object_local_first_z;
+                    // } else {
+                    //     z_offset_for_brim = 0.0;  // 第一个对象无偏移
+                    // }
+                    // 🎯 直接使用已存储的全局首层Z计算偏移(所有对象都相对于参考对象计算)
+                    double global_first_layer_z = m_object_first_global_z[print_object];
+                    double object_local_first_z = print_object->layers().front()->slice_z;
+                    double z_offset_for_brim = global_first_layer_z - object_local_first_z;
 
                     
                     
