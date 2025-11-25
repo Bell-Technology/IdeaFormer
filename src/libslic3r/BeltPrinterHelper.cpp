@@ -893,6 +893,7 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
                 }
                 for (const Vec3d& pt : hole_copy) {
                     min_z = std::min(min_z, pt.z());
+                    max_z = std::max(max_z, pt.z());//这边
                 }
             }
         }
@@ -933,6 +934,10 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
 
         }
         double center_z = 0.5 * (min_z + max_z);
+        BOOST_LOG_TRIVIAL(warning) 
+            << "📊 min_z=" << min_z 
+            << ", max_z=" << max_z 
+            << ", center_z=" << center_z;
         
         // 🔧 改进：使用 Brim 孔洞的边界框中心（XY平面）
         // 与模型底面的bbox中心计算方式一致
@@ -984,10 +989,27 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
         double x_offset = contact_info.platform_center.x() - brim_bbox_center_x;
         double y_offset = contact_info.platform_center.y() - brim_bbox_center_y;
         double z_offset = 0.0;
-        if(!has_holes)
+        // if(!has_holes)
+        //     z_offset = contact_info.bottom_contact_point.z() - center_z;
+        // else
+        //     z_offset = contact_info.bottom_contact_point_min.z() - min_z;
+        if (!has_holes) {
             z_offset = contact_info.bottom_contact_point.z() - center_z;
-        else
-            z_offset = contact_info.bottom_contact_point_min.z() - min_z;
+            BOOST_LOG_TRIVIAL(warning) 
+                << "🟢 Condition: no holes"
+                << " | bottom_contact_point.z=" << contact_info.bottom_contact_point.z()
+                << " | center_z=" << center_z
+                << " | z_offset=" << z_offset;
+        } else {
+            // z_offset = contact_info.bottom_contact_point_min.z() - min_z;
+            z_offset = contact_info.bottom_contact_point.z() - center_z;
+            BOOST_LOG_TRIVIAL(warning) 
+                << "🔵 Condition: has holes"
+                << " | bottom_contact_point_min.z=" << contact_info.bottom_contact_point_min.z()
+                << " | min_z=" << min_z
+                << " | center_z=" << center_z
+                << " | z_offset=" << z_offset;
+        }
         // double z_offset = contact_info.bottom_contact_point.z() - min_z;
         BOOST_LOG_TRIVIAL(warning) << "bottom_contact_point.z(): " << contact_info.bottom_contact_point.z();
         BOOST_LOG_TRIVIAL(warning) << "min_z: " << min_z;
