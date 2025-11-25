@@ -294,6 +294,8 @@ private:
     bool is_belt_printer {false};
     using InstanceMap = std::map<size_t, Slic3r::Vec3d>;
     static InstanceMap m_object_instance_max_map;
+    // 在GCode类的private或protected部分添加:
+    std::map<const PrintObject*, double> m_object_first_global_z;  // 记录每个对象首次出现的全局Z
     
     // 动态z基准模型相关变量
     double m_reference_max_y = 0.0;  // 基准模型的底面最大y坐标（用于z偏移计算）
@@ -350,7 +352,8 @@ private:
     // 🆕 生成额外的独立垂直brim的G-code（不属于任何Layer）
     std::string generate_extra_vertical_brim(
         const PrintObject& print_object,
-        unsigned int extruder_id
+        unsigned int extruder_id,
+        double global_z_offset = 0.0
     );
 
     LayerResult process_layer(
