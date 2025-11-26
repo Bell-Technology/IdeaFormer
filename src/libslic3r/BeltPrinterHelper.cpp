@@ -251,7 +251,7 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
     
     // 获取第一层的Z高度
     // 对于底层轮廓，我们使用一个很小的Z值来确保捕获底部
-    float first_layer_z = 0.2f; // 1mm的很小高度来捕获底层
+    float first_layer_z = 0.2f; 
     
     // 如果有层高信息，进行验证但不覆盖动态计算的结果
     if (!print_object->layers().empty()) {
@@ -264,52 +264,51 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
         std::vector<ExPolygons> sliced_layers = slice_mesh_ex(
             raw_mesh.its, zs, slicing_params);
         
-    if (!sliced_layers.empty() && !sliced_layers[0].empty()) {
-        ExPolygons base_contours = std::move(sliced_layers[0]);
+        if (!sliced_layers.empty() && !sliced_layers[0].empty()) {
+            ExPolygons base_contours = std::move(sliced_layers[0]);
 
-        BOOST_LOG_TRIVIAL(warning) << "🔍 Before union_ex: " << base_contours.size() << " polygons";
+            BOOST_LOG_TRIVIAL(warning) << "🔍 Before union_ex: " << base_contours.size() << " polygons";
 
-        // ✅ 只传入外轮廓，避免误识别 holes
-        Polygons outer_only;
-        for (const ExPolygon& expoly : base_contours) {
-            outer_only.push_back(expoly.contour);
-        }
-
-        ExPolygons corrected;
-        std::unordered_map<size_t, size_t> hole_to_outer; // hole_index → outer_index
-
-        for (size_t i = 0; i < base_contours.size(); ++i) {
-            ExPolygon new_poly = base_contours[i];
-        
-            for (size_t j = 0; j < base_contours.size(); ++j) {
-                if (i == j || hole_to_outer.count(j)) continue;
-            
-                const ExPolygon& candidate = base_contours[j];
-            
-                ExPolygons subject = { ExPolygon(candidate.contour) };
-                ExPolygon clip(base_contours[i].contour);
-            
-                if (diff_ex(subject, clip, ApplySafetyOffset::Yes).empty()) {
-                    new_poly.holes.push_back(candidate.contour);
-                    hole_to_outer[j] = i; // 记录归属，避免重复 push
-                }
+            // ✅ 只传入外轮廓，避免误识别 holes
+            Polygons outer_only;
+            for (const ExPolygon& expoly : base_contours) {
+                outer_only.push_back(expoly.contour);
             }
-        
-            corrected.push_back(new_poly);
-        }
 
-        // 最后只保留未被归属为 hole 的轮廓
-        ExPolygons final;
-        for (size_t i = 0; i < corrected.size(); ++i) {
-            if (hole_to_outer.count(i)) continue; // 这个轮廓是 hole，被归属了，跳过
-            final.push_back(corrected[i]);
-        }
+            ExPolygons corrected;
+            std::unordered_map<size_t, size_t> hole_to_outer; // hole_index → outer_index
 
-        contours = std::move(final);
+            for (size_t i = 0; i < base_contours.size(); ++i) {
+                ExPolygon new_poly = base_contours[i];
+            
+                for (size_t j = 0; j < base_contours.size(); ++j) {
+                    if (i == j || hole_to_outer.count(j)) continue;
+                
+                    const ExPolygon& candidate = base_contours[j];
+                
+                    ExPolygons subject = { ExPolygon(candidate.contour) };
+                    ExPolygon clip(base_contours[i].contour);
+                
+                    if (diff_ex(subject, clip, ApplySafetyOffset::Yes).empty()) {
+                        new_poly.holes.push_back(candidate.contour);
+                        hole_to_outer[j] = i; // 记录归属，避免重复 push
+                    }
+                }
+            
+                corrected.push_back(new_poly);
+            }
 
+            // 最后只保留未被归属为 hole 的轮廓
+            ExPolygons final;
+            for (size_t i = 0; i < corrected.size(); ++i) {
+                if (hole_to_outer.count(i)) continue; // 这个轮廓是 hole，被归属了，跳过
+                final.push_back(corrected[i]);
+            }
 
-        BOOST_LOG_TRIVIAL(warning) << "✅ After union_ex: " << contours.size() << " ExPolygons with holes correctly identified";
-    } else {
+            contours = std::move(final);
+
+            BOOST_LOG_TRIVIAL(warning) << "✅ After union_ex: " << contours.size() << " ExPolygons with holes correctly identified";
+        } else {
             BOOST_LOG_TRIVIAL(warning) << "No contours found at first layer Z=" << first_layer_z;
         }
         
@@ -702,7 +701,7 @@ static ObjectContactInfo calculate_object_contact_info(
     
     // 🔧 从变换后的mesh顶点中找底面（Y=bottom_plane_y）上的所有顶点
     // 然后计算这些顶点的 bbox 中心（用于与 Brim 对齐）
-    double tolerance = 0.2;  // 1mm容差
+    double tolerance = 0.2;  
     double min_z_on_bottom_plane = std::numeric_limits<double>::max();
     double max_z_on_bottom_plane = std::numeric_limits<double>::lowest();
     double center_z_on_bottom_plane = 0.0;

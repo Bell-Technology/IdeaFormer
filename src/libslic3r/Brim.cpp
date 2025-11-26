@@ -14,10 +14,6 @@
 #include <numeric>
 #include <unordered_set>
 #include <tbb/parallel_for.h>
-#include <fstream>
-#include <sstream>
-#include <iomanip>
-#include <ctime>
 
 #include <boost/log/trivial.hpp>
 
@@ -1105,7 +1101,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                 
                 if(is_belt_printer){
                     // 🔧 收集所有其他对象的模型区域（包括已处理的对象）
-                    ExPolygons raw_brim;
                     for (const PrintObject* otherObject : print.objects()) {
                         if (otherObject->id() != object->id()) {
                             // 获取其他对象的底层轮廓（考虑belt打印机）
@@ -1116,13 +1111,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                                     ExPolygon shifted_slice = other_slice;
                                     shifted_slice.translate(other_shift);
                                     other_objects_areas.push_back(shifted_slice);
-                                    Polygons raw_brim2 = offset(shifted_slice, brim_width + brim_offset, jtRound, SCALED_RESOLUTION);
-                                    ExPolygons converted;
-                                    for (const Polygon& poly : raw_brim2) {
-                                        converted.push_back(ExPolygon(poly)); // ✅ 构造 ExPolygon
-                                    }
-                                    raw_brim = converted;
-
                                 }
                             }
                         }
@@ -1455,11 +1443,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                 brimAreaMap[object->id()] = diff_ex(brimAreaMap[object->id()], no_brim_area_for_this_object);
             }else{
                 brimAreaMap[object->id()] = diff_ex(brimAreaMap[object->id()], no_brim_area);
-            }
-            
-            double filteredBrimArea = 0;
-            for (const auto& expoly : brimAreaMap[object->id()]) {
-                filteredBrimArea += expoly.area();
             }
         }
 
