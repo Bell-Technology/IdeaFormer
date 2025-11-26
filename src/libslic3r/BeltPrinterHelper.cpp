@@ -264,13 +264,6 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
         std::vector<ExPolygons> sliced_layers = slice_mesh_ex(
             raw_mesh.its, zs, slicing_params);
         
-        /* if (!sliced_layers.empty() && !sliced_layers[0].empty()) {
-            ExPolygons base_contours = std::move(sliced_layers[0]);
-            
-            // 直接使用基础轮廓，不应用实例偏移
-            contours = base_contours;
-            BOOST_LOG_TRIVIAL(debug) << "Using base contours without instance offset";
-        }  */
     if (!sliced_layers.empty() && !sliced_layers[0].empty()) {
         ExPolygons base_contours = std::move(sliced_layers[0]);
 
@@ -282,8 +275,6 @@ ExPolygons BeltPrinterHelper::get_original_bottom_layer_contours(
             outer_only.push_back(expoly.contour);
         }
 
-        // contours = union_ex(outer_only);
-        // contours = std::move(base_contours);
         ExPolygons corrected;
         std::unordered_map<size_t, size_t> hole_to_outer; // hole_index → outer_index
 
@@ -452,14 +443,6 @@ static std::vector<BrimRegion3D> convert_expolygons_to_structured_3d(
                 );
             }
 
-            // size_t index = 0;
-            // for (const ExPolygon& poly : contours) {
-                // BOOST_LOG_TRIVIAL(warning) << "Contour #" << index << " has " << poly.contour.points.size() << " points";
-                // for (size_t h = 0; h < poly.holes.size(); ++h) {
-                //     BOOST_LOG_TRIVIAL(warning) << "  Hole #" << h << " has " << poly.holes[h].points.size() << " points";
-                // }
-            //     index++;
-            // }
         BOOST_LOG_TRIVIAL(warning) << "expoly.contour.points: " << expoly.contour.points.size();
         BOOST_LOG_TRIVIAL(warning) << "expoly.holes.size(): " << expoly.holes.size();
             
@@ -782,12 +765,10 @@ static ObjectContactInfo calculate_object_contact_info(
                 bottom_face_center_x,   // 2D投影中心 X
                 bottom_face_center_y,   // 2D投影中心 Y
                 center_z_on_bottom_plane   // 底面中心 Z
-                // min_z_on_bottom_plane   // 底面最低 Z
             );
             info.bottom_contact_point_min = Vec3d(
                 bottom_face_center_x,   // 2D投影中心 X
                 bottom_face_center_y,   // 2D投影中心 Y
-                // center_z_on_bottom_plane   // 底面中心 Z
                 min_z_on_bottom_plane   // 底面最低 Z
             );
         } else {
@@ -795,12 +776,10 @@ static ObjectContactInfo calculate_object_contact_info(
                 transformed_bbox.center().x(),  // 退化到整体 bbox 中心
                 bottom_plane_y,
                 transformed_bbox.center().z()
-                // transformed_bbox.min.z()
             );
             info.bottom_contact_point_min = Vec3d(
                 transformed_bbox.center().x(),  // 退化到整体 bbox 中心
                 bottom_plane_y,
-                // transformed_bbox.center().z()
                 transformed_bbox.min.z()
             );
         }
@@ -871,22 +850,13 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
         }
         
         const ObjectContactInfo& contact_info = it->second;
-        
-        // for (std::vector<Vec3d>& hole : region->hole_points) {
-        //     if (!hole.empty() && hole.front() != hole.back()) {
-        //         hole.push_back(hole.front()); // 自动闭合
-        //     }
-        // }
 
         // 计算该对象所有Brim区域的孔洞最小Z值
         double min_z = std::numeric_limits<double>::max();
         double max_z = std::numeric_limits<double>::lowest();
-        // bool has_holes = false;
         for (const BrimRegion3D* region : regions) {
             for (const std::vector<Vec3d>& hole : region->hole_points) {
-
-        BOOST_LOG_TRIVIAL(warning) << "hole : region->hole_points";
-                // has_holes = true;
+                BOOST_LOG_TRIVIAL(warning) << "hole : region->hole_points";
                 auto hole_copy = hole; // 复制以便修改
                 if (!hole_copy.empty() && hole_copy.front() != hole_copy.back()) {
                     hole_copy.push_back(hole_copy.front()); // 自动闭合
@@ -899,7 +869,6 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
         }
         
         float              brim_offset;
-        // double             flowWidth  ;
         float              brim_width ;
 
         for (const PrintObject* object : print.objects()) {
@@ -907,19 +876,12 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
                 continue;
             }
             brim_offset = object->config().brim_object_gap.value;
-            // flowWidth   = print.brim_flow().scaled_spacing() * SCALING_FACTOR;
             brim_width  = object->config().brim_width.value;
-
-            
         }
         BOOST_LOG_TRIVIAL(warning) << "brim_width = " << brim_width;
         BOOST_LOG_TRIVIAL(warning) << "brim_offset = " << brim_offset;
         BOOST_LOG_TRIVIAL(warning) << "brim total = " << (brim_width + brim_offset);
 
-
-        // float              brim_offset = scale_(object->config().brim_object_gap.value);
-        // double             flowWidth = print.brim_flow().scaled_spacing() * SCALING_FACTOR;
-        // float              brim_width = scale_(floor(object->config().brim_width.value / flowWidth / 2) * flowWidth * 2);
         // 如果没有孔洞，使用外轮廓的最小Z值
         if (min_z == std::numeric_limits<double>::max()) {
             for (const BrimRegion3D* region : regions) {
@@ -928,10 +890,6 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
                     max_z = std::max(max_z, pt.z());
                 }
             }
-            min_z = min_z /* +brim_width - 0.5 *//* brim_offset*2 */; // 提高到外轮廓上方
-            // min_z = min_z +5; // 提高到外轮廓上方
-        BOOST_LOG_TRIVIAL(warning) << "min_z-45.35: " << min_z;
-
         }
         double center_z = 0.5 * (min_z + max_z);
         BOOST_LOG_TRIVIAL(warning) 
@@ -989,10 +947,6 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
         double x_offset = contact_info.platform_center.x() - brim_bbox_center_x;
         double y_offset = contact_info.platform_center.y() - brim_bbox_center_y;
         double z_offset = 0.0;
-        // if(!has_holes)
-        //     z_offset = contact_info.bottom_contact_point.z() - center_z;
-        // else
-        //     z_offset = contact_info.bottom_contact_point_min.z() - min_z;
         if (!has_holes) {
             z_offset = contact_info.bottom_contact_point.z() - center_z;
             BOOST_LOG_TRIVIAL(warning) 
@@ -1001,7 +955,6 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
                 << " | center_z=" << center_z
                 << " | z_offset=" << z_offset;
         } else {
-            // z_offset = contact_info.bottom_contact_point_min.z() - min_z;
             z_offset = contact_info.bottom_contact_point.z() - center_z;
             BOOST_LOG_TRIVIAL(warning) 
                 << "🔵 Condition: has holes"
@@ -1010,12 +963,10 @@ static std::vector<BrimRegion3D> apply_model_aligned_brim_offset(
                 << " | center_z=" << center_z
                 << " | z_offset=" << z_offset;
         }
-        // double z_offset = contact_info.bottom_contact_point.z() - min_z;
         BOOST_LOG_TRIVIAL(warning) << "bottom_contact_point.z(): " << contact_info.bottom_contact_point.z();
         BOOST_LOG_TRIVIAL(warning) << "min_z: " << min_z;
         BOOST_LOG_TRIVIAL(warning) << "z_offset: " << z_offset;
 
-        
         // 应用偏移到该对象的所有Brim区域
         for (const BrimRegion3D* region : regions) {
             BrimRegion3D offset_region(region->object_id, region->region_index, region->is_support_brim);
@@ -1572,72 +1523,9 @@ void BeltPrinterHelper::generate_belt_printer_brim(
                     BOOST_LOG_TRIVIAL(warning) << "⚠️ Skipping PrintObject (null or no layers)";
                 }
             }
-
-
-            // ✅ 累积已处理的 Brim 区域（用于后续排斥）
-            // ExPolygons accumulated_brim;
-
-            // for (size_t obj_index = 0; obj_index < print.objects().size(); ++obj_index) {
-            //     const PrintObject* print_object = print.objects()[obj_index];
-            //     if (!print_object || print_object->layers().empty()) {
-            //         BOOST_LOG_TRIVIAL(warning) << "⚠️ Skipping PrintObject (null or no layers)";
-            //         continue;
-            //     }
-            
-            //     ObjectID current_object_id = print_object->id();
-            
-            //     // ✅ 收集当前对象的 Brim 区域
-            //     std::vector<BrimRegion3D> object_brim_regions;
-            //     for (const BrimRegion3D& region : transformed_brim_regions) {
-            //         if (region.object_id.id == current_object_id.id) {
-            //             object_brim_regions.push_back(region);
-            //         }
-            //     }
-            
-            //     std::vector<BrimRegion3D> filtered_brim_regions;
-            
-            //     for (const BrimRegion3D& region : object_brim_regions) {
-            //         ExPolygon poly;
-            //         poly.contour = to_Polygon_XZ(region.contour_points);
-            //         for (const auto& hole : region.hole_points) {
-            //             poly.holes.push_back(to_Polygon_XZ(hole));
-            //         }
-                
-            //         ExPolygons input = { poly };
-                
-            //         // ✅ 第一个对象不做排斥，直接保留
-            //         ExPolygons result;
-            //         if (obj_index == 0) {
-            //             result = input;
-            //         } else {
-            //             result = diff_ex(input, accumulated_brim, ApplySafetyOffset::Yes);
-            //         }
-                
-            //         for (const ExPolygon& f : result) {
-            //             BrimRegion3D new_region(region.object_id, region.region_index, region.is_support_brim);
-            //             new_region.contour_points = to_Vec3d_XZ(f.contour);
-            //             for (const Polygon& h : f.holes) {
-            //                 new_region.hole_points.push_back(to_Vec3d_XZ(h));
-            //             }
-            //             filtered_brim_regions.push_back(std::move(new_region));
-            //             accumulated_brim.push_back(f); // ✅ 将当前保留区域加入累积排斥区域
-            //         }
-            //     }
-            
-            //     // ✅ 生成竖直 Brim（使用排斥后的区域）
-            //     generate_vertical_brim_for_layers(
-            //         filtered_brim_regions,
-            //         const_cast<PrintObject*>(print_object)
-            //     );
-            // }
-
-            
         } else {
-            BOOST_LOG_TRIVIAL(info) << "ℹ️ No belt printer transformation needed (gantry_angle: " << gantry_angle << "°)";
+            BOOST_LOG_TRIVIAL(warning) << "ℹ️ No belt printer transformation needed (gantry_angle: " << gantry_angle << "°)";
         }
-        
-        BOOST_LOG_TRIVIAL(info) << "✅ Belt printer brim processing completed successfully";
-        
     } catch (const std::exception& e) {
         BOOST_LOG_TRIVIAL(error) << "❌ Error in belt printer brim processing: " << e.what();
     }

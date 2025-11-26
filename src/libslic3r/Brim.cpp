@@ -31,27 +31,6 @@
 
 namespace Slic3r {
 
-// 🔍 调试日志辅助函数
-static std::ofstream* g_brim_debug_log = nullptr;
-
-static void BRIM_LOG(const std::string& message) {
-    if (!g_brim_debug_log) {
-        std::string log_path = "D:/htools/orca/8_04/IdeaFormer/brim_debug.txt";
-        g_brim_debug_log = new std::ofstream(log_path, std::ios::out | std::ios::trunc);
-        if (g_brim_debug_log->is_open()) {
-            *g_brim_debug_log << "=== Brim Debug Log ===" << std::endl;
-            *g_brim_debug_log << "Timestamp: " << std::time(nullptr) << std::endl;
-            *g_brim_debug_log << std::endl;
-        }
-    }
-    if (g_brim_debug_log && g_brim_debug_log->is_open()) {
-        *g_brim_debug_log << message << std::endl;
-        g_brim_debug_log->flush();  // 立即刷新到文件
-    }
-    // 同时输出到控制台
-    BOOST_LOG_TRIVIAL(warning) << message;
-}
-
 // 🆕 辅助函数：获取用于brim计算的正确层数据
 static ExPolygons get_first_layer_slices_for_brim(const PrintObject* object) {
     // 检查是否为45°打印机
@@ -1080,72 +1059,13 @@ static ExPolygons outer_inner_brim_area(const Print& print,
     std::map<ObjectID, ExPolygons> noBrimAreaMap;
     auto bedPoly = Model::getBedPolygon();
     auto bedExPoly = diff_ex((offset(bedPoly, scale_(30.), jtRound, SCALED_RESOLUTION)), { bedPoly });
-
-    BRIM_LOG("");
-    BRIM_LOG("════════════════════════════════════════════════════════════════");
-    BRIM_LOG("🎯 Starting brim generation for nearby objects");
-    BRIM_LOG("   - Total objects: " + std::to_string(print.objects().size()));
-    BRIM_LOG("   - Total extruders: " + std::to_string(printExtruders.size()));
-    BRIM_LOG("════════════════════════════════════════════════════════════════");
-    BRIM_LOG("");
     
     for (unsigned int extruderNo : printExtruders) {
         ++extruderNo;
-        BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-        BRIM_LOG("🔧 Processing Extruder " + std::to_string(extruderNo));
-        BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-        
-        // const PrintObject* object = print.get_object(objectWithExtruder.first);
-
-        // float              brim_offset = scale_(object->config().brim_object_gap.value);
-        // double             flowWidth = print.brim_flow().scaled_spacing() * SCALING_FACTOR;
-        // float              brim_width = scale_(floor(object->config().brim_width.value / flowWidth / 2) * flowWidth * 2);
 
         std::map<ObjectID, ExPolygons> rawBrimMap;      // 每个对象的原始 Brim 区域
         std::map<ObjectID, ExPolygons> filteredBrimMap; // 每个对象排斥后的 Brim 区域
         bool              has_any_brim = false;
-
-        // for (size_t i = 0; i < objPrintVec.size(); ++i) {
-        //     const ObjectID& obj_id = objPrintVec[i].first;
-        //     const PrintObject* object = print.get_object(obj_id);
-        //     if (!object || object->layers().empty()) continue;
-        
-        //     // 获取底层轮廓并应用实例偏移
-        //     ExPolygons base_slices = get_first_layer_slices_for_brim(object);
-        //     ExPolygons translated;
-        //     for (const PrintInstance& instance : object->instances()) {
-        //         for (const ExPolygon& slice : base_slices) {
-        //             ExPolygon shifted = slice;
-        //             shifted.translate(instance.shift_without_plate_offset());
-        //             translated.push_back(shifted);
-        //         }
-        //     }
-        
-        //     // 构造原始 Brim 区域
-        //     ExPolygons raw_brim ;
-        //     Polygons raw_brim2 = offset(translated, brim_width + brim_offset, jtRound, SCALED_RESOLUTION);
-
-        //     ExPolygons converted;
-        //     for (const Polygon& poly : raw_brim2) {
-        //         converted.push_back(ExPolygon(poly)); // ✅ 构造 ExPolygon
-        //     }
-        //     raw_brim = converted;
-        //     rawBrimMap[obj_id] = raw_brim;
-        
-        //     // 构造排斥区域：前面对象的 rawBrimMap 合并
-        //     ExPolygons exclusion;
-        //     for (size_t j = 0; j < i; ++j) {
-        //         const ObjectID& prev_id = objPrintVec[j].first;
-        //         const auto it = rawBrimMap.find(prev_id);
-        //         if (it != rawBrimMap.end()) {
-        //             exclusion.insert(exclusion.end(), it->second.begin(), it->second.end());
-        //         }
-        //     }
-        
-        //     // 做差集排斥
-        //     ExPolygons filtered = exclusion.empty() ? raw_brim : diff_ex(raw_brim, exclusion, ApplySafetyOffset::Yes);
-        //     filteredBrimMap[obj_id] = filtered;
-        // }
 
         for (const auto& objectWithExtruder : objPrintVec) {
             const PrintObject* object = print.get_object(objectWithExtruder.first);
@@ -1245,7 +1165,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                         }
                     }
                 }
-                BRIM_LOG("   - Other objects areas collected: " + std::to_string(other_objects_areas.size()) + " polygons");
                 // BBS: brims are generated by volume groups
                 for (const auto& volumeGroup : object->firstLayerObjGroups()) {
                     // find volumePtrs included in this group
@@ -1401,32 +1320,16 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                 // BBS: Get original model contour (without offset) for no-brim area
                 ExPolygons original_model_contour = get_first_layer_slices_for_brim(object);
 
-                std::ostringstream oss;
-                oss << "🎯 Object " << object->id().id << " (extruder " << extruderNo << "):";
-                BRIM_LOG(oss.str());
-                BRIM_LOG("   - Object islands: " + std::to_string(objectIsland.size()) + " polygons");
-                BRIM_LOG("   - Original model contour: " + std::to_string(original_model_contour.size()) + " polygons");
-                BRIM_LOG("   - Brim areas generated: " + std::to_string(brim_area_object.size()) + " polygons");
-                BRIM_LOG("   - No-brim areas: " + std::to_string(no_brim_area_object.size()) + " polygons");
                 if (!brim_area_object.empty()) {
                     double totalBrimArea = 0;
                     for (const auto& expoly : brim_area_object) {
                         totalBrimArea += expoly.area();
                     }
-                    oss.str("");
-                    oss << "   - Total brim area: " << std::fixed << std::setprecision(2) 
-                        << totalBrimArea / (SCALING_FACTOR * SCALING_FACTOR) << " mm²";
-                    BRIM_LOG(oss.str());
                 }
 
                 brimToWrite.at(object->id()).obj = false;
                 for (const PrintInstance& instance : object->instances()) {
                     Point instance_shift = instance.shift_without_plate_offset();
-                    oss.str("");
-                    oss << "   - Instance shift: (" << std::fixed << std::setprecision(2)
-                        << unscale<double>(instance_shift.x()) << ", " 
-                        << unscale<double>(instance_shift.y()) << ") mm";
-                    BRIM_LOG(oss.str());
                     
                     if (!brim_area_object.empty()) {
                         // 🔧 将裙边平移到世界坐标系
@@ -1451,11 +1354,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                             if (!exclusion_area.empty()) {
                                 brim_translated = diff_ex(brim_translated, exclusion_area, ApplySafetyOffset::Yes);
                             }
-
-                            // if (!raw_brim.empty()) {
-                            //     brim_translated = diff_ex(brim_translated, raw_brim);
-                            // }
-                            BRIM_LOG("   - Brim after diff with other objects: " + std::to_string(before_diff) + " -> " + std::to_string(brim_translated.size()) + " polygons");
                         }
                         
                         // 存储到brimAreaMap（已经是平移后的坐标）
@@ -1474,15 +1372,8 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                     // Other objects' brim should NOT overlap with this object's actual model
                     // Use original contour, NOT the offset island, to allow brim to get closer
                     ExPolygons no_brim_for_others = original_model_contour;
-                    BRIM_LOG("   - No-brim area for other objects: " + std::to_string(no_brim_for_others.size()) + " polygons (original model)");
                     append_and_translate(noBrimAreaMap[object->id()], no_brim_for_others, instance);
- 
                 }
-                if (brimAreaMap.find(object->id()) != brimAreaMap.end()) {
-                    BRIM_LOG("   - BrimAreaMap stored: " + std::to_string(brimAreaMap[object->id()].size()) + " polygons");
-                }
-                BRIM_LOG("");  // Empty line for readability
-                // 已经在上面的循环中添加到brim_area了，不需要再次添加
             }
             support_material_extruder = object->config().support_filament;
             if (support_material_extruder == 0 && object->has_support_material()) {
@@ -1557,13 +1448,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
         // }
     }
     
-    // 🔍 保存no_brim_area
-
-    
-    BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    BRIM_LOG("🔍 Phase 2: Filtering brim with no-brim areas");
-    BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    
     for (const PrintObject* object : print.objects()) {
         if (brimAreaMap.find(object->id()) != brimAreaMap.end())
         {
@@ -1573,15 +1457,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                 originalBrimArea += expoly.area();
             }
             
-            std::ostringstream oss;
-            oss << "🔍 Filtering Object " << object->id().id << ":";
-            BRIM_LOG(oss.str());
-            oss.str("");
-            oss << "   - Original brim: " << originalBrim.size() << " polygons, " 
-                << std::fixed << std::setprecision(2)
-                << originalBrimArea / (SCALING_FACTOR * SCALING_FACTOR) << " mm²";
-            BRIM_LOG(oss.str());
-            
             // BBS: build no-brim area for this object from all OTHER objects' no-brim areas
             // Use objectIsland (model + gap) instead of just model, to respect brim_object_gap
             ExPolygons no_brim_area_for_this_object;
@@ -1590,23 +1465,13 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                 if (otherObject->id() != object->id() && objectIslandsMap.find(otherObject->id()) != objectIslandsMap.end()) {
                     size_t noBrimCount = objectIslandsMap[otherObject->id()].size();
                     expolygons_append(no_brim_area_for_this_object, objectIslandsMap[otherObject->id()]);
-                    oss.str("");
-                    oss << "   - Adding no-brim (island+gap) from Object " << otherObject->id().id 
-                        << ": " << noBrimCount << " polygons";
-                    BRIM_LOG(oss.str());
                     otherObjectCount++;
                 }
             }
             // Also add bed boundary
             if (!bedExPoly.empty()) {
                 no_brim_area_for_this_object.push_back(bedExPoly.front());
-                BRIM_LOG("   - Added bed boundary");
             }
-            
-            oss.str("");
-            oss << "   - Total no-brim polygons: " << no_brim_area_for_this_object.size() 
-                << " (from " << otherObjectCount << " other objects)";
-            BRIM_LOG(oss.str());
             
             brimAreaMap[object->id()] = diff_ex(brimAreaMap[object->id()], no_brim_area_for_this_object);
     BOOST_LOG_TRIVIAL(warning) << "brimAreaMap[object->id()] brimAreaMap.size(): #"  << brimAreaMap.size();
@@ -1615,20 +1480,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             for (const auto& expoly : brimAreaMap[object->id()]) {
                 filteredBrimArea += expoly.area();
             }
-            
-            oss.str("");
-            oss << "   - After filtering: " << brimAreaMap[object->id()].size() << " polygons, "
-                << std::fixed << std::setprecision(2)
-                << filteredBrimArea / (SCALING_FACTOR * SCALING_FACTOR) << " mm²";
-            BRIM_LOG(oss.str());
-            oss.str("");
-            oss << "   - Area removed: " << std::fixed << std::setprecision(2)
-                << (originalBrimArea - filteredBrimArea) / (SCALING_FACTOR * SCALING_FACTOR) << " mm²";
-            BRIM_LOG(oss.str());
-            BRIM_LOG("");
-            
-            // 🔍 保存处理后的brim区域
-
         }
 
         if (supportBrimAreaMap.find(object->id()) != supportBrimAreaMap.end()) {
@@ -1648,19 +1499,9 @@ static ExPolygons outer_inner_brim_area(const Print& print,
 
     brim_area.clear();
 
-    
-    BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    BRIM_LOG("🔍 Phase 3: Connectivity filtering");
-    BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    
     for (const PrintObject* object : print.objects()) {
         // BBS: brim should be contacted to at least one object's island or brim area
         if (brimAreaMap.find(object->id()) != brimAreaMap.end()) {
-            std::ostringstream oss;
-            oss << "🔍 Checking connectivity for Object " << object->id().id << ":";
-            BRIM_LOG(oss.str());
-            BRIM_LOG("   - Brim areas to check: " + std::to_string(brimAreaMap[object->id()].size()));
-            
             // find other objects' brim area
             ExPolygons otherExPolys;
             int otherBrimCount = 0;
@@ -1668,14 +1509,9 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                 if ((otherObject->id() != object->id()) && (brimAreaMap.find(otherObject->id()) != brimAreaMap.end())) {
                     size_t beforeSize = otherExPolys.size();
                     expolygons_append(otherExPolys, brimAreaMap[otherObject->id()]);
-                    oss.str("");
-                    oss << "   - Other Object " << otherObject->id().id 
-                        << " has " << (otherExPolys.size() - beforeSize) << " brim areas";
-                    BRIM_LOG(oss.str());
                     otherBrimCount++;
                 }
             }
-            BRIM_LOG("   - Total other objects with brim: " + std::to_string(otherBrimCount));
 
             auto tempArea = brimAreaMap[object->id()];
     BOOST_LOG_TRIVIAL(warning) << "auto tempArea =  brimAreaMap.size(): #"  << brimAreaMap.size();
@@ -1689,13 +1525,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             ExPolygons currentObjectIslands;
             if (objectIslandsMap.find(object->id()) != objectIslandsMap.end()) {
                 currentObjectIslands = objectIslandsMap[object->id()];
-                BRIM_LOG("   - Current object islands: " + std::to_string(currentObjectIslands.size()) + " polygons");
-            } else {
-                oss.str("");
-                oss << "   - WARNING: No islands found for Object " << object->id().id;
-                BRIM_LOG(oss.str());
-            }
-
+            } 
             int keptAreas = 0;
             int droppedAreas = 0;
             for (int ia = 0; ia != tempArea.size(); ++ia) {
@@ -1711,12 +1541,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                 bool hasIntersectionWithOthers = !intersection_ex(offsetedTa, otherExPolys).empty();
                 
                 double areaSize = tempArea[ia].area() / (SCALING_FACTOR * SCALING_FACTOR);
-                oss.str("");
-                oss << "   - Area " << ia << " (" << std::fixed << std::setprecision(2) << areaSize << " mm²): "
-                    << "islands=" << hasIntersectionWithIslands 
-                    << ", selfOther=" << hasIntersectionWithOther 
-                    << ", otherObj=" << hasIntersectionWithOthers;
-                BRIM_LOG(oss.str());
                 
                 if (hasIntersectionWithIslands || hasIntersectionWithOther || hasIntersectionWithOthers) {
                     brimAreaMap[object->id()].push_back(tempArea[ia]);
@@ -1725,46 +1549,20 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                     droppedAreas++;
                 }
             }
-            
-            BRIM_LOG("   - Result: kept " + std::to_string(keptAreas) + ", dropped " + std::to_string(droppedAreas) + " areas");
-            BRIM_LOG("");
-            
-            // 🔍 保存过滤后的区域
-            
-
-            
-            
+    
             expolygons_append(brim_area, brimAreaMap[object->id()]);
         }
     }
     BOOST_LOG_TRIVIAL(warning) << " brimAreaMap.size(): #"  << brimAreaMap.size();
-    BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    BRIM_LOG("✅ Brim generation complete");
-    BRIM_LOG("   - Total objects: " + std::to_string(print.objects().size()));
     for (const PrintObject* object : print.objects()) {
         if (brimAreaMap.find(object->id()) != brimAreaMap.end()) {
             double totalArea = 0;
             for (const auto& expoly : brimAreaMap[object->id()]) {
                 totalArea += expoly.area();
             }
-            std::ostringstream oss;
-            oss << "   - Object " << object->id().id << ": " 
-                << brimAreaMap[object->id()].size() << " areas, "
-                << std::fixed << std::setprecision(2)
-                << totalArea / (SCALING_FACTOR * SCALING_FACTOR) << " mm²";
-            BRIM_LOG(oss.str());
         }
     }
-    BRIM_LOG("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
     
-    // 关闭日志文件
-    if (g_brim_debug_log && g_brim_debug_log->is_open()) {
-        g_brim_debug_log->close();
-        delete g_brim_debug_log;
-        g_brim_debug_log = nullptr;
-    }
-    
-
     size_t index = 0;
         for (const ExPolygon& poly : brim_area) {
             BOOST_LOG_TRIVIAL(warning) << "outer_inner_brim_area Contour #" << index << " has " << poly.contour.points.size() << " points";

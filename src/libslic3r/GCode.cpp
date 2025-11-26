@@ -4344,12 +4344,6 @@ std::string GCode::generate_extra_vertical_brim(
     // 设置当前对象ID
     m_current_object_id = print_object.get_id();
 
-    // 设置原点
-    // 🔧 修复：BeltPrinterHelper生成的路径已经是世界坐标（包含偏移），不需要再次应用实例偏移
-    // const Point& offset = print_object.instances()[0].shift;
-    // set_origin(unscale(offset));
-    // set_origin(Vec2d::Zero()); // 移到循环内部处理
-
     // 使用外部移动路径
     m_avoid_crossing_perimeters.use_external_mp();
 
@@ -5066,243 +5060,135 @@ LayerResult GCode::process_layer(
     if (m_wipe_tower)
         m_wipe_tower->set_is_first_print(true);
 
-    // 🆕 Belt打印机：在第一层之前生成额外的独立垂直brim
-    // if (first_layer) {
-    //     std::vector<const PrintObject*> processed_objects;
-    //     for (const LayerToPrint& l : layers) {
-    //         if (l.object_layer) {
-    //             const PrintObject* print_object = l.object_layer->object();
-    //             if (print_object && std::find(processed_objects.begin(), processed_objects.end(), print_object) == processed_objects.end()) {
-    //                 processed_objects.push_back(print_object);
-                    
-    //                 if (!print_object->extra_vertical_brim_by_z().empty()) {
-    //                     BOOST_LOG_TRIVIAL(warning) << "🆕 Generating extra vertical brim before first layer for object " << print_object->get_id();
-    //                     // 🔧 修复：只生成一次，使用第一个可用的挤出机（通常brim使用主挤出机）
-    //                     // 之前的循环会导致多挤出机打印时重复生成
-    //                     if (!layer_tools.extruders.empty()) {
-    //                         unsigned int extruder_id = layer_tools.extruders.front();
-    //                         gcode += generate_extra_vertical_brim(*print_object, extruder_id);
-    //                     }
-    //                 }
-    //             }
-    //         }
-    //     }
-    // }
-
-    // 🆕 Belt打印机：为每个对象的首层生成额外的独立垂直brim
-    std::vector<const PrintObject*> processed_objects;
-    // 🔍 诊断：先打印当前层的所有对象信息
-    BOOST_LOG_TRIVIAL(warning) << "🔍 Current layer has " << layers.size() << " objects";
-    for (size_t i = 0; i < layers.size(); ++i) {
-        if (layers[i].object_layer) {
-            const PrintObject* po = layers[i].object_layer->object();
-            bool is_first = (layers[i].object_layer == po->layers().front());
-            BOOST_LOG_TRIVIAL(warning) << "  Object[" << i << "] ID=" << po->get_id() 
-                                      << ", is_first_layer=" << is_first
-                                      << ", layer_z=" << layers[i].object_layer->slice_z
-                                      << ", has_extra_brim=" << !po->extra_vertical_brim_by_z().empty();
-        }
-    }
-
-    // 🔍 诊断：检查每个对象的实际第一层信息
-    for (const LayerToPrint& l : layers) {
-        if (l.object_layer) {
-            const PrintObject* po = l.object_layer->object();
-
-            // 获取该对象的第一层
-            const Layer* first_layer = po->layers().empty() ? nullptr : po->layers().front();
-
-            BOOST_LOG_TRIVIAL(warning) << "🔍 Object " << po->get_id() 
-                                      << ": current_layer_z=" << l.object_layer->slice_z
-                                      << ", first_layer_z=" << (first_layer ? first_layer->slice_z : -1)
-                                      << ", current_layer_ptr=" << (void*)l.object_layer
-                                      << ", first_layer_ptr=" << (void*)first_layer
-                                      << ", layers_count=" << po->layers().size();
-        }
-    }
-
-    // 🆕 用于记录每个对象首次出现时的全局Z坐标
-    // std::map<const PrintObject*, double> object_first_global_z;
-    // const PrintObject* last_object = nullptr;
-    double last_layer_z = 0.0;
-    bool is_new_object_first_layer = false;
-
-
-    for (const LayerToPrint& l : layers) {
-        if (l.object_layer) {
-            const PrintObject* print_object = l.object_layer->object();
-
-            // 检查是否是该对象的第一层
-            // bool is_object_first_layer = (l.object_layer == print_object->layers().front());
-            // BOOST_LOG_TRIVIAL(warning) << "🔍 Checking object " << print_object->get_id() 
-            //                      << ": is_first=" << is_object_first_layer
-            //                      << ", already_processed=" << (std::find(processed_objects.begin(), processed_objects.end(), print_object) != processed_objects.end());
-        
-            if(is_new_object_first_layer){
-                last_layer_z = layer_tools.print_z;
-                is_new_object_first_layer = false;
+    if(is_belt_printer){
+        // 🆕 Belt打印机：为每个对象的首层生成额外的独立垂直brim
+        std::vector<const PrintObject*> processed_objects;
+        // 🔍 诊断：先打印当前层的所有对象信息
+        BOOST_LOG_TRIVIAL(warning) << "🔍 Current layer has " << layers.size() << " objects";
+        for (size_t i = 0; i < layers.size(); ++i) {
+            if (layers[i].object_layer) {
+                const PrintObject* po = layers[i].object_layer->object();
+                bool is_first = (layers[i].object_layer == po->layers().front());
+                BOOST_LOG_TRIVIAL(warning) << "  Object[" << i << "] ID=" << po->get_id() 
+                                          << ", is_first_layer=" << is_first
+                                          << ", layer_z=" << layers[i].object_layer->slice_z
+                                          << ", has_extra_brim=" << !po->extra_vertical_brim_by_z().empty();
             }
-            bool is_object_first_layer = false;
-            if (!print_object->layers().empty()) {
-                double first_layer_z = print_object->layers().front()->slice_z;
-                double current_layer_z = l.object_layer->slice_z;
-                is_object_first_layer = (std::abs(current_layer_z - first_layer_z) < 0.001); // 1微米容差
-                is_new_object_first_layer = true;
-                BOOST_LOG_TRIVIAL(warning) << "🔍 Object " << print_object->get_id() 
-                                          << ": current_z=" << current_layer_z
-                                          << ", first_z=" << first_layer_z
-                                          << ", is_first=" << is_object_first_layer;
+        }
 
-                                          // 🆕 如果是新对象的首层,记录全局Z坐标
-                if (is_object_first_layer && 
-                    m_object_first_global_z.find(print_object) == m_object_first_global_z.end()) {
-                    
-                    // // 检查是否是第一个对象(通过检查map是否为空)
-                    // if (m_object_first_global_z.empty()) {
-                    //     // 第一个对象,使用当前层的全局Z
-                    //     m_object_first_global_z[print_object] = layer_tools.print_z;
-                    //     BOOST_LOG_TRIVIAL(warning) << "🎯 First object " << print_object->get_id() 
-                    //                               << " starts at global Z=" << layer_tools.print_z;
-                    // } else {
-                    //     // // 不是第一个对象,使用上一层的全局Z
-                    //     // m_object_first_global_z[print_object] = 13;
-                    //     // // m_object_first_global_z[print_object] = last_layer_z;
-                    //     // BOOST_LOG_TRIVIAL(warning) << "🎯 New object " << print_object->get_id() 
-                    //     //                           << " first appears at previous layer Z=" << last_layer_z;
+        // 🔍 诊断：检查每个对象的实际第一层信息
+        for (const LayerToPrint& l : layers) {
+            if (l.object_layer) {
+                const PrintObject* po = l.object_layer->object();
+
+                // 获取该对象的第一层
+                const Layer* first_layer = po->layers().empty() ? nullptr : po->layers().front();
+
+                BOOST_LOG_TRIVIAL(warning) << "🔍 Object " << po->get_id() 
+                                          << ": current_layer_z=" << l.object_layer->slice_z
+                                          << ", first_layer_z=" << (first_layer ? first_layer->slice_z : -1)
+                                          << ", current_layer_ptr=" << (void*)l.object_layer
+                                          << ", first_layer_ptr=" << (void*)first_layer
+                                          << ", layers_count=" << po->layers().size();
+            }
+        }
+
+        // 🆕 用于记录每个对象首次出现时的全局Z坐标
+        double last_layer_z = 0.0;
+        bool is_new_object_first_layer = false;
 
 
-                    //     // 不是第一个对象,计算Y差值并转换为Z偏移
-    
-                    //     // 获取当前对象和第一个对象的底面包围盒Y最大值
-                    //     const PrintObject* first_object = m_object_first_global_z.begin()->first;  // 第一个记录的对象
-                                        
-                    //     // 获取两个对象的ModelObject
-                    //     const ModelObject* current_model = print_object->model_object();
-                    //     const ModelObject* first_model = first_object->model_object();
-                                        
-                    //     // 计算底面包围盒
-                    //     BoundingBoxf3 current_bbox = current_model->instance_bounding_box(0);
-                    //     BoundingBoxf3 first_bbox = first_model->instance_bounding_box(0);
-                                        
-                    //     // 计算Y差值
-                    //     double y_diff = current_bbox.max.y() - first_bbox.max.y();
-                                        
-                    //     // 转换为Z偏移(使用belt打印机的gantry_angle)
-                    //     double gantry_angle = print_object->print()->config().gantry_angle.value;
-                    //     double sec_angle = 1.0 / std::cos(Geometry::deg2rad(gantry_angle));
-                    //     double z_offset = std::abs(y_diff) * sec_angle;
-                                        
-                    //     // 全局首层Z = 当前对象局部首层Z + Z偏移
-                    //     m_object_first_global_z[print_object] = current_layer_z - y_diff;
-                    //     // m_object_first_global_z[print_object] = current_layer_z + z_offset;
-                                        
-                    //     BOOST_LOG_TRIVIAL(warning) << "🎯 New object " << print_object->get_id() 
-                    //                               << ": y_diff=" << y_diff
-                    //                               << ", z_offset=" << z_offset
-                    //                               << ", global_first_z=" << m_object_first_global_z[print_object];
+        for (const LayerToPrint& l : layers) {
+            if (l.object_layer) {
+                const PrintObject* print_object = l.object_layer->object();
 
-                    // }
+                // 检查是否是该对象的第一层
+                if(is_new_object_first_layer){
+                    last_layer_z = layer_tools.print_z;
+                    is_new_object_first_layer = false;
+                }
+                bool is_object_first_layer = false;
+                if (!print_object->layers().empty()) {
+                    double first_layer_z = print_object->layers().front()->slice_z;
+                    double current_layer_z = l.object_layer->slice_z;
+                    is_object_first_layer = (std::abs(current_layer_z - first_layer_z) < 0.001); // 1微米容差
+                    is_new_object_first_layer = true;
+                    BOOST_LOG_TRIVIAL(warning) << "🔍 Object " << print_object->get_id() 
+                                              << ": current_z=" << current_layer_z
+                                              << ", first_z=" << first_layer_z
+                                              << ", is_first=" << is_object_first_layer;
 
-                    // 🎯 找到底面Y最大值最大的对象作为参考
-                    if (m_object_first_global_z.empty()) {
-                        // 第一次处理对象,需要找到参考对象
-                        const PrintObject* reference_object = nullptr;
-                        double max_bottom_y = std::numeric_limits<double>::lowest();
+                    // 🆕 如果是新对象的首层,记录全局Z坐标
+                    if (is_object_first_layer && 
+                        m_object_first_global_z.find(print_object) == m_object_first_global_z.end()) {
+                        // 🎯 找到底面Y最大值最大的对象作为参考
+                        if (m_object_first_global_z.empty()) {
+                            // 第一次处理对象,需要找到参考对象
+                            const PrintObject* reference_object = nullptr;
+                            double max_bottom_y = std::numeric_limits<double>::lowest();
 
-                        // 遍历所有对象,找到底面Y最大值最大的
-                        for (const PrintObject* obj : print.objects()) {
-                            double bottom_y = get_model_bottom_max_y(obj, obj->print());
-                            if (bottom_y > max_bottom_y) {
-                                max_bottom_y = bottom_y;
-                                reference_object = obj;
+                            // 遍历所有对象,找到底面Y最大值最大的
+                            for (const PrintObject* obj : print.objects()) {
+                                double bottom_y = get_model_bottom_max_y(obj, obj->print());
+                                if (bottom_y > max_bottom_y) {
+                                    max_bottom_y = bottom_y;
+                                    reference_object = obj;
+                                }
                             }
+
+                            // 存储参考对象的底面Y最大值
+                            m_reference_bottom_y_max = max_bottom_y;
+
+                            BOOST_LOG_TRIVIAL(warning) << "🎯 Reference object determined: ID=" << reference_object->get_id()
+                                                      << ", bottom_y_max=" << max_bottom_y;
                         }
 
-                        // 存储参考对象的底面Y最大值
-                        m_reference_bottom_y_max = max_bottom_y;
+                        // 计算当前对象相对于参考对象的偏移
+                        double current_bottom_y = get_model_bottom_max_y(print_object, print_object->print());
+                        double y_diff = current_bottom_y - m_reference_bottom_y_max;
 
-                        BOOST_LOG_TRIVIAL(warning) << "🎯 Reference object determined: ID=" << reference_object->get_id()
-                                                  << ", bottom_y_max=" << max_bottom_y;
+                        // 转换为Z偏移
+                        double gantry_angle = print_object->print()->config().gantry_angle.value;
+                        double sec_angle = 1.0 / std::cos(Geometry::deg2rad(gantry_angle));
+                        double z_offset = std::abs(y_diff) * sec_angle;
+
+                        // 全局首层Z = 当前对象局部首层Z + Z偏移
+                        m_object_first_global_z[print_object] = current_layer_z - y_diff;
+
+                        BOOST_LOG_TRIVIAL(warning) << "🎯 Object " << print_object->get_id() 
+                                                  << ": bottom_y=" << current_bottom_y
+                                                  << ", reference_y=" << m_reference_bottom_y_max
+                                                  << ", y_diff=" << y_diff
+                                                  << ", z_offset=" << z_offset
+                                                  << ", global_first_z=" << m_object_first_global_z[print_object];
                     }
-
-                    // 计算当前对象相对于参考对象的偏移
-                    double current_bottom_y = get_model_bottom_max_y(print_object, print_object->print());
-                    double y_diff = current_bottom_y - m_reference_bottom_y_max;
-
-                    // 转换为Z偏移
-                    double gantry_angle = print_object->print()->config().gantry_angle.value;
-                    double sec_angle = 1.0 / std::cos(Geometry::deg2rad(gantry_angle));
-                    double z_offset = std::abs(y_diff) * sec_angle;
-
-                    // 全局首层Z = 当前对象局部首层Z + Z偏移
-                    m_object_first_global_z[print_object] = current_layer_z - y_diff;
-                    // m_object_first_global_z[print_object] = current_layer_z + z_offset;
-
-                    BOOST_LOG_TRIVIAL(warning) << "🎯 Object " << print_object->get_id() 
-                                              << ": bottom_y=" << current_bottom_y
-                                              << ", reference_y=" << m_reference_bottom_y_max
-                                              << ", y_diff=" << y_diff
-                                              << ", z_offset=" << z_offset
-                                              << ", global_first_z=" << m_object_first_global_z[print_object];
                 }
 
-                // BOOST_LOG_TRIVIAL(warning) << "🔍 Object " << print_object->get_id() 
-                //                           << ": current_z=" << current_layer_z
-                //                           << ", first_z=" << first_layer_z
-                //                           << ", is_first=" << is_object_first_layer;
-            }
-
-            if (print_object && is_object_first_layer && 
-                std::find(processed_objects.begin(), processed_objects.end(), print_object) == processed_objects.end()) {
-                
-                processed_objects.push_back(print_object);
-                
-                if (!print_object->extra_vertical_brim_by_z().empty()) {
-                    BOOST_LOG_TRIVIAL(warning) << "🆕 Generating extra vertical brim before first layer for object " 
-                                              << print_object->get_id() 
-                                              << " at Z=" << l.object_layer->slice_z;
-
-                    // // 🔧 关键修改：使用当前全局层的Z坐标,而不是对象首层的Z坐标
-                    // double global_z = layer_tools.print_z;  // 或者使用 l.object_layer->slice_z
-                    // BOOST_LOG_TRIVIAL(warning) << "🆕 Generating extra vertical brim for object " 
-                    //           << print_object->get_id() 
-                    //           << " at global Z=" << global_z
-                    //           << " (object first layer Z=" << print_object->layers().front()->slice_z << ")";
-
-                    // 计算该对象相对于参考对象(第一个对象)的Z偏移
-                    // double z_offset_for_brim = 0.0;
-
-                    // // 如果不是第一个对象,需要计算Y差值转换的Z偏移
-                    // if (print_object->get_id() != 0) {  // 假设第一个对象ID为0
-                    //     // 这里需要获取之前在BeltPrinterHelper中计算的Y差值
-                    //     // 或者在这里重新计算
-
-                    //     // 🎯 使用记录的全局首层Z
-                    //     double global_first_layer_z = m_object_first_global_z[print_object];
-                    //     double object_local_first_z = print_object->layers().front()->slice_z;
-                    //     z_offset_for_brim = global_first_layer_z - object_local_first_z;
-                    // } else {
-                    //     z_offset_for_brim = 0.0;  // 第一个对象无偏移
-                    // }
-                    // 🎯 直接使用已存储的全局首层Z计算偏移(所有对象都相对于参考对象计算)
-                    double global_first_layer_z = m_object_first_global_z[print_object];
-                    double object_local_first_z = print_object->layers().front()->slice_z;
-                    double z_offset_for_brim = global_first_layer_z - object_local_first_z;
-
+                if (print_object && is_object_first_layer && 
+                    std::find(processed_objects.begin(), processed_objects.end(), print_object) == processed_objects.end()) {
                     
+                    processed_objects.push_back(print_object);
                     
-                    BOOST_LOG_TRIVIAL(warning) << "🆕 Object " << print_object->get_id() 
-                                            //   << " first layer: global_z=" << global_first_layer_z
-                                            //   << ", local_z=" << object_local_first_z
-                                              << " → z_offset=" << z_offset_for_brim;
+                    if (!print_object->extra_vertical_brim_by_z().empty()) {
+                        BOOST_LOG_TRIVIAL(warning) << "🆕 Generating extra vertical brim before first layer for object " 
+                                                  << print_object->get_id() 
+                                                  << " at Z=" << l.object_layer->slice_z;
 
-                    if (!layer_tools.extruders.empty()) {
-                        unsigned int extruder_id = layer_tools.extruders.front();
-                        gcode += generate_extra_vertical_brim(*print_object, extruder_id, z_offset_for_brim);
+                        double global_first_layer_z = m_object_first_global_z[print_object];
+                        double object_local_first_z = print_object->layers().front()->slice_z;
+                        double z_offset_for_brim = global_first_layer_z - object_local_first_z;
+
+                        BOOST_LOG_TRIVIAL(warning) << "🆕 Object " << print_object->get_id() 
+                                                   << " → z_offset=" << z_offset_for_brim;
+
+                        if (!layer_tools.extruders.empty()) {
+                            unsigned int extruder_id = layer_tools.extruders.front();
+                            gcode += generate_extra_vertical_brim(*print_object, extruder_id, z_offset_for_brim);
+                        }
+                    }else {
+                        BOOST_LOG_TRIVIAL(warning) << "⚠️ Object " << print_object->get_id() 
+                                                  << " has no extra_vertical_brim data!";
                     }
-                }else {
-                    BOOST_LOG_TRIVIAL(warning) << "⚠️ Object " << print_object->get_id() 
-                                              << " has no extra_vertical_brim data!";
                 }
             }
         }
