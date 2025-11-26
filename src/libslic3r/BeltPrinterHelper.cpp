@@ -1249,7 +1249,7 @@ void BeltPrinterHelper::generate_vertical_brim_for_layers(
     }
 
     // 🆕 方案4：生成独立的额外垂直brim（不属于任何Layer）
-    coordf_t brim_extension_distance = 5.0;  // 向下扩展5mm
+    coordf_t brim_extension_distance = print_object->config().brim_width.value;
     coordf_t layer_height = print_object->config().layer_height.value;
 
     // 获取模型的最小z（第一层的slice_z）
@@ -1378,27 +1378,6 @@ static void add_horizontal_lines_to_layer(Layer* layer, const std::vector<Line>&
     
 
 }
-
-
-
-// 🔧 Vec3d → Polygon（投影到 XZ 平面）
-Polygon to_Polygon_XZ(const std::vector<Vec3d>& pts) {
-    Polygon poly;
-    for (const Vec3d& p : pts) {
-        poly.points.emplace_back(p.x(), p.z());
-    }
-    return poly;
-}
-
-// 🔧 Polygon → Vec3d（从 XZ 平面回转，y 固定为 0.0）
-std::vector<Vec3d> to_Vec3d_XZ(const Polygon& poly, double fixed_y = 0.0) {
-    std::vector<Vec3d> pts;
-    for (const Point& p : poly.points) {
-        pts.emplace_back(p(0), fixed_y, p(1));
-    }
-    return pts;
-}
-
 
 // 为带式打印机生成和处理brim数据
 void BeltPrinterHelper::generate_belt_printer_brim(

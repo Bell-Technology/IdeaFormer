@@ -213,6 +213,7 @@ static ExPolygons top_level_outer_brim_area(const Print                   &print
                                             double>& brim_width_map)
 {
     const auto scaled_resolution = scaled<double>(print.config().resolution.value);
+    bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(print.config().gantry_angle.value);
 
     assert(print.objects().size() == bottom_layers_expolygons.size());
     std::unordered_set<size_t> top_level_objects_idx;
@@ -242,7 +243,7 @@ static ExPolygons top_level_outer_brim_area(const Print                   &print
             if ((brim_type == BrimType::btOuterOnly || brim_type == BrimType::btOuterAndInner || brim_type == BrimType::btAutoBrim) && is_top_outer_brim) {
                 ExPolygons outer_brim = diff_ex(offset(ex_poly.contour, brim_width + brim_object_gap, ClipperLib::jtRound, scaled_resolution), offset(ex_poly.contour, brim_object_gap, ClipperLib::jtSquare));
                 // 🔧 减去holes区域（含brim_object_gap间隙），防止brim进入空洞内部
-                if (!ex_poly.holes.empty()) {
+                if (is_belt_printer && !ex_poly.holes.empty()) {
                     Polygons holes_reversed = ex_poly.holes;
                     polygons_reverse(holes_reversed);
                     ExPolygons holes_with_offset = offset_ex(holes_reversed, -brim_object_gap, ClipperLib::jtRound, scaled_resolution);
@@ -293,6 +294,8 @@ static ExPolygons top_level_outer_brim_area(const Print& print, const ConstPrint
     std::map<ObjectID, ExPolygons>& brimAreaMap,
     std::map<ObjectID, ExPolygons>& supportBrimAreaMap, std::vector<std::pair<ObjectID, unsigned int>>& objPrintVec)
 {
+    bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(print.config().gantry_angle.value);
+
     std::unordered_set<size_t> top_level_objects_idx;
     top_level_objects_idx.reserve(top_level_objects_with_brim.size());
     for (const PrintObject* object : top_level_objects_with_brim)
@@ -343,7 +346,7 @@ static ExPolygons top_level_outer_brim_area(const Print& print, const ConstPrint
                         ExPolygons outer_brim = diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION),
                             offset_ex(ex_poly.contour, brim_offset));
                         // 🔧 减去holes区域（含brim_offset间隙），防止brim进入空洞内部
-                        if (!ex_poly.holes.empty()) {
+                        if (is_belt_printer &&!ex_poly.holes.empty()) {
                             // holes向外扩展brim_offset，确保brim与holes保持间隙
                             Polygons holes_reversed = ex_poly.holes;
                             polygons_reverse(holes_reversed);
@@ -410,6 +413,8 @@ static ExPolygons inner_brim_area(const Print                   &print,
                                   const std::vector<ExPolygons> &bottom_layers_expolygons,
                                   const float                    no_brim_offset)
 {
+    bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(print.config().gantry_angle.value);
+
     assert(print.objects().size() == bottom_layers_expolygons.size());
     std::unordered_set<size_t> top_level_objects_idx;
     top_level_objects_idx.reserve(top_level_objects_with_brim.size());
@@ -437,7 +442,7 @@ static ExPolygons inner_brim_area(const Print                   &print,
                 else {
                     ExPolygons outer_brim = diff_ex(offset(ex_poly.contour, brim_width + brim_object_gap, ClipperLib::jtSquare), offset(ex_poly.contour, brim_object_gap, ClipperLib::jtSquare));
                     // 🔧 减去holes区域（含brim_object_gap间隙），防止brim进入空洞内部
-                    if (!ex_poly.holes.empty()) {
+                    if (is_belt_printer && !ex_poly.holes.empty()) {
                         // holes向外扩展brim_object_gap，确保brim与holes保持间隙
                         Polygons holes_reversed = ex_poly.holes;
                         polygons_reverse(holes_reversed);
@@ -480,6 +485,8 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
     std::map<ObjectID, ExPolygons>& supportBrimAreaMap,
     std::vector<std::pair<ObjectID, unsigned int>>& objPrintVec)
 {
+    bool is_belt_printer = BeltPrinterHelper::needs_belt_transformation(print.config().gantry_angle.value);
+
     std::unordered_set<size_t> top_level_objects_idx;
     top_level_objects_idx.reserve(top_level_objects_with_brim.size());
     for (const PrintObject* object : top_level_objects_with_brim)
@@ -533,7 +540,7 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
                         else {
                             ExPolygons outer_brim = diff_ex(offset_ex(ex_poly.contour, brim_width + brim_offset, jtRound, SCALED_RESOLUTION), offset_ex(ex_poly.contour, brim_offset));
                             // 🔧 减去holes区域（含brim_offset间隙），防止brim进入空洞内部
-                            if (!ex_poly.holes.empty()) {
+                            if (is_belt_printer && !ex_poly.holes.empty()) {
                                 // holes向外扩展brim_offset，确保brim与holes保持间隙
                                 Polygons holes_reversed = ex_poly.holes;
                                 polygons_reverse(holes_reversed);
@@ -545,31 +552,35 @@ static ExPolygons inner_brim_area(const Print& print, const ConstPrintObjectPtrs
                     } 
                     
                     if (brim_type == BrimType::btInnerOnly || brim_type == BrimType::btOuterAndInner) {
-                        // 🆕 Belt打印机：过滤小尺寸的holes
-                        Polygons holes_filtered;
-                        if (BeltPrinterHelper::needs_belt_transformation(print.config().gantry_angle.value)) {
-                            for (const Polygon& hole : ex_poly.holes) {
-                                BoundingBox hole_bbox = hole.bounding_box();
-                                double hole_width = std::min(
-                                    unscale<double>(hole_bbox.size().x()), 
-                                    unscale<double>(hole_bbox.size().y())
-                                );
-                                double hole_depth = std::max(
-                                    unscale<double>(hole_bbox.size().x()), 
-                                    unscale<double>(hole_bbox.size().y())
-                                );
-                                
-                                // 只有宽度 >= 10mm 且 深度 >= 7mm 的hole才生成brim
-                                if (hole_width >= 10.0 && hole_depth >= 7.0) {
-                                    holes_filtered.push_back(hole);
+                        if(is_belt_printer){
+                            // 🆕 Belt打印机：过滤小尺寸的holes
+                            Polygons holes_filtered;
+                            if (BeltPrinterHelper::needs_belt_transformation(print.config().gantry_angle.value)) {
+                                for (const Polygon& hole : ex_poly.holes) {
+                                    BoundingBox hole_bbox = hole.bounding_box();
+                                    double hole_width = std::min(
+                                        unscale<double>(hole_bbox.size().x()), 
+                                        unscale<double>(hole_bbox.size().y())
+                                    );
+                                    double hole_depth = std::max(
+                                        unscale<double>(hole_bbox.size().x()), 
+                                        unscale<double>(hole_bbox.size().y())
+                                    );
+
+                                    // 只有宽度 >= 10mm 且 深度 >= 7mm 的hole才生成brim
+                                    if (hole_width >= 10.0 && hole_depth >= 7.0) {
+                                        holes_filtered.push_back(hole);
+                                    }
                                 }
+                            } else {
+                                holes_filtered = ex_poly.holes;
                             }
-                        } else {
-                            holes_filtered = ex_poly.holes;
-                        }
-                        
-                        if (!holes_filtered.empty()) {
-                            append(brim_area_object, diff_ex(offset_ex(holes_filtered, -brim_offset), offset_ex(holes_filtered, -brim_width - brim_offset)));
+
+                            if (!holes_filtered.empty()) {
+                                append(brim_area_object, diff_ex(offset_ex(holes_filtered, -brim_offset), offset_ex(holes_filtered, -brim_width - brim_offset)));
+                            }
+                        }else{
+                            append(brim_area_object, diff_ex(offset_ex(ex_poly.holes, -brim_offset), offset_ex(ex_poly.holes, -brim_width - brim_offset)));
                         }
                     }
                     
@@ -977,56 +988,6 @@ static ExPolygons make_brim_ears(const PrintObject* object, const double& flowWi
     return mouse_ears_ex;
 }
 
-
-struct ClassifiedContour {
-    Polygon contour;
-    bool is_outer_wall = false;
-    bool is_inner_wall = false;
-};
-
-std::vector<ClassifiedContour> classify_expolygons_into_outer_and_inner_walls(const ExPolygons& exps) {
-    std::vector<ClassifiedContour> result;
-
-    std::vector<Polygon> all_contours;
-    for (const ExPolygon& exp : exps) {
-        all_contours.push_back(exp.contour);
-    }
-
-    auto polygon_contains_polygon = [](const Polygon& container, const Polygon& target) -> bool {
-        for (const Point& pt : target.points) {
-            if (!container.contains(pt)) {
-                return false;
-            }
-        }
-        return true;
-    };
-
-    for (size_t i = 0; i < all_contours.size(); ++i) {
-        const Polygon& target = all_contours[i];
-        bool is_nested = false;
-
-        for (size_t j = 0; j < all_contours.size(); ++j) {
-            if (i == j) continue;
-            const Polygon& container = all_contours[j];
-
-            if (polygon_contains_polygon(container, target)) {
-                is_nested = true;
-                break;
-            }
-        }
-
-        ClassifiedContour classified;
-        classified.contour = target;
-        classified.is_outer_wall = !is_nested;
-        classified.is_inner_wall = is_nested;
-
-        result.push_back(classified);
-    }
-
-    return result;
-}
-
-
 //BBS: create all brims
 static ExPolygons outer_inner_brim_area(const Print& print,
     const float no_brim_offset, std::map<ObjectID, ExPolygons>& brimAreaMap,
@@ -1091,7 +1052,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             Polygons           holes_object;
             Polygons           holes_support;
 
-            if(!has_any_brim)
+            if(is_belt_printer && !has_any_brim)
             {
                 for (size_t i = 0; i < objPrintVec.size(); ++i) {
                     const ObjectID& obj_id = objPrintVec[i].first;
@@ -1140,27 +1101,29 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             if (objectWithExtruder.second == extruderNo && brimToWrite.at(object->id()).obj) {
                 double             adhesion = getadhesionCoeff(object);
                 double             maxSpeed = Model::findMaxSpeed(object->model_object());
-                
-                // 🔧 收集所有其他对象的模型区域（包括已处理的对象）
                 ExPolygons other_objects_areas;
-                ExPolygons raw_brim;
-                for (const PrintObject* otherObject : print.objects()) {
-                    if (otherObject->id() != object->id()) {
-                        // 获取其他对象的底层轮廓（考虑belt打印机）
-                        ExPolygons other_slices = get_first_layer_slices_for_brim(otherObject);
-                        for (const PrintInstance& other_instance : otherObject->instances()) {
-                            Point other_shift = other_instance.shift_without_plate_offset();
-                            for (auto& other_slice : other_slices) {
-                                ExPolygon shifted_slice = other_slice;
-                                shifted_slice.translate(other_shift);
-                                other_objects_areas.push_back(shifted_slice);
-                                Polygons raw_brim2 = offset(shifted_slice, brim_width + brim_offset, jtRound, SCALED_RESOLUTION);
-                                ExPolygons converted;
-                                for (const Polygon& poly : raw_brim2) {
-                                    converted.push_back(ExPolygon(poly)); // ✅ 构造 ExPolygon
-                                }
-                                raw_brim = converted;
+                
+                if(is_belt_printer){
+                    // 🔧 收集所有其他对象的模型区域（包括已处理的对象）
+                    ExPolygons raw_brim;
+                    for (const PrintObject* otherObject : print.objects()) {
+                        if (otherObject->id() != object->id()) {
+                            // 获取其他对象的底层轮廓（考虑belt打印机）
+                            ExPolygons other_slices = get_first_layer_slices_for_brim(otherObject);
+                            for (const PrintInstance& other_instance : otherObject->instances()) {
+                                Point other_shift = other_instance.shift_without_plate_offset();
+                                for (auto& other_slice : other_slices) {
+                                    ExPolygon shifted_slice = other_slice;
+                                    shifted_slice.translate(other_shift);
+                                    other_objects_areas.push_back(shifted_slice);
+                                    Polygons raw_brim2 = offset(shifted_slice, brim_width + brim_offset, jtRound, SCALED_RESOLUTION);
+                                    ExPolygons converted;
+                                    for (const Polygon& poly : raw_brim2) {
+                                        converted.push_back(ExPolygon(poly)); // ✅ 构造 ExPolygon
+                                    }
+                                    raw_brim = converted;
 
+                                }
                             }
                         }
                     }
@@ -1195,7 +1158,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                     
                     // 🔧 使用原始的底层轮廓数据而不是变形后的切片数据
                     ExPolygons originalContours = BeltPrinterHelper::get_original_bottom_layer_contours(object, 0.0);
-                    // return originalContours;
                     BOOST_LOG_TRIVIAL(info) << "🔧 Using original bottom layer contours: " << originalContours.size() << " contours";
                     
                     // 如果有原始轮廓数据，使用它；否则回退到原来的切片数据
@@ -1204,7 +1166,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                     
                     for (const ExPolygon& ex_poly : contoursToUse) {
                         BOOST_LOG_TRIVIAL(info) << "🔥 Processing slice with area: " << ex_poly.area();
-                        
                         // BBS: additional brim width will be added if part's adhesion area is too small and brim is not generated
                         float brim_width_mod;
                         if (brim_width < scale_(5.) && has_brim_auto && groupHeight > 10.) {
@@ -1250,7 +1211,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                             ExPolygons brimDiff = diff_ex(outerExpoly, innerExpoly);
                             
                             // 🔧 减去holes区域（含brim_offset间隙），防止brim进入空洞内部（如字母内部）
-                            if (!ex_poly_holes_reversed.empty()) {
+                            if (is_belt_printer && !ex_poly_holes_reversed.empty()) {
                                 // holes向外扩展brim_offset，确保brim与holes保持间隙
                                 ExPolygons holes_with_offset = offset_ex(ex_poly_holes_reversed, -brim_offset, jtRound, SCALED_RESOLUTION);
                                 brimDiff = diff_ex(brimDiff, holes_with_offset);
@@ -1259,50 +1220,61 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                             append(brim_area_object, brimDiff);
                         }
                         if (has_inner_brim) {
-                            // 🆕 Belt打印机：过滤小尺寸的holes，只为大尺寸凹陷生成brim
-                            Polygons holes_to_process;
-                            if (is_belt_printer) {
-                                // 遍历每个hole，检查尺寸
-                                for (const Polygon& hole : ex_poly_holes_reversed) {
-                                    BoundingBox hole_bbox = hole.bounding_box();
-                                    double hole_width = std::min(
-                                        unscale<double>(hole_bbox.size().x()), 
-                                        unscale<double>(hole_bbox.size().y())
-                                    );
-                                    double hole_depth = std::max(
-                                        unscale<double>(hole_bbox.size().x()), 
-                                        unscale<double>(hole_bbox.size().y())
-                                    );
-                                    
-                                    // 只有宽度 >= 10mm 且 深度 >= 7mm 的hole才生成brim
-                                    if (hole_width >= 10.0 && hole_depth >= 7.0) {
-                                        holes_to_process.push_back(hole);
-                                        BOOST_LOG_TRIVIAL(info) << "✅ Generating inner brim for hole (Width: " 
-                                            << hole_width << "mm, Depth: " << hole_depth << "mm)";
-                                    } else {
-                                        BOOST_LOG_TRIVIAL(info) << "⏭️ Skipping inner brim for hole (Width: " 
-                                            << hole_width << "mm, Depth: " << hole_depth 
-                                            << "mm, threshold: W>=10mm AND D>=7mm)";
+                            if (is_belt_printer){
+                                // 🆕 Belt打印机：过滤小尺寸的holes，只为大尺寸凹陷生成brim
+                                Polygons holes_to_process;
+                                {
+                                    // 遍历每个hole，检查尺寸
+                                    for (const Polygon& hole : ex_poly_holes_reversed) {
+                                        BoundingBox hole_bbox = hole.bounding_box();
+                                        double hole_width = std::min(
+                                            unscale<double>(hole_bbox.size().x()), 
+                                            unscale<double>(hole_bbox.size().y())
+                                        );
+                                        double hole_depth = std::max(
+                                            unscale<double>(hole_bbox.size().x()), 
+                                            unscale<double>(hole_bbox.size().y())
+                                        );
+
+                                        // 只有宽度 >= 10mm 且 深度 >= 7mm 的hole才生成brim
+                                        if (hole_width >= 10.0 && hole_depth >= 7.0) {
+                                            holes_to_process.push_back(hole);
+                                            BOOST_LOG_TRIVIAL(info) << "✅ Generating inner brim for hole (Width: " 
+                                                << hole_width << "mm, Depth: " << hole_depth << "mm)";
+                                        } else {
+                                            BOOST_LOG_TRIVIAL(info) << "⏭️ Skipping inner brim for hole (Width: " 
+                                                << hole_width << "mm, Depth: " << hole_depth 
+                                                << "mm, threshold: W>=10mm AND D>=7mm)";
+                                        }
                                     }
                                 }
-                            } else {
-                                // 非Belt打印机：处理所有holes
-                                holes_to_process = ex_poly_holes_reversed;
-                            }
-                            
-                            // 只为通过尺寸检查的holes生成brim
-                            if (!holes_to_process.empty()) {
+
+                                // 只为通过尺寸检查的holes生成brim
+                                if (!holes_to_process.empty()) {
+                                    ExPolygons outerExpoly;
+                                    auto innerExpoly = offset_ex(holes_to_process, -brim_width - brim_offset);
+                                    if (use_brim_ears) {
+                                        outerExpoly = make_brim_ears(object, flowWidth, brim_offset, flow, false);
+                                    } else if (use_auto_brim_ears) {
+                                        coord_t size_ear = (brim_width - brim_offset - flow.scaled_spacing());
+                                        outerExpoly = make_brim_ears_auto(offset_ex(holes_to_process, -brim_offset), size_ear, ear_detection_length, brim_ears_max_angle, false);
+                                    } else {
+                                        outerExpoly = offset_ex(holes_to_process, -brim_offset);
+                                    }
+                                    append(brim_area_object, intersection_ex(diff_ex(outerExpoly, innerExpoly), holes_to_process));
+                                }
+                            }else{
                                 ExPolygons outerExpoly;
-                                auto innerExpoly = offset_ex(holes_to_process, -brim_width - brim_offset);
+                                auto innerExpoly = offset_ex(ex_poly_holes_reversed, -brim_width - brim_offset);
                                 if (use_brim_ears) {
                                     outerExpoly = make_brim_ears(object, flowWidth, brim_offset, flow, false);
                                 } else if (use_auto_brim_ears) {
                                     coord_t size_ear = (brim_width - brim_offset - flow.scaled_spacing());
-                                    outerExpoly = make_brim_ears_auto(offset_ex(holes_to_process, -brim_offset), size_ear, ear_detection_length, brim_ears_max_angle, false);
-                                } else {
-                                    outerExpoly = offset_ex(holes_to_process, -brim_offset);
+                                    outerExpoly = make_brim_ears_auto(offset_ex(ex_poly_holes_reversed, -brim_offset), size_ear, ear_detection_length, brim_ears_max_angle, false);
+                                }else {
+                                    outerExpoly = offset_ex(ex_poly_holes_reversed, -brim_offset);
                                 }
-                                append(brim_area_object, intersection_ex(diff_ex(outerExpoly, innerExpoly), holes_to_process));
+                                append(brim_area_object, intersection_ex(diff_ex(outerExpoly, innerExpoly), ex_poly_holes_reversed));
                             }
                         }
                         if (!has_inner_brim) {
@@ -1320,59 +1292,62 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                 // BBS: Get original model contour (without offset) for no-brim area
                 ExPolygons original_model_contour = get_first_layer_slices_for_brim(object);
 
-                if (!brim_area_object.empty()) {
-                    double totalBrimArea = 0;
-                    for (const auto& expoly : brim_area_object) {
-                        totalBrimArea += expoly.area();
-                    }
-                }
-
                 brimToWrite.at(object->id()).obj = false;
                 for (const PrintInstance& instance : object->instances()) {
                     Point instance_shift = instance.shift_without_plate_offset();
                     
                     if (!brim_area_object.empty()) {
-                        // 🔧 将裙边平移到世界坐标系
-                        ExPolygons brim_translated = brim_area_object;
-                        for (auto& expoly : brim_translated) {
-                            expoly.translate(instance_shift);
-                        }
-                        
-                        // 🔧 diff掉其他对象的区域
-                        if (!other_objects_areas.empty()) {
-                            size_t before_diff = brim_translated.size();
-                            brim_translated = diff_ex(brim_translated, other_objects_areas);
-                            // 构造排斥区域：合并所有其他对象的 filteredBrimMap
-                            ExPolygons exclusion_area;
-                            for (const auto& pair : filteredBrimMap) {
-                                if (pair.first != object->id()) {
-                                    exclusion_area.insert(exclusion_area.end(), pair.second.begin(), pair.second.end());
+                        if(is_belt_printer){
+                            // 🔧 将裙边平移到世界坐标系
+                            ExPolygons brim_translated = brim_area_object;
+                            for (auto& expoly : brim_translated) {
+                                expoly.translate(instance_shift);
+                            }
+
+                            // 🔧 diff掉其他对象的区域
+                            if (!other_objects_areas.empty()) {
+                                size_t before_diff = brim_translated.size();
+                                brim_translated = diff_ex(brim_translated, other_objects_areas);
+                                // 构造排斥区域：合并所有其他对象的 filteredBrimMap
+                                ExPolygons exclusion_area;
+                                for (const auto& pair : filteredBrimMap) {
+                                    if (pair.first != object->id()) {
+                                        exclusion_area.insert(exclusion_area.end(), pair.second.begin(), pair.second.end());
+                                    }
+                                }
+
+                                // 做差集排斥
+                                if (!exclusion_area.empty()) {
+                                    brim_translated = diff_ex(brim_translated, exclusion_area, ApplySafetyOffset::Yes);
                                 }
                             }
 
-                            // 做差集排斥
-                            if (!exclusion_area.empty()) {
-                                brim_translated = diff_ex(brim_translated, exclusion_area, ApplySafetyOffset::Yes);
+                            // 存储到brimAreaMap（已经是平移后的坐标）
+                            if (brimAreaMap.find(object->id()) == brimAreaMap.end()) {
+                                brimAreaMap[object->id()] = ExPolygons();
                             }
+                            expolygons_append(brimAreaMap[object->id()], brim_translated);
+                            expolygons_append(brim_area, brim_translated);
+                        }else{
+                            append_and_translate(brim_area, brim_area_object, instance, print, brimAreaMap);
                         }
-                        
-                        // 存储到brimAreaMap（已经是平移后的坐标）
-                        if (brimAreaMap.find(object->id()) == brimAreaMap.end()) {
-                            brimAreaMap[object->id()] = ExPolygons();
-                        }
-                        expolygons_append(brimAreaMap[object->id()], brim_translated);
-                        expolygons_append(brim_area, brim_translated);
                     }
                     append_and_translate(no_brim_area, no_brim_area_object, instance);
                     append_and_translate(holes, holes_object, instance);
                     append_and_translate(objectIslands, objectIsland, instance);
-                    // BBS: store each object's islands separately
-                    append_and_translate(objectIslandsMap[object->id()], objectIsland, instance);
-                    // BBS: store original model contour as no-brim zone for other objects
-                    // Other objects' brim should NOT overlap with this object's actual model
-                    // Use original contour, NOT the offset island, to allow brim to get closer
-                    ExPolygons no_brim_for_others = original_model_contour;
-                    append_and_translate(noBrimAreaMap[object->id()], no_brim_for_others, instance);
+                    if(is_belt_printer){
+                        // BBS: store each object's islands separately
+                        append_and_translate(objectIslandsMap[object->id()], objectIsland, instance);
+                        // BBS: store original model contour as no-brim zone for other objects
+                        // Other objects' brim should NOT overlap with this object's actual model
+                        // Use original contour, NOT the offset island, to allow brim to get closer
+                        ExPolygons no_brim_for_others = original_model_contour;
+                        append_and_translate(noBrimAreaMap[object->id()], no_brim_for_others, instance);
+                    }
+                }
+                if(!is_belt_printer){
+                    if (brimAreaMap.find(object->id()) != brimAreaMap.end())
+                    expolygons_append(brim_area, brimAreaMap[object->id()]);
                 }
             }
             support_material_extruder = object->config().support_filament;
@@ -1427,8 +1402,10 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                         append_and_translate(brim_area, brim_area_support, instance, print, supportBrimAreaMap);
                     append_and_translate(no_brim_area, no_brim_area_support, instance);
                     append_and_translate(holes, holes_support, instance);
-                    // BBS: store support's no-brim area separately
-                    append_and_translate(noBrimAreaMap[object->id()], no_brim_area_support, instance);
+                    if(is_belt_printer){
+                        // BBS: store support's no-brim area separately
+                        append_and_translate(noBrimAreaMap[object->id()], no_brim_area_support, instance);
+                    }
                 }
                 if (supportBrimAreaMap.find(object->id()) != supportBrimAreaMap.end())
                     expolygons_append(brim_area, supportBrimAreaMap[object->id()]);
@@ -1452,29 +1429,33 @@ static ExPolygons outer_inner_brim_area(const Print& print,
         if (brimAreaMap.find(object->id()) != brimAreaMap.end())
         {
             ExPolygons originalBrim = brimAreaMap[object->id()];
-            double originalBrimArea = 0;
-            for (const auto& expoly : originalBrim) {
-                originalBrimArea += expoly.area();
-            }
-            
-            // BBS: build no-brim area for this object from all OTHER objects' no-brim areas
-            // Use objectIsland (model + gap) instead of just model, to respect brim_object_gap
             ExPolygons no_brim_area_for_this_object;
-            int otherObjectCount = 0;
-            for (const PrintObject* otherObject : print.objects()) {
-                if (otherObject->id() != object->id() && objectIslandsMap.find(otherObject->id()) != objectIslandsMap.end()) {
-                    size_t noBrimCount = objectIslandsMap[otherObject->id()].size();
-                    expolygons_append(no_brim_area_for_this_object, objectIslandsMap[otherObject->id()]);
-                    otherObjectCount++;
+
+            if(is_belt_printer){
+                double originalBrimArea = 0;
+                for (const auto& expoly : originalBrim) {
+                    originalBrimArea += expoly.area();
                 }
+
+                // BBS: build no-brim area for this object from all OTHER objects' no-brim areas
+                // Use objectIsland (model + gap) instead of just model, to respect brim_object_gap
+                int otherObjectCount = 0;
+                for (const PrintObject* otherObject : print.objects()) {
+                    if (otherObject->id() != object->id() && objectIslandsMap.find(otherObject->id()) != objectIslandsMap.end()) {
+                        size_t noBrimCount = objectIslandsMap[otherObject->id()].size();
+                        expolygons_append(no_brim_area_for_this_object, objectIslandsMap[otherObject->id()]);
+                        otherObjectCount++;
+                    }
+                }
+                // Also add bed boundary
+                if (!bedExPoly.empty()) {
+                    no_brim_area_for_this_object.push_back(bedExPoly.front());
+                }
+
+                brimAreaMap[object->id()] = diff_ex(brimAreaMap[object->id()], no_brim_area_for_this_object);
+            }else{
+                brimAreaMap[object->id()] = diff_ex(brimAreaMap[object->id()], no_brim_area);
             }
-            // Also add bed boundary
-            if (!bedExPoly.empty()) {
-                no_brim_area_for_this_object.push_back(bedExPoly.front());
-            }
-            
-            brimAreaMap[object->id()] = diff_ex(brimAreaMap[object->id()], no_brim_area_for_this_object);
-    BOOST_LOG_TRIVIAL(warning) << "brimAreaMap[object->id()] brimAreaMap.size(): #"  << brimAreaMap.size();
             
             double filteredBrimArea = 0;
             for (const auto& expoly : brimAreaMap[object->id()]) {
@@ -1483,17 +1464,21 @@ static ExPolygons outer_inner_brim_area(const Print& print,
         }
 
         if (supportBrimAreaMap.find(object->id()) != supportBrimAreaMap.end()) {
-            // BBS: build no-brim area for this object's support
-            ExPolygons no_brim_area_for_this_support;
-            for (const PrintObject* otherObject : print.objects()) {
-                if (noBrimAreaMap.find(otherObject->id()) != noBrimAreaMap.end()) {
-                    expolygons_append(no_brim_area_for_this_support, noBrimAreaMap[otherObject->id()]);
+            if(is_belt_printer){
+                // BBS: build no-brim area for this object's support
+                ExPolygons no_brim_area_for_this_support;
+                for (const PrintObject* otherObject : print.objects()) {
+                    if (noBrimAreaMap.find(otherObject->id()) != noBrimAreaMap.end()) {
+                        expolygons_append(no_brim_area_for_this_support, noBrimAreaMap[otherObject->id()]);
+                    }
                 }
+                if (!bedExPoly.empty()) {
+                    no_brim_area_for_this_support.push_back(bedExPoly.front());
+                }
+                supportBrimAreaMap[object->id()] = diff_ex(supportBrimAreaMap[object->id()], no_brim_area_for_this_support);
+            }else{
+                supportBrimAreaMap[object->id()] = diff_ex(supportBrimAreaMap[object->id()], no_brim_area);
             }
-            if (!bedExPoly.empty()) {
-                no_brim_area_for_this_support.push_back(bedExPoly.front());
-            }
-            supportBrimAreaMap[object->id()] = diff_ex(supportBrimAreaMap[object->id()], no_brim_area_for_this_support);
         }
     }
 
@@ -1504,30 +1489,20 @@ static ExPolygons outer_inner_brim_area(const Print& print,
         if (brimAreaMap.find(object->id()) != brimAreaMap.end()) {
             // find other objects' brim area
             ExPolygons otherExPolys;
-            int otherBrimCount = 0;
             for (const PrintObject* otherObject : print.objects()) {
                 if ((otherObject->id() != object->id()) && (brimAreaMap.find(otherObject->id()) != brimAreaMap.end())) {
-                    size_t beforeSize = otherExPolys.size();
                     expolygons_append(otherExPolys, brimAreaMap[otherObject->id()]);
-                    otherBrimCount++;
                 }
             }
-
             auto tempArea = brimAreaMap[object->id()];
-    BOOST_LOG_TRIVIAL(warning) << "auto tempArea =  brimAreaMap.size(): #"  << brimAreaMap.size();
-
             brimAreaMap[object->id()].clear();
-            
-            // 🔍 保存过滤前的区域
-
-
+        
             // BBS: get this object's own islands
             ExPolygons currentObjectIslands;
             if (objectIslandsMap.find(object->id()) != objectIslandsMap.end()) {
                 currentObjectIslands = objectIslandsMap[object->id()];
             } 
-            int keptAreas = 0;
-            int droppedAreas = 0;
+            
             for (int ia = 0; ia != tempArea.size(); ++ia) {
                 // find this object's other brim area
                 ExPolygons otherExPoly;
@@ -1536,41 +1511,18 @@ static ExPolygons outer_inner_brim_area(const Print& print,
 
                 auto offsetedTa = offset_ex(tempArea[ia], print.brim_flow().scaled_spacing() * 2, jtRound, SCALED_RESOLUTION);
                 // BBS: only check intersection with current object's own islands, not all objects
-                bool hasIntersectionWithIslands = !intersection_ex(offsetedTa, currentObjectIslands).empty();
+                bool hasIntersectionWithIslands = is_belt_printer ? !intersection_ex(offsetedTa, currentObjectIslands).empty() : !intersection_ex(offsetedTa, objectIslands).empty();
                 bool hasIntersectionWithOther = !intersection_ex(offsetedTa, otherExPoly).empty();
                 bool hasIntersectionWithOthers = !intersection_ex(offsetedTa, otherExPolys).empty();
                 
-                double areaSize = tempArea[ia].area() / (SCALING_FACTOR * SCALING_FACTOR);
-                
                 if (hasIntersectionWithIslands || hasIntersectionWithOther || hasIntersectionWithOthers) {
                     brimAreaMap[object->id()].push_back(tempArea[ia]);
-                    keptAreas++;
-                } else {
-                    droppedAreas++;
-                }
+                } 
             }
     
             expolygons_append(brim_area, brimAreaMap[object->id()]);
         }
     }
-    BOOST_LOG_TRIVIAL(warning) << " brimAreaMap.size(): #"  << brimAreaMap.size();
-    for (const PrintObject* object : print.objects()) {
-        if (brimAreaMap.find(object->id()) != brimAreaMap.end()) {
-            double totalArea = 0;
-            for (const auto& expoly : brimAreaMap[object->id()]) {
-                totalArea += expoly.area();
-            }
-        }
-    }
-    
-    size_t index = 0;
-        for (const ExPolygon& poly : brim_area) {
-            BOOST_LOG_TRIVIAL(warning) << "outer_inner_brim_area Contour #" << index << " has " << poly.contour.points.size() << " points";
-            for (size_t h = 0; h < poly.holes.size(); ++h) {
-                BOOST_LOG_TRIVIAL(warning) << " outer_inner_brim_area Hole #" << h << " has " << poly.holes[h].points.size() << " points";
-            }
-            index++;
-        }
 
     return brim_area;
 }
@@ -2138,15 +2090,6 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
         // 计算brim区域（但不生成标准brim填充）
         ExPolygons islands_area_ex = outer_inner_brim_area(print,
             float(flow.scaled_spacing()), brimAreaMap, supportBrimAreaMap, objPrintVec, printExtruders);
-
-        size_t index = 0;
-        for (const ExPolygon& poly : islands_area_ex) {
-            BOOST_LOG_TRIVIAL(warning) << "void make_brim Contour #" << index << " has " << poly.contour.points.size() << " points";
-            for (size_t h = 0; h < poly.holes.size(); ++h) {
-                BOOST_LOG_TRIVIAL(warning) << " void make_brim Hole #" << h << " has " << poly.holes[h].points.size() << " points";
-            }
-            index++;
-        }
 
         // 转换为Polygons格式
         for (const ExPolygon& expoly : islands_area_ex) {
