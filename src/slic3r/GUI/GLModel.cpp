@@ -543,7 +543,7 @@ bool GLModel::init_from_file_angle(const double &gantry_angle ,const std::string
     float max_x = std::numeric_limits<float>::lowest();
     float min_y = std::numeric_limits<float>::max();
     float max_y = std::numeric_limits<float>::lowest();
-    auto& mesh = model.mesh();
+    auto mesh = model.mesh();
     auto& vertices = mesh.its.vertices;
     for (const auto& v : vertices) {
         min_x = std::min(min_x, v.x());

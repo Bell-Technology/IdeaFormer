@@ -200,7 +200,7 @@ ${BUILD_ARGS}"
     ${CMAKE_CMD}
     echo "done"
     echo "Building OrcaSlicer ..."
-    cmake --build build --target OrcaSlicer
+    cmake --build build --target IdeaFormer
     echo "Building OrcaSlicer_profile_validator .."
     cmake --build build --target OrcaSlicer_profile_validator
     ./run_gettext.sh

@@ -98,7 +98,7 @@ endif()
 if(ORCA_TOOLS)
     # OrcaSlicer_profile_validator
     if(APPLE)
-        add_executable(OrcaSlicer_profile_validator MACOSX_BUNDLE OrcaSlicer_profile_validator.cpp)
+        add_executable(OrcaSlicer_profile_validator MACOSX_BUNDLE OrcaSlicer_profile_validator.cpp OrcaSlicer_profile_validator_nanosvg.cpp)
         set_target_properties(OrcaSlicer_profile_validator PROPERTIES
             MACOSX_BUNDLE TRUE
             MACOSX_BUNDLE_BUNDLE_NAME "IdeaFormer Profile Validator"
@@ -109,7 +109,7 @@ if(ORCA_TOOLS)
             MACOSX_BUNDLE_GUI_IDENTIFIER "com.softfever.orcaslicer.profile-validator"
         )
     else()
-        add_executable(OrcaSlicer_profile_validator OrcaSlicer_profile_validator.cpp)
+        add_executable(OrcaSlicer_profile_validator OrcaSlicer_profile_validator.cpp OrcaSlicer_profile_validator_nanosvg.cpp)
     endif()
     target_link_libraries(OrcaSlicer_profile_validator libslic3r boost_headeronly libcurl OpenSSL::SSL OpenSSL::Crypto)
     target_compile_definitions(OrcaSlicer_profile_validator PRIVATE -DBOOST_ALL_NO_LIB -DBOOST_USE_WINAPI_VERSION=0x602 -DBOOST_SYSTEM_USE_UTF8)
@@ -130,9 +130,15 @@ else ()
     add_executable(IdeaFormer OrcaSlicer.cpp OrcaSlicer.hpp)
     add_dependencies(IdeaFormer copy_resources_to_build)
 endif ()
+# The app target is a DLL called OrcaSlicer on Windows and an executable called IdeaFormer elsewhere.
+if (WIN32)
+    set(SLIC3R_APP_TARGET OrcaSlicer)
+else ()
+    set(SLIC3R_APP_TARGET IdeaFormer)
+endif ()
 
 if (MINGW)
-    target_link_options(OrcaSlicer PUBLIC "-Wl,-allow-multiple-definition")
+    target_link_options(${SLIC3R_APP_TARGET} PUBLIC "-Wl,-allow-multiple-definition")
     set_target_properties(OrcaSlicer PROPERTIES PREFIX "")
 endif (MINGW)
 
@@ -143,38 +149,38 @@ if (NOT WIN32 AND NOT APPLE)
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/unix/build_linux_image.sh.in ${CMAKE_CURRENT_BINARY_DIR}/build_linux_image.sh USE_SOURCE_PERMISSIONS @ONLY)
 endif ()
 
-target_link_libraries(OrcaSlicer libslic3r cereal::cereal)
+target_link_libraries(${SLIC3R_APP_TARGET} libslic3r cereal::cereal)
 if (APPLE)
 #    add_compile_options(-stdlib=libc++)
 #    add_definitions(-DBOOST_THREAD_DONT_USE_CHRONO -DBOOST_NO_CXX11_RVALUE_REFERENCES -DBOOST_THREAD_USES_MOVE)
     # -liconv: boost links to libiconv by default
-    target_link_libraries(OrcaSlicer "-liconv -framework IOKit" "-framework CoreFoundation" "-framework AVFoundation" "-framework AVKit" "-framework CoreMedia" "-framework VideoToolbox" -lc++)
+    target_link_libraries(${SLIC3R_APP_TARGET} "-liconv -framework IOKit" "-framework CoreFoundation" "-framework AVFoundation" "-framework AVKit" "-framework CoreMedia" "-framework VideoToolbox" -lc++)
 elseif (MSVC)
     # Manifest is provided through OrcaSlicer.rc, don't generate your own.
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /MANIFEST:NO")
 else ()
     # Boost on Raspberry-Pi does not link to pthreads explicitely.
-    target_link_libraries(OrcaSlicer ${CMAKE_DL_LIBS} -lstdc++ Threads::Threads pangoft2-1.0)
+    target_link_libraries(${SLIC3R_APP_TARGET} ${CMAKE_DL_LIBS} -lstdc++ Threads::Threads pangoft2-1.0)
 endif ()
 
 # Add the Slic3r GUI library, libcurl, OpenGL and GLU libraries.
 if (SLIC3R_GUI)
 #    target_link_libraries(OrcaSlicer ws2_32 uxtheme setupapi libslic3r_gui ${wxWidgets_LIBRARIES})
-target_link_libraries(OrcaSlicer libslic3r_gui)
+target_link_libraries(${SLIC3R_APP_TARGET} libslic3r_gui)
     if (MSVC)
         # Generate debug symbols even in release mode.
-        target_link_options(OrcaSlicer PUBLIC "$<$<CONFIG:RELEASE>:/DEBUG>")
-        target_link_libraries(OrcaSlicer user32.lib Setupapi.lib)
+        target_link_options(${SLIC3R_APP_TARGET} PUBLIC "$<$<CONFIG:RELEASE>:/DEBUG>")
+        target_link_libraries(${SLIC3R_APP_TARGET} user32.lib Setupapi.lib)
     elseif (MINGW)
-        target_link_libraries(OrcaSlicer ws2_32 uxtheme setupapi)
+        target_link_libraries(${SLIC3R_APP_TARGET} ws2_32 uxtheme setupapi)
     elseif (APPLE)
-        target_link_libraries(OrcaSlicer "-framework OpenGL")
+        target_link_libraries(${SLIC3R_APP_TARGET} "-framework OpenGL")
     else ()
-        target_link_libraries(OrcaSlicer -ldl)
+        target_link_libraries(${SLIC3R_APP_TARGET} -ldl)
     endif ()
     #if (WIN32)
     #    find_library(PSAPI_LIB NAMES Psapi)
-    #    target_link_libraries(OrcaSlicer ${PSAPI_LIB})
+    #    target_link_libraries(${SLIC3R_APP_TARGET} ${PSAPI_LIB})
     #endif ()
 endif ()
 
