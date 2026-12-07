@@ -1,7 +1,7 @@
 #ifndef SLIC3R_BELTGCODEHELPER_HPP
 #define SLIC3R_BELTGCODEHELPER_HPP
 
-#include "libslic3r.h"
+#include "../libslic3r.h"
 #include <memory>
 #include <vector>
 

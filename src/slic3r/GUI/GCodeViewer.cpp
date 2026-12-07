@@ -2570,7 +2570,7 @@ void GCodeViewer::load_toolpaths(const GCodeProcessorResult& gcode_result, const
     {
         GCodeProcessorResult mutable_result ;
         mutable_result= gcode_result;
-        Transform3d& transform = this->trafo_belt_transform_inverse_matrix();
+        Transform3d transform = this->trafo_belt_transform_inverse_matrix();
 
         for (size_t i = 0; i < m_moves_count; ++i) {
             this->applyTransform_Vec3f(mutable_result.moves[i].position, transform);
